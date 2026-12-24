@@ -245,7 +245,7 @@ jobs:
 
       - name: Upload unit test report on failure
         if: failure() && steps.tests.outcome == 'failure'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: velvetwave-unit-test-report
           path: app/build/reports/tests/testDebugUnitTest/
@@ -269,7 +269,7 @@ jobs:
 
       - name: Upload Debug APK artifact
         if: steps.meta.outputs.build_debug == 'true' && steps.build_debug.outcome == 'success'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: velvetwave-debug-apk
           path: ${{ runner.temp }}/dist/${{ steps.build_debug.outputs.apk_name }}
@@ -372,7 +372,7 @@ jobs:
 
       - name: Upload Signed Release APK artifact
         if: steps.meta.outputs.build_release == 'true' && steps.signing.outputs.has_release_signing == 'true' && steps.package_release.outcome == 'success'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: velvetwave-release-apk
           path: ${{ runner.temp }}/dist/${{ steps.package_release.outputs.apk_name }}
@@ -381,7 +381,7 @@ jobs:
 
       - name: Upload Unsigned Release APK artifact
         if: steps.meta.outputs.build_release == 'true' && steps.signing.outputs.has_release_signing != 'true' && steps.package_release.outcome == 'success'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: velvetwave-release-unsigned-apk
           path: ${{ runner.temp }}/dist/${{ steps.package_release.outputs.apk_name }}
