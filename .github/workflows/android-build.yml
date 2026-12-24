@@ -450,7 +450,7 @@ jobs:
 
     steps:
       - name: Download debug APK
-        if: needs.build.outputs.should_publish_release != 'true' && needs.build.outputs.debug_apk_name != ''
+        if: needs.build.outputs.release_signed != 'true' && needs.build.outputs.should_publish_release != 'true' && needs.build.outputs.debug_apk_name != ''
         uses: actions/download-artifact@v4
         with:
           name: velvetwave-debug-apk
@@ -493,27 +493,28 @@ jobs:
           ls -lh release-assets/
           cat release-assets/SHA256SUMS.txt
 
-      - name: Remove stale assets from rolling pre-release
-        if: needs.build.outputs.should_publish_release != 'true'
+      - name: Remove stale assets from target release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          TARGET_TAG: ${{ needs.build.outputs.release_signed == 'true' && needs.build.outputs.release_tag || 'latest-main' }}
         run: |
-          EXISTING=$(gh release view latest-main --json assets --jq '.assets[].name' 2>/dev/null || true)
+          EXISTING=$(gh release view "$TARGET_TAG" --json assets --jq '.assets[].name' 2>/dev/null || true)
           if [[ -n "$EXISTING" ]]; then
             while IFS= read -r asset; do
               if [[ -n "$asset" ]]; then
-                gh release delete-asset latest-main "$asset" --yes || true
+                gh release delete-asset "$TARGET_TAG" "$asset" --yes || true
               fi
             done <<< "$EXISTING"
           fi
 
-      - name: Publish production GitHub Release (signed)
-        if: needs.build.outputs.should_publish_release == 'true'
+      - name: Publish Latest GitHub Release (signed)
+        if: needs.build.outputs.release_signed == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.build.outputs.release_tag }}
+          target_commitish: ${{ github.sha }}
           name: VelvetWave ${{ needs.build.outputs.release_tag }}
           prerelease: false
           make_latest: 'true'
@@ -523,8 +524,8 @@ jobs:
             release-assets/*.aab
             release-assets/SHA256SUMS.txt
 
-      - name: Update rolling main pre-release
-        if: needs.build.outputs.should_publish_release != 'true'
+      - name: Update rolling main pre-release (unsigned fallback)
+        if: needs.build.outputs.release_signed != 'true' && needs.build.outputs.should_publish_release != 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest-main
@@ -535,11 +536,9 @@ jobs:
           body: |
             Automated build from `main` (commit `${{ github.sha }}`, run #${{ github.run_number }}).
 
-            - **Install directly on Android:** download the signed `*-release.apk` (when signing secrets are configured) or `*-debug.apk`.
-            - **Google Play upload:** use the signed `*-release.aab` when present.
+            - **Install directly on Android:** download the `*-debug.apk`.
             - **Verify integrity:** check downloads against `SHA256SUMS.txt`.
-            - **Note:** If `*-release-unsigned.apk` is listed, signing secrets are not yet configured; it must be signed before installing.
+            - **Note:** Signing secrets are not yet configured, so `*-release-unsigned.apk` is for build testing only.
           files: |
             release-assets/*.apk
-            release-assets/*.aab
             release-assets/SHA256SUMS.txt

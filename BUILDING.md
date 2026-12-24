@@ -59,7 +59,7 @@ The workflow lives at `.github/workflows/android-build.yml` and runs on `ubuntu-
 
 | Trigger | Tests | Debug APK | Release APK | GitHub Release |
 | :--- | :---: | :---: | :---: | :---: |
-| Push to `main` | Yes | Yes | Yes (signed if secrets set, else unsigned) | Pre-release (`latest-main`) |
+| Push to `main` | Yes | Yes | Yes (signed if secrets set, else unsigned) | **Latest** (if signed) / Pre-release (if unsigned) |
 | Pull Request to `main` | Yes | Yes | Yes (unsigned for verification if secrets unavailable) | No |
 | Push Git tag `v*` (e.g., `v1.0.0`) | Yes | No | **Signed required** | **Yes (production)** |
 | Manual (`workflow_dispatch`) | Configurable | Configurable | Configurable | Configurable (requires signing secrets) |
