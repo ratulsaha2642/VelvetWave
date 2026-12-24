@@ -65,8 +65,11 @@ fun AppUpdateSection(
     var showRepoDialog by remember { mutableStateOf(false) }
     var pendingUpdate by remember { mutableStateOf<AppReleaseInfo?>(null) }
 
-    val configuredRepo = remember(settings.updateRepository) {
+    val configuredOverride = remember(settings.updateRepository) {
         AppUpdateChecker.normalizeGitHubRepo(settings.updateRepository)
+    }
+    val effectiveRepo = remember(configuredOverride) {
+        configuredOverride ?: AppUpdateChecker.defaultRepository
     }
 
     val lastCheckedText = remember(settings.lastUpdateCheckMs) {
@@ -85,7 +88,7 @@ fun AppUpdateSection(
         null -> if (lastCheckedText != null) {
             stringResource(R.string.updates_last_checked_subtitle, lastCheckedText)
         } else {
-            stringResource(R.string.updates_check_default_subtitle)
+            stringResource(R.string.updates_check_default_subtitle, effectiveRepo)
         }
     }
 
@@ -101,16 +104,6 @@ fun AppUpdateSection(
         density = settings.interfaceDensity
     ) {
         SettingsActionRow(
-            settingId = "update_repository_config",
-            title = stringResource(R.string.updates_repo_title),
-            subtitle = configuredRepo ?: stringResource(R.string.updates_repo_unset),
-            icon = Icons.Filled.Link,
-            badge = if (configuredRepo == null) stringResource(R.string.updates_badge_setup) else null,
-            onClick = { showRepoDialog = true },
-            highlightedSettingId = highlightedSettingId
-        )
-
-        SettingsActionRow(
             settingId = "check_for_updates",
             title = stringResource(R.string.updates_check_title),
             subtitle = checkSubtitle,
@@ -118,16 +111,10 @@ fun AppUpdateSection(
             badge = statusBadge,
             onClick = {
                 if (isChecking) return@SettingsActionRow
-                val repo = configuredRepo
-                if (repo == null) {
-                    lastResult = UpdateCheckResult.NotConfigured
-                    showRepoDialog = true
-                    return@SettingsActionRow
-                }
                 isChecking = true
                 scope.launch {
                     val result = AppUpdateChecker.checkForUpdates(
-                        repositoryInput = repo,
+                        repositoryInput = effectiveRepo,
                         currentVersion = BuildConfig.VERSION_NAME
                     )
                     lastResult = result
@@ -145,6 +132,19 @@ fun AppUpdateSection(
                     }
                 }
             },
+            highlightedSettingId = highlightedSettingId
+        )
+
+        SettingsActionRow(
+            settingId = "update_repository_config",
+            title = stringResource(R.string.updates_repo_title),
+            subtitle = if (configuredOverride != null) {
+                stringResource(R.string.updates_repo_custom, configuredOverride)
+            } else {
+                stringResource(R.string.updates_repo_default, effectiveRepo)
+            },
+            icon = Icons.Filled.Link,
+            onClick = { showRepoDialog = true },
             highlightedSettingId = highlightedSettingId
         )
 

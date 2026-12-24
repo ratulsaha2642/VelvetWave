@@ -21,6 +21,12 @@ android {
     versionName = "1.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+    val githubRepo = System.getenv("GITHUB_REPOSITORY")
+      ?.trim()
+      ?.takeIf { Regex("^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$").matches(it) }
+      ?: "ratulsaha2642/VelvetWave"
+    buildConfigField("String", "GITHUB_REPO", "\"$githubRepo\"")
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,

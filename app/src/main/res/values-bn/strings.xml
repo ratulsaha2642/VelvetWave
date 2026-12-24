@@ -99,16 +99,18 @@
     <string name="widget_cd_favorite">পছন্দ টগল করুন</string>
 
     <string name="updates_section_title">অ্যাপ আপডেট</string>
-    <string name="updates_repo_title">GitHub রিপোজিটরি</string>
-    <string name="updates_repo_unset">সেট করা হয়নি — owner/repo লিখতে ট্যাপ করুন</string>
+    <string name="updates_repo_title">আপডেট উৎস (ঐচ্ছিক)</string>
+    <string name="updates_repo_unset">ডিফল্ট বিল্ট-ইন GitHub রিপোজিটরি</string>
+    <string name="updates_repo_default">বিল্ট-ইন: %1$s (পরিবর্তন করতে ট্যাপ করুন)</string>
+    <string name="updates_repo_custom">কাস্টম: %1$s (রিসেট করতে খালি রাখুন)</string>
     <string name="updates_repo_required_subtitle">নতুন সাইন করা রিলিজ খুঁজতে আপনার GitHub রিপোজিটরি সেট করুন</string>
     <string name="updates_repo_dialog_title">GitHub রিলিজ উৎস</string>
-    <string name="updates_repo_dialog_desc">আপনার পাবলিক GitHub রিপোজিটরি owner/repo হিসেবে অথবা https://github.com/ লিংকটি লিখুন। নিরাপদ যাচাইয়ের জন্য আপডেট ব্রাউজারে খুলবে।</string>
-    <string name="updates_repo_field_label">রিপোজিটরি</string>
-    <string name="updates_repo_field_placeholder">owner/VelvetWave</string>
+    <string name="updates_repo_dialog_desc">VelvetWave ডিফল্টভাবে নিজস্ব GitHub রিপোজিটরি ব্যবহার করে। রিসেট করতে খালি রাখুন অথবা ফর্ক ব্যবহার করলে অন্য owner/repo লিখুন।</string>
+    <string name="updates_repo_field_label">রিপোজিটরি (ঐচ্ছিক)</string>
+    <string name="updates_repo_field_placeholder">ratulsaha2642/VelvetWave</string>
     <string name="updates_repo_invalid_error">সঠিক owner/repo অথবা https://github.com/owner/repo লিংক লিখুন।</string>
     <string name="updates_check_title">আপডেট খুঁজুন</string>
-    <string name="updates_check_default_subtitle">প্রয়োজনে GitHub Releases পরীক্ষা করে — ব্যাকগ্রাউন্ডে কোনো ডেটা খরচ নেই</string>
+    <string name="updates_check_default_subtitle">প্রয়োজনে %1$s রিলিজ পরীক্ষা করে — ব্যাকগ্রাউন্ডে কোনো ডেটা খরচ নেই</string>
     <string name="updates_last_checked_subtitle">সর্বশেষ দেখা হয়েছে %1$s</string>
     <string name="updates_up_to_date_subtitle">আপনার অ্যাপ সর্বশেষ সংস্করণে আছে (v%1$s)</string>
     <string name="updates_available_subtitle">সংস্করণ %1$s ডাউনলোডের জন্য প্রস্তুত</string>

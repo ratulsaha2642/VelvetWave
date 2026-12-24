@@ -44,6 +44,13 @@ class AppUpdateCheckerTest {
     }
 
     @Test
+    fun resolveRepository_usesDefaultWhenBlankOrInvalid() {
+        assertEquals(AppUpdateChecker.defaultRepository, AppUpdateChecker.resolveRepository(""))
+        assertEquals(AppUpdateChecker.defaultRepository, AppUpdateChecker.resolveRepository("invalid"))
+        assertEquals("fork/VelvetWave", AppUpdateChecker.resolveRepository("https://github.com/fork/VelvetWave"))
+    }
+
+    @Test
     fun isTrustedGitHubUrl_blocksSpoofedAndNonHttpsUrls() {
         assertTrue(AppUpdateChecker.isTrustedGitHubUrl("https://github.com/acme/VelvetWave/releases/tag/v1.1.0"))
         assertFalse(AppUpdateChecker.isTrustedGitHubUrl("http://github.com/acme/VelvetWave/releases"))

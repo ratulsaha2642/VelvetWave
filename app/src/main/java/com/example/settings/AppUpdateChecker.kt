@@ -124,6 +124,13 @@ object AppUpdateChecker {
     private val repoSegmentRegex = Regex("""^[A-Za-z0-9._-]+$""")
     private val json = Json { ignoreUnknownKeys = true }
 
+    val defaultRepository: String
+        get() = normalizeGitHubRepo(BuildConfig.GITHUB_REPO) ?: "ratulsaha2642/VelvetWave"
+
+    fun resolveRepository(configuredInput: String): String {
+        return normalizeGitHubRepo(configuredInput) ?: defaultRepository
+    }
+
     fun normalizeGitHubRepo(raw: String): String? {
         val trimmed = raw.trim()
         if (trimmed.isEmpty()) return null
