@@ -53,7 +53,6 @@ jobs:
       debug_apk_name: ${{ steps.build_debug.outputs.apk_name }}
       release_signed: ${{ steps.signing.outputs.has_release_signing }}
       release_apk_name: ${{ steps.package_release.outputs.apk_name }}
-      release_aab_name: ${{ steps.package_release.outputs.aab_name }}
       should_publish_release: ${{ steps.meta.outputs.should_publish_release }}
       release_tag: ${{ steps.meta.outputs.release_tag }}
 
@@ -296,7 +295,7 @@ jobs:
           fi
           echo "Validated release keystore and confirmed alias 'upload' exists."
 
-      - name: Build Signed Release APK & App Bundle (AAB)
+      - name: Build Signed Release APK
         id: build_release_signed
         if: steps.meta.outputs.build_release == 'true' && steps.signing.outputs.has_release_signing == 'true'
         shell: bash
@@ -304,7 +303,7 @@ jobs:
           KEYSTORE_PATH: ${{ runner.temp }}/my-upload-key.jks
           STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        run: ./gradlew :app:assembleRelease :app:bundleRelease --stacktrace
+        run: ./gradlew :app:assembleRelease --stacktrace
 
       - name: Build Unsigned Release APK (testing only)
         id: build_release_unsigned
@@ -336,23 +335,17 @@ jobs:
         shell: bash
         run: rm -f "${RUNNER_TEMP}/my-upload-key.jks" "${RUNNER_TEMP}/unsigned-release.init.gradle"
 
-      - name: Verify & Package Release Artifacts
+      - name: Verify & Package Release APK
         id: package_release
         if: steps.meta.outputs.build_release == 'true'
         shell: bash
         run: |
           if [[ "${{ steps.signing.outputs.has_release_signing }}" == "true" ]]; then
             APK_SRC="app/build/outputs/apk/release/app-release.apk"
-            AAB_SRC="app/build/outputs/bundle/release/app-release.aab"
             APK_NAME="${APP_NAME}-v${{ steps.meta.outputs.version_name }}.apk"
-            AAB_NAME="${APP_NAME}-v${{ steps.meta.outputs.version_name }}.aab"
 
             if [[ ! -f "$APK_SRC" ]]; then
               echo "::error::Expected signed release APK not found at ${APK_SRC}."
-              exit 1
-            fi
-            if [[ ! -f "$AAB_SRC" ]]; then
-              echo "::error::Expected signed release AAB not found at ${AAB_SRC}."
               exit 1
             fi
 
@@ -364,18 +357,8 @@ jobs:
             "$APKSIGNER" verify --verbose "$APK_SRC"
             echo "Verified APK signature with apksigner."
 
-            VERIFY_AAB=$(jarsigner -verify "$AAB_SRC" 2>&1 || true)
-            if ! grep -q "jar verified." <<< "$VERIFY_AAB"; then
-              echo "::error::Release AAB signature verification failed."
-              echo "$VERIFY_AAB"
-              exit 1
-            fi
-            echo "Verified AAB signature with jarsigner."
-
             cp "$APK_SRC" "${RUNNER_TEMP}/dist/${APK_NAME}"
-            cp "$AAB_SRC" "${RUNNER_TEMP}/dist/${AAB_NAME}"
             echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
-            echo "aab_name=${AAB_NAME}" >> "$GITHUB_OUTPUT"
           else
             APK_SRC="app/build/outputs/apk/release/app-release-unsigned.apk"
             APK_NAME="${APP_NAME}-v${{ steps.meta.outputs.version_name }}-unsigned.apk"
@@ -385,7 +368,6 @@ jobs:
             fi
             cp "$APK_SRC" "${RUNNER_TEMP}/dist/${APK_NAME}"
             echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
-            echo "aab_name=" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Upload Signed Release APK artifact
@@ -394,15 +376,6 @@ jobs:
         with:
           name: velvetwave-release-apk
           path: ${{ runner.temp }}/dist/${{ steps.package_release.outputs.apk_name }}
-          if-no-files-found: error
-          retention-days: 90
-
-      - name: Upload Signed Release AAB artifact (Play Store)
-        if: steps.meta.outputs.build_release == 'true' && steps.signing.outputs.has_release_signing == 'true' && steps.package_release.outcome == 'success'
-        uses: actions/upload-artifact@v6
-        with:
-          name: velvetwave-release-aab
-          path: ${{ runner.temp }}/dist/${{ steps.package_release.outputs.aab_name }}
           if-no-files-found: error
           retention-days: 90
 
@@ -463,13 +436,6 @@ jobs:
           name: velvetwave-release-apk
           path: release-assets
 
-      - name: Download signed release AAB
-        if: needs.build.outputs.release_signed == 'true' && needs.build.outputs.release_aab_name != ''
-        uses: actions/download-artifact@v7
-        with:
-          name: velvetwave-release-aab
-          path: release-assets
-
       - name: Download unsigned release APK
         if: needs.build.outputs.should_publish_release != 'true' && needs.build.outputs.release_signed != 'true' && needs.build.outputs.release_apk_name != ''
         uses: actions/download-artifact@v7
@@ -477,18 +443,18 @@ jobs:
           name: velvetwave-release-unsigned-apk
           path: release-assets
 
-      - name: Verify artifacts & generate SHA-256 checksums
+      - name: Verify APK artifacts & generate SHA-256 checksums
         shell: bash
         run: |
           shopt -s nullglob
-          FILES=(release-assets/*.apk release-assets/*.aab)
+          FILES=(release-assets/*.apk)
           if [[ ${#FILES[@]} -eq 0 ]]; then
-            echo "::error::No APK or AAB files found in release-assets/ to publish."
+            echo "::error::No APK files found in release-assets/ to publish."
             exit 1
           fi
           (
             cd release-assets
-            sha256sum *.apk *.aab 2>/dev/null > SHA256SUMS.txt || sha256sum *.apk > SHA256SUMS.txt
+            sha256sum *.apk > SHA256SUMS.txt
           )
           ls -lh release-assets/
           cat release-assets/SHA256SUMS.txt
@@ -521,7 +487,6 @@ jobs:
           generate_release_notes: true
           files: |
             release-assets/*.apk
-            release-assets/*.aab
             release-assets/SHA256SUMS.txt
 
       - name: Update rolling main pre-release (unsigned fallback)
