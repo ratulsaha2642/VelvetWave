@@ -14,6 +14,7 @@
   <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-2.2.10-7F52FF?logo=kotlin&logoColor=white" />
   <img alt="Jetpack Compose" src="https://img.shields.io/badge/UI-Jetpack%20Compose%20(Material%203)-4285F4?logo=jetpackcompose&logoColor=white" />
   <img alt="Offline First" src="https://img.shields.io/badge/Network-On--Demand%20Update%20Check%20Only-0A0A0D" />
+  <img alt="License" src="https://img.shields.io/badge/License-MIT-blue.svg" />
 </p>
 
 ---
@@ -180,4 +181,4 @@ Every push to `main` runs `.github/workflows/android-build.yml`, which executes 
 
 ## License
 
-No license file has been added to this repository yet. Until the project owner adds a `LICENSE` file specifying the chosen terms, standard copyright applies and redistribution/modification rights are not granted.
+This project is licensed under the **[MIT License](LICENSE)**.

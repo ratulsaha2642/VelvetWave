@@ -1,0 +1,548 @@
+package com.example.ui.screens
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.local.TrackEntity
+import com.example.data.model.PlaybackProgress
+import com.example.data.model.PlayerPlaybackState
+import com.example.data.model.SignalPathInfo
+import com.example.settings.ReplayGainMode
+import com.example.ui.components.AlbumArtwork
+import com.example.ui.components.AudioSpectrumBar
+import com.example.ui.components.FormatBadgePill
+import com.example.ui.components.PlaybackControls
+import com.example.ui.components.formatDuration
+import com.example.ui.theme.LocalVelvetMotion
+import com.example.ui.theme.VelvetShapes
+import kotlinx.coroutines.flow.StateFlow
+import java.util.Locale
+
+@Composable
+internal fun SignalRow(label: String, value: String) {
+    Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun StagePlaybackPane(
+    track: TrackEntity,
+    playbackState: PlayerPlaybackState,
+    progressFlow: StateFlow<PlaybackProgress>?,
+    signalPath: SignalPathInfo?,
+    ecoMode: Boolean,
+    visualizerEnabled: Boolean,
+    eqEnabled: Boolean,
+    activeEqPresetLabel: String,
+    onTogglePlayPause: () -> Unit,
+    onSkipNext: () -> Unit,
+    onSkipPrevious: () -> Unit,
+    onSeekTo: (Long, Boolean) -> Unit,
+    onToggleShuffle: () -> Unit,
+    onCycleRepeat: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onOpenEqualizer: () -> Unit,
+    onCycleReplayGain: () -> Unit,
+    onShowSignalPath: () -> Unit,
+    onShowAudioControls: () -> Unit,
+    onShowSleepTimer: () -> Unit,
+    onOpenTrackMenu: () -> Unit,
+    onOpenFullscreenArtwork: () -> Unit,
+    onOpenLyricCardStudio: () -> Unit,
+    showPlaybackBar: Boolean = true,
+    swipeTrackNavigation: Boolean = true,
+    doubleTapPlayPause: Boolean = true,
+    onHapticTick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val motion = LocalVelvetMotion.current
+    var artDragX by remember(track.id) { mutableFloatStateOf(0f) }
+    val animatedArtOffset = if (ecoMode || motion.isReduced || motion.isLowEndDevice || motion.disableAnimations) {
+        artDragX
+    } else {
+        animateFloatAsState(
+            targetValue = artDragX,
+            animationSpec = motion.expressiveSpring(),
+            label = "artSwipe"
+        ).value
+    }
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceEvenly,
+        modifier = modifier
+            .widthIn(max = 440.dp)
+            .padding(vertical = 6.dp)
+    ) {
+        val swipeModifier = if (swipeTrackNavigation) {
+            Modifier.pointerInput(track.id) {
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        when {
+                            artDragX < -100f -> onSkipNext()
+                            artDragX > 100f -> onSkipPrevious()
+                        }
+                        artDragX = 0f
+                    },
+                    onDragCancel = { artDragX = 0f },
+                    onHorizontalDrag = { _, delta ->
+                        artDragX = (artDragX + delta).coerceIn(-180f, 180f)
+                    }
+                )
+            }
+        } else {
+            Modifier
+        }
+
+        Surface(
+            shape = VelvetShapes.heroArtwork,
+            tonalElevation = if (ecoMode || motion.isLowEndDevice) 0.dp else 3.dp,
+            shadowElevation = if (ecoMode || motion.isLowEndDevice || motion.disableAnimations) 0.dp else 8.dp,
+            border = BorderStroke(
+                width = 0.75.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+            ),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .fillMaxWidth(0.80f)
+                .aspectRatio(1f, matchHeightConstraintsFirst = true)
+                .graphicsLayer { translationX = animatedArtOffset }
+                .clip(VelvetShapes.heroArtwork)
+                .combinedClickable(
+                    onClick = onOpenFullscreenArtwork,
+                    onDoubleClick = if (doubleTapPlayPause) onTogglePlayPause else null
+                )
+                .then(swipeModifier)
+        ) {
+            AlbumArtwork(
+                artworkKey = track.artworkKey,
+                contentDescription = "${track.title} album art",
+                modifier = Modifier.fillMaxSize(),
+                shape = VelvetShapes.heroArtwork,
+                targetSizePx = 560,
+                animateTransition = !motion.isReduced && !motion.isLowEndDevice
+            )
+        }
+
+        if (visualizerEnabled && !ecoMode && !motion.isLowEndDevice) {
+            Spacer(Modifier.height(8.dp))
+            StageSpectrumLeaf(
+                isPlaying = playbackState.isPlaying,
+                bpm = track.bpm,
+                progressFlow = progressFlow,
+                fallbackPositionMs = playbackState.positionMs,
+                accentColor = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .fillMaxWidth(0.75f)
+                    .height(20.dp)
+            )
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                if (motion.isReduced || motion.isLowEndDevice) {
+                    Text(
+                        text = track.title,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                } else {
+                    AnimatedContent(
+                        targetState = track.title,
+                        transitionSpec = {
+                            fadeIn(motion.fastTween(180)) togetherWith fadeOut(motion.fastTween(140))
+                        },
+                        label = "stageTrackTitle"
+                    ) { titleText ->
+                        Text(
+                            text = titleText,
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "${track.artist} • ${track.album}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .minimumInteractiveComponentSize()
+                        .clickable(onClick = onShowSignalPath)
+                        .padding(vertical = 2.dp)
+                        .testTag("signal_path_badge")
+                ) {
+                    FormatBadgePill(
+                        codec = signalPath?.codec ?: track.codec,
+                        sampleRateHz = signalPath?.sampleRateHz ?: track.sampleRateHz,
+                        bitDepth = signalPath?.bitDepth ?: track.bitDepth,
+                        bitrateKbps = signalPath?.bitrateKbps ?: track.bitrateKbps,
+                        compact = true,
+                        showTierSuffix = true,
+                        isLive = signalPath?.isLiveFormatDetected == true
+                    )
+                    Text(
+                        text = playbackState.outputDeviceLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            IconButton(
+                onClick = onOpenLyricCardStudio,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("np_share_card_button")
+            ) {
+                Icon(Icons.Filled.Share, contentDescription = "Share Lyric Card")
+            }
+
+            IconButton(
+                onClick = onToggleFavorite,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("np_favorite_button")
+            ) {
+                Icon(
+                    imageVector = if (track.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                    contentDescription = "Favorite",
+                    tint = if (track.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            IconButton(
+                onClick = onOpenTrackMenu,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("np_track_menu_button")
+            ) {
+                Icon(Icons.Filled.MoreVert, contentDescription = "Track menu and rating")
+            }
+        }
+
+        Spacer(Modifier.height(6.dp))
+
+        // Clean 4-pill control strip: EQ, ReplayGain, Speed, and Sleep
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp)
+                .testTag("np_quick_actions_row")
+        ) {
+            val eqSelected = eqEnabled && !ecoMode
+            val eqLabel = when {
+                ecoMode -> "Eco"
+                !eqEnabled -> "EQ Off"
+                else -> activeEqPresetLabel
+            }
+            StageQuickControlPill(
+                icon = Icons.Filled.Tune,
+                label = eqLabel,
+                selected = eqSelected,
+                onClick = onOpenEqualizer,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("np_pill_eq")
+            )
+
+            val rgSelected = !ecoMode && playbackState.replayGainMode != ReplayGainMode.OFF
+            val rgLabel = when {
+                ecoMode -> "Eco"
+                playbackState.replayGainMode == ReplayGainMode.TRACK -> "Track"
+                playbackState.replayGainMode == ReplayGainMode.ALBUM -> "Album"
+                else -> "Gain Off"
+            }
+            StageQuickControlPill(
+                icon = Icons.Filled.GraphicEq,
+                label = rgLabel,
+                selected = rgSelected,
+                onClick = onCycleReplayGain,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("np_pill_replaygain")
+            )
+
+            val speedSelected = playbackState.playbackSpeed != 1f || playbackState.isMuted || playbackState.volume < 0.99f
+            val speedLabel = if (playbackState.isMuted) {
+                "Muted"
+            } else {
+                String.format(Locale.getDefault(), "%.2gx", playbackState.playbackSpeed)
+            }
+            StageQuickControlPill(
+                icon = Icons.Filled.Speed,
+                label = speedLabel,
+                selected = speedSelected,
+                onClick = onShowAudioControls,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("np_pill_speed")
+            )
+
+            SleepTimerPillLeaf(
+                progressFlow = progressFlow,
+                fallbackRemainingMs = playbackState.sleepTimerRemainingMs,
+                fallbackEndOfTrack = playbackState.sleepAtEndOfTrack,
+                onShowSleepTimer = onShowSleepTimer,
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        if (showPlaybackBar) {
+            SeekBarLeaf(
+                progressFlow = progressFlow,
+                fallbackPositionMs = playbackState.positionMs,
+                fallbackDurationMs = playbackState.durationMs,
+                onSeekTo = onSeekTo,
+                onHapticTick = onHapticTick
+            )
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        PlaybackControls(
+            isPlaying = playbackState.isPlaying,
+            shuffleEnabled = playbackState.shuffleEnabled,
+            repeatMode = playbackState.repeatMode,
+            onToggleShuffle = onToggleShuffle,
+            onSkipPrevious = onSkipPrevious,
+            onTogglePlayPause = onTogglePlayPause,
+            onSkipNext = onSkipNext,
+            onCycleRepeat = onCycleRepeat
+        )
+    }
+}
+
+@Composable
+private fun StageQuickControlPill(
+    icon: ImageVector,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val container = if (selected) {
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f)
+    }
+    val content = if (selected) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val borderColor = if (selected) {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+    } else {
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+    }
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        color = container,
+        contentColor = content,
+        border = BorderStroke(0.75.dp, borderColor),
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .heightIn(min = 48.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 8.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(15.dp)
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun StageSpectrumLeaf(
+    isPlaying: Boolean,
+    bpm: Int,
+    progressFlow: StateFlow<PlaybackProgress>?,
+    fallbackPositionMs: Long,
+    accentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val livePos = progressFlow?.collectAsStateWithLifecycle()?.value?.positionMs ?: fallbackPositionMs
+    AudioSpectrumBar(
+        isPlaying = isPlaying,
+        positionMs = livePos,
+        bpm = bpm,
+        accentColor = accentColor,
+        modifier = modifier
+    )
+}
+
+@Composable
+private fun SleepTimerPillLeaf(
+    progressFlow: StateFlow<PlaybackProgress>?,
+    fallbackRemainingMs: Long,
+    fallbackEndOfTrack: Boolean,
+    onShowSleepTimer: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val live = progressFlow?.collectAsStateWithLifecycle()?.value
+    val remainingMs = live?.sleepTimerRemainingMs ?: fallbackRemainingMs
+    val endOfTrack = live?.sleepAtEndOfTrack ?: fallbackEndOfTrack
+    StageQuickControlPill(
+        icon = Icons.Filled.Bedtime,
+        label = when {
+            remainingMs > 0L -> formatDuration(remainingMs)
+            endOfTrack -> "End Track"
+            else -> "Sleep"
+        },
+        selected = remainingMs > 0L || endOfTrack,
+        onClick = onShowSleepTimer,
+        modifier = modifier.testTag("np_sleep_timer_chip")
+    )
+}
+
+@Composable
+private fun SeekBarLeaf(
+    progressFlow: StateFlow<PlaybackProgress>?,
+    fallbackPositionMs: Long,
+    fallbackDurationMs: Long,
+    onSeekTo: (Long, Boolean) -> Unit,
+    onHapticTick: () -> Unit
+) {
+    val live = progressFlow?.collectAsStateWithLifecycle()?.value
+    var draggingPosition by remember { mutableFloatStateOf(-1f) }
+    var lastHapticBucket by remember { mutableIntStateOf(-1) }
+    val duration = (live?.durationMs?.takeIf { it > 0L } ?: fallbackDurationMs).coerceAtLeast(1L)
+    val currentPosMs = live?.positionMs ?: fallbackPositionMs
+    val displayPosMs = if (draggingPosition >= 0f) draggingPosition.toLong() else currentPosMs
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Slider(
+            value = displayPosMs.toFloat().coerceIn(0f, duration.toFloat()),
+            onValueChange = { newVal ->
+                draggingPosition = newVal
+                val bucket = ((newVal / duration.toFloat()) * 10f).toInt()
+                if (bucket != lastHapticBucket) {
+                    lastHapticBucket = bucket
+                    onHapticTick()
+                }
+            },
+            onValueChangeFinished = {
+                if (draggingPosition >= 0f) {
+                    onSeekTo(draggingPosition.toLong(), true)
+                    draggingPosition = -1f
+                }
+            },
+            valueRange = 0f..duration.toFloat(),
+            colors = SliderDefaults.colors(
+                thumbColor = MaterialTheme.colorScheme.primary,
+                activeTrackColor = MaterialTheme.colorScheme.primary,
+                inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("np_seek_slider")
+        )
+
+        Row(
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(formatDuration(displayPosMs), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(formatDuration(duration), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
