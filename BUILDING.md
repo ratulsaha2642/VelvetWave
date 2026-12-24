@@ -78,9 +78,10 @@ The workflow lives at `.github/workflows/android-build.yml` and runs on `ubuntu-
 2. Select the latest **Android APK Build & Release** run (green checkmark = success).
 3. Scroll down to **Artifacts** at the bottom of the summary page:
    - **`velvetwave-debug-apk`** — installable debug APK (kept for 30 days).
-   - **`velvetwave-release-apk`** — signed production release APK (kept for 90 days).
+   - **`velvetwave-release-apk`** — signed production release APK, verified with `apksigner` (kept for 90 days).
+   - **`velvetwave-release-aab`** — signed Android App Bundle for Google Play, verified with `jarsigner` (kept for 90 days).
    - **`velvetwave-release-unsigned-apk`** — unsigned release APK for build testing when signing secrets are not set (kept for 30 days; cannot be installed directly until signed).
-4. Click an artifact to download the `.zip`, extract the `.apk`, and install it on your Android device.
+4. Click an artifact to download the `.zip`, extract the `.apk`/`.aab`, or download them directly with `SHA256SUMS.txt` from the **Releases** page.
 
 ---
 

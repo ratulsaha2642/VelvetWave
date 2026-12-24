@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 - Expanded `.gitignore` to exclude temporary artifacts, IDE settings, signing metadata, and unused AI Studio design prompt exports (`public/assets/aistudio/`).
+- Updated `.github/workflows/android-build.yml` to validate the upload keystore (`upload` alias), build both signed release APK and App Bundle (`.aab`), verify signatures (`apksigner` / `jarsigner`), publish `SHA256SUMS.txt` checksums on GitHub Releases, and publish rolling `latest-main` pre-releases on pushes to `main`.
 - Updated `.github/workflows/android-build.yml` unsigned release init script to clear `release.signingConfig` during AGP `finalizeDsl` so `:app:packageRelease` succeeds cleanly without a keystore during non-release CI runs.
 
 ## [1.0] — Initial Release Baseline (`versionCode = 1`)
