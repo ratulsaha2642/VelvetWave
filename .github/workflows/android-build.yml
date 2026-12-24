@@ -246,7 +246,7 @@ jobs:
 
       - name: Upload unit test report on failure
         if: failure() && steps.tests.outcome == 'failure'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: velvetwave-unit-test-report
           path: app/build/reports/tests/testDebugUnitTest/
@@ -270,7 +270,7 @@ jobs:
 
       - name: Upload Debug APK artifact
         if: steps.meta.outputs.build_debug == 'true' && steps.build_debug.outcome == 'success'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: velvetwave-debug-apk
           path: ${{ runner.temp }}/dist/${{ steps.build_debug.outputs.apk_name }}
@@ -390,7 +390,7 @@ jobs:
 
       - name: Upload Signed Release APK artifact
         if: steps.meta.outputs.build_release == 'true' && steps.signing.outputs.has_release_signing == 'true' && steps.package_release.outcome == 'success'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: velvetwave-release-apk
           path: ${{ runner.temp }}/dist/${{ steps.package_release.outputs.apk_name }}
@@ -399,7 +399,7 @@ jobs:
 
       - name: Upload Signed Release AAB artifact (Play Store)
         if: steps.meta.outputs.build_release == 'true' && steps.signing.outputs.has_release_signing == 'true' && steps.package_release.outcome == 'success'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: velvetwave-release-aab
           path: ${{ runner.temp }}/dist/${{ steps.package_release.outputs.aab_name }}
@@ -408,7 +408,7 @@ jobs:
 
       - name: Upload Unsigned Release APK artifact
         if: steps.meta.outputs.build_release == 'true' && steps.signing.outputs.has_release_signing != 'true' && steps.package_release.outcome == 'success'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: velvetwave-release-unsigned-apk
           path: ${{ runner.temp }}/dist/${{ steps.package_release.outputs.apk_name }}
@@ -451,28 +451,28 @@ jobs:
     steps:
       - name: Download debug APK
         if: needs.build.outputs.release_signed != 'true' && needs.build.outputs.should_publish_release != 'true' && needs.build.outputs.debug_apk_name != ''
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: velvetwave-debug-apk
           path: release-assets
 
       - name: Download signed release APK
         if: needs.build.outputs.release_signed == 'true' && needs.build.outputs.release_apk_name != ''
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: velvetwave-release-apk
           path: release-assets
 
       - name: Download signed release AAB
         if: needs.build.outputs.release_signed == 'true' && needs.build.outputs.release_aab_name != ''
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: velvetwave-release-aab
           path: release-assets
 
       - name: Download unsigned release APK
         if: needs.build.outputs.should_publish_release != 'true' && needs.build.outputs.release_signed != 'true' && needs.build.outputs.release_apk_name != ''
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: velvetwave-release-unsigned-apk
           path: release-assets
