@@ -234,8 +234,8 @@ object AppUpdateChecker {
             when {
                 lower == "sha256sums.txt" -> checksumUrl = url
                 lower.endsWith(".apk") && !lower.contains("unsigned") -> {
-                    val isPreferredRelease = lower.contains("release")
-                    val currentIsPreferred = bestApkName?.lowercase(Locale.US)?.contains("release") == true
+                    val isPreferredRelease = !lower.contains("debug")
+                    val currentIsPreferred = bestApkName?.lowercase(Locale.US)?.let { !it.contains("debug") } == true
                     if (bestApkUrl == null || (isPreferredRelease && !currentIsPreferred)) {
                         bestApkName = name
                         bestApkUrl = url

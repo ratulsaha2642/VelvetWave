@@ -71,18 +71,18 @@ class AppUpdateCheckerTest {
               "prerelease": false,
               "assets": [
                 {
-                  "name": "VelvetWave-v1.2.0-b2-release-unsigned.apk",
-                  "browser_download_url": "https://github.com/acme/VelvetWave/releases/download/v1.2.0/VelvetWave-v1.2.0-b2-release-unsigned.apk",
+                  "name": "VelvetWave-v1.2.0-unsigned.apk",
+                  "browser_download_url": "https://github.com/acme/VelvetWave/releases/download/v1.2.0/VelvetWave-v1.2.0-unsigned.apk",
                   "size": 19000000
                 },
                 {
-                  "name": "VelvetWave-v1.2.0-b2-debug.apk",
-                  "browser_download_url": "https://github.com/acme/VelvetWave/releases/download/v1.2.0/VelvetWave-v1.2.0-b2-debug.apk",
+                  "name": "VelvetWave-v1.2.0-debug.apk",
+                  "browser_download_url": "https://github.com/acme/VelvetWave/releases/download/v1.2.0/VelvetWave-v1.2.0-debug.apk",
                   "size": 30000000
                 },
                 {
-                  "name": "VelvetWave-v1.2.0-b2-release.apk",
-                  "browser_download_url": "https://github.com/acme/VelvetWave/releases/download/v1.2.0/VelvetWave-v1.2.0-b2-release.apk",
+                  "name": "VelvetWave-v1.2.0.apk",
+                  "browser_download_url": "https://github.com/acme/VelvetWave/releases/download/v1.2.0/VelvetWave-v1.2.0.apk",
                   "size": 20000000
                 },
                 {
@@ -98,7 +98,7 @@ class AppUpdateCheckerTest {
         assertTrue(result is UpdateCheckResult.UpdateAvailable)
         val available = result as UpdateCheckResult.UpdateAvailable
         assertEquals("1.2.0", available.release.versionName)
-        assertEquals("VelvetWave-v1.2.0-b2-release.apk", available.release.apkAssetName)
+        assertEquals("VelvetWave-v1.2.0.apk", available.release.apkAssetName)
         assertEquals("2026-12-24", available.release.publishedAt)
         assertNotNull(available.release.checksumUrl)
         assertEquals("19.1 MB", AppUpdateChecker.formatFileSize(available.release.apkSizeBytes))

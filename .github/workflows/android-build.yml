@@ -264,7 +264,7 @@ jobs:
             echo "::error::Expected debug APK not found at ${APK_SRC}."
             exit 1
           fi
-          APK_NAME="${APP_NAME}-v${{ steps.meta.outputs.version_name }}-b${{ steps.meta.outputs.version_code }}-debug.apk"
+          APK_NAME="${APP_NAME}-v${{ steps.meta.outputs.version_name }}-debug.apk"
           cp "$APK_SRC" "${RUNNER_TEMP}/dist/${APK_NAME}"
           echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
 
@@ -344,8 +344,8 @@ jobs:
           if [[ "${{ steps.signing.outputs.has_release_signing }}" == "true" ]]; then
             APK_SRC="app/build/outputs/apk/release/app-release.apk"
             AAB_SRC="app/build/outputs/bundle/release/app-release.aab"
-            APK_NAME="${APP_NAME}-v${{ steps.meta.outputs.version_name }}-b${{ steps.meta.outputs.version_code }}-release.apk"
-            AAB_NAME="${APP_NAME}-v${{ steps.meta.outputs.version_name }}-b${{ steps.meta.outputs.version_code }}-release.aab"
+            APK_NAME="${APP_NAME}-v${{ steps.meta.outputs.version_name }}.apk"
+            AAB_NAME="${APP_NAME}-v${{ steps.meta.outputs.version_name }}.aab"
 
             if [[ ! -f "$APK_SRC" ]]; then
               echo "::error::Expected signed release APK not found at ${APK_SRC}."
@@ -378,7 +378,7 @@ jobs:
             echo "aab_name=${AAB_NAME}" >> "$GITHUB_OUTPUT"
           else
             APK_SRC="app/build/outputs/apk/release/app-release-unsigned.apk"
-            APK_NAME="${APP_NAME}-v${{ steps.meta.outputs.version_name }}-b${{ steps.meta.outputs.version_code }}-release-unsigned.apk"
+            APK_NAME="${APP_NAME}-v${{ steps.meta.outputs.version_name }}-unsigned.apk"
             if [[ ! -f "$APK_SRC" ]]; then
               echo "::error::Expected unsigned release APK not found at ${APK_SRC}."
               exit 1
@@ -538,7 +538,7 @@ jobs:
 
             - **Install directly on Android:** download the `*-debug.apk`.
             - **Verify integrity:** check downloads against `SHA256SUMS.txt`.
-            - **Note:** Signing secrets are not yet configured, so `*-release-unsigned.apk` is for build testing only.
+            - **Note:** Signing secrets are not yet configured, so `*-unsigned.apk` is for build testing only.
           files: |
             release-assets/*.apk
             release-assets/SHA256SUMS.txt
