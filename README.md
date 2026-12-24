@@ -13,14 +13,14 @@
   <img alt="Platform" src="https://img.shields.io/badge/Platform-Android%207.0%2B%20(API%2024--36)-3DDC84?logo=android&logoColor=white" />
   <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-2.2.10-7F52FF?logo=kotlin&logoColor=white" />
   <img alt="Jetpack Compose" src="https://img.shields.io/badge/UI-Jetpack%20Compose%20(Material%203)-4285F4?logo=jetpackcompose&logoColor=white" />
-  <img alt="Offline First" src="https://img.shields.io/badge/Network-No%20INTERNET%20Permission-0A0A0D" />
+  <img alt="Offline First" src="https://img.shields.io/badge/Network-On--Demand%20Update%20Check%20Only-0A0A0D" />
 </p>
 
 ---
 
 ## Overview
 
-**VelvetWave** is a native Android local audio player built with Kotlin, Jetpack Compose, and Media3/ExoPlayer. It plays audio files stored on your device without requiring an account, cloud backend, or `INTERNET` permission.
+**VelvetWave** is a native Android local audio player built with Kotlin, Jetpack Compose, and Media3/ExoPlayer. It plays audio files stored on your device without requiring an account, analytics, ads, or cloud audio streaming. Its `INTERNET` permission is used solely for optional, user-initiated update checks against GitHub Releases.
 
 It is engineered to stay responsive across both modern flagship phones and older or low-RAM Android devices by adapting bitmap decoding, widget artwork sizing, animations, and background persistence intervals based on device hardware.
 
@@ -68,10 +68,11 @@ It is engineered to stay responsive across both modern flagship phones and older
 - **Compile SDK:** API 36.1
 - **Application ID:** `com.aistudio.velvetwave.vwrxkm`
 
-VelvetWave requests **no `INTERNET` permission** and only declares permissions required for local audio playback:
+VelvetWave uses **no background network traffic** and only declares permissions required for local audio playback and optional update checks:
 
 | Permission | Purpose |
 | :--- | :--- |
+| `INTERNET` | Optional, user-initiated update checks against `api.github.com` only |
 | `READ_MEDIA_AUDIO` | Scan local audio files on Android 13+ |
 | `READ_EXTERNAL_STORAGE` (`maxSdkVersion="32"`) | Scan local audio files on Android 7–12 |
 | `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Keep audio playing in the background |

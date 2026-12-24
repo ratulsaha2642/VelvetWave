@@ -366,6 +366,7 @@ fun SettingsScreen(
                     SettingsCategoryId.ABOUT_SUPPORT -> AboutSupportCategoryPage(
                         settings = settings,
                         highlightedSettingId = highlightedSettingId,
+                        onUpdate = onUpdateSettings,
                         onOpenLicenses = { showLicensesDialog = true },
                         onOpenCapabilityMatrix = { showCapabilityMatrix = true },
                         onOpenStats = onOpenStats,

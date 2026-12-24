@@ -363,6 +363,10 @@ data class UserSettings(
     val statsTrackingEnabled: Boolean = true,
     val debugLogLevel: DebugLogLevel = DebugLogLevel.ERRORS,
 
+    // App Updates (opt-in GitHub Releases check)
+    val updateRepository: String = "",
+    val lastUpdateCheckMs: Long = 0L,
+
     // Home Dashboard Customization & Discovery Exclusions
     val homeSectionOrder: List<HomeSectionId> = HomeSectionId.entries,
     val hiddenHomeSections: List<HomeSectionId> = HomeSectionId.defaultHiddenSections(),
@@ -624,6 +628,7 @@ object SettingsRegistry {
 
         // About & Support
         SettingSearchEntry("app_version", SettingsCategoryId.ABOUT_SUPPORT, "Application information", "Version, Release Notes & Licenses", "App version, open-source licenses, and feature support", listOf("version", "about", "license", "matrix", "help")),
+        SettingSearchEntry("check_for_updates", SettingsCategoryId.ABOUT_SUPPORT, "App updates", "Check for Updates", "Check GitHub Releases for newer signed VelvetWave versions", listOf("update", "updates", "upgrade", "github", "release", "download")),
         SettingSearchEntry("reset_all_settings", SettingsCategoryId.ABOUT_SUPPORT, "Application maintenance", "Reset all settings & Android settings", "Restore defaults or open system app details", listOf("reset", "system settings", "maintenance"))
     )
 

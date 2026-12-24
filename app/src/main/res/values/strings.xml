@@ -97,4 +97,32 @@
     <string name="widget_cd_play_pause">Play or pause</string>
     <string name="widget_cd_next">Next track</string>
     <string name="widget_cd_favorite">Toggle favorite</string>
+
+    <string name="updates_section_title">App Updates</string>
+    <string name="updates_repo_title">GitHub repository</string>
+    <string name="updates_repo_unset">Not configured — tap to set owner/repo</string>
+    <string name="updates_repo_required_subtitle">Set your GitHub repository to check for new signed releases</string>
+    <string name="updates_repo_dialog_title">GitHub Release Source</string>
+    <string name="updates_repo_dialog_desc">Enter your public GitHub repository as owner/repo or paste its https://github.com/ URL. Updates open in your browser for safe verification.</string>
+    <string name="updates_repo_field_label">Repository</string>
+    <string name="updates_repo_field_placeholder">owner/VelvetWave</string>
+    <string name="updates_repo_invalid_error">Enter a valid owner/repo or https://github.com/owner/repo URL.</string>
+    <string name="updates_check_title">Check for updates</string>
+    <string name="updates_check_default_subtitle">Checks GitHub Releases on demand — no background network traffic</string>
+    <string name="updates_last_checked_subtitle">Last checked %1$s</string>
+    <string name="updates_up_to_date_subtitle">You are on the latest version (v%1$s)</string>
+    <string name="updates_available_subtitle">Version %1$s is available to download</string>
+    <string name="updates_checking_progress">Checking GitHub Releases…</string>
+    <string name="updates_badge_setup">Setup</string>
+    <string name="updates_badge_checking">Checking</string>
+    <string name="updates_badge_available">Update</string>
+    <string name="updates_badge_latest">Latest</string>
+    <string name="updates_available_title">Update available</string>
+    <string name="updates_version_comparison">v%1$s → v%2$s</string>
+    <string name="updates_action_save">Save</string>
+    <string name="updates_action_cancel">Cancel</string>
+    <string name="updates_action_download">Download APK</string>
+    <string name="updates_action_release_page">Release Page</string>
+    <string name="updates_action_checksums">SHA-256</string>
+    <string name="updates_action_later">Later</string>
 </resources>

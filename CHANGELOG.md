@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- Optional, user-initiated in-app update checker in **Settings → About & Support** (`AppUpdateChecker`, `AppUpdateSection`) that checks GitHub Releases over HTTPS, compares semantic versions, previews release notes & SHA-256 checksum links, and opens verified `https://github.com/` signed APK downloads in the browser (no `REQUEST_INSTALL_PACKAGES`).
 - Public repository documentation: `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, and `CHANGELOG.md`.
 - GitHub community & maintenance configuration: structured issue templates (`.github/ISSUE_TEMPLATE/`), pull request template (`.github/pull_request_template.md`), and Dependabot (`.github/dependabot.yml`).
 

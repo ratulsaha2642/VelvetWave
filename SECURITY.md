@@ -4,7 +4,7 @@
 
 VelvetWave is designed as an **offline-first local Android audio player**:
 
-- **No `INTERNET` permission** is declared in `AndroidManifest.xml`.
+- **`INTERNET` permission** is used solely for optional, user-initiated update checks against `https://api.github.com/repos/<owner>/<repo>/releases/latest` (no analytics, ads, telemetry, redirects, or `REQUEST_INSTALL_PACKAGES`). Download and checksum links are validated strictly against `https://github.com/` and opened in the user's browser.
 - **No hardcoded API keys, tokens, or release signing credentials** are stored in source control.
 - Release signing keys and passwords are supplied exclusively via environment variables (`KEYSTORE_PATH`, `STORE_PASSWORD`, `KEY_PASSWORD`) or GitHub Actions Secrets (`RELEASE_KEYSTORE_BASE64`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_PASSWORD`).
 - Local database access uses parameterized Room queries (`@Query`), and shared lyric cards/mixtapes are scoped strictly to `cacheDir/shared/` via a non-exported `FileProvider`.

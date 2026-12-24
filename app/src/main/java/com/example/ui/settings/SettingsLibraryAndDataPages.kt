@@ -802,6 +802,7 @@ fun PrivacyAccessibilityAdvancedCategoryPage(
 fun AboutSupportCategoryPage(
     settings: UserSettings,
     highlightedSettingId: String?,
+    onUpdate: ((UserSettings) -> UserSettings) -> Unit,
     onOpenLicenses: () -> Unit,
     onOpenCapabilityMatrix: () -> Unit,
     onOpenStats: () -> Unit,
@@ -809,6 +810,12 @@ fun AboutSupportCategoryPage(
 ) {
     val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
+        AppUpdateSection(
+            settings = settings,
+            highlightedSettingId = highlightedSettingId,
+            onUpdate = onUpdate
+        )
+
         SettingsSectionCard(title = "About VelvetWave", density = settings.interfaceDensity) {
             SettingsStatusRow(
                 settingId = "app_version",
