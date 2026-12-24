@@ -50,6 +50,7 @@ jobs:
     outputs:
       version_name: ${{ steps.meta.outputs.version_name }}
       version_code: ${{ steps.meta.outputs.version_code }}
+      debug_apk_name: ${{ steps.build_debug.outputs.apk_name }}
       release_signed: ${{ steps.signing.outputs.has_release_signing }}
       release_apk_name: ${{ steps.package_release.outputs.apk_name }}
       should_publish_release: ${{ steps.meta.outputs.should_publish_release }}
@@ -387,33 +388,89 @@ jobs:
   release:
     name: Publish GitHub Release
     needs: build
-    if: needs.build.outputs.should_publish_release == 'true' && needs.build.outputs.release_signed == 'true'
+    if: >
+      github.event_name != 'pull_request' &&
+      (
+        (needs.build.outputs.should_publish_release == 'true' && needs.build.outputs.release_signed == 'true') ||
+        (github.event_name == 'push' && github.ref == 'refs/heads/main')
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
 
     steps:
+      - name: Download debug APK
+        if: needs.build.outputs.should_publish_release != 'true' && needs.build.outputs.debug_apk_name != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: velvetwave-debug-apk
+          path: release-assets
+
       - name: Download signed release APK
+        if: needs.build.outputs.release_signed == 'true' && needs.build.outputs.release_apk_name != ''
         uses: actions/download-artifact@v4
         with:
           name: velvetwave-release-apk
           path: release-assets
 
-      - name: Verify APK exists before publishing
+      - name: Download unsigned release APK
+        if: needs.build.outputs.should_publish_release != 'true' && needs.build.outputs.release_signed != 'true' && needs.build.outputs.release_apk_name != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: velvetwave-release-unsigned-apk
+          path: release-assets
+
+      - name: Verify APK files exist before publishing
         shell: bash
         run: |
-          APK_FILE="release-assets/${{ needs.build.outputs.release_apk_name }}"
-          if [[ ! -f "$APK_FILE" ]]; then
-            echo "::error::Signed release APK missing: ${APK_FILE}"
+          shopt -s nullglob
+          APKS=(release-assets/*.apk)
+          if [[ ${#APKS[@]} -eq 0 ]]; then
+            echo "::error::No APK files found in release-assets/ to publish."
             exit 1
           fi
-          ls -lh "$APK_FILE"
+          ls -lh "${APKS[@]}"
 
-      - name: Create or update GitHub Release
+      - name: Remove stale APK assets from rolling pre-release
+        if: needs.build.outputs.should_publish_release != 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          EXISTING=$(gh release view latest-main --json assets --jq '.assets[].name' 2>/dev/null || true)
+          if [[ -n "$EXISTING" ]]; then
+            while IFS= read -r asset; do
+              if [[ -n "$asset" ]]; then
+                gh release delete-asset latest-main "$asset" --yes || true
+              fi
+            done <<< "$EXISTING"
+          fi
+
+      - name: Publish production GitHub Release (signed)
+        if: needs.build.outputs.should_publish_release == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.build.outputs.release_tag }}
           name: VelvetWave ${{ needs.build.outputs.release_tag }}
+          prerelease: false
+          make_latest: 'true'
           generate_release_notes: true
-          files: release-assets/${{ needs.build.outputs.release_apk_name }}
+          files: release-assets/*.apk
+
+      - name: Update rolling main pre-release
+        if: needs.build.outputs.should_publish_release != 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-main
+          target_commitish: ${{ github.sha }}
+          name: VelvetWave v${{ needs.build.outputs.version_name }} (Latest Build #${{ github.run_number }})
+          prerelease: true
+          make_latest: 'false'
+          body: |
+            Automated build from `main` (commit `${{ github.sha }}`, run #${{ github.run_number }}).
+
+            - **Install directly on Android:** download the `*-debug.apk` (or signed `*-release.apk` when signing secrets are configured).
+            - **Note:** If `*-release-unsigned.apk` is listed, it is for build testing only and must be signed before installing.
+          files: release-assets/*.apk
