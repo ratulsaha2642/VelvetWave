@@ -1,0 +1,41 @@
+name: Feature Request
+description: Suggest an improvement, optimization, or new capability for VelvetWave
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        We welcome thoughtful ideas that keep VelvetWave lightweight, offline-first, and fast on all Android devices.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or motivation
+      description: What gap or friction would this feature solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe how the feature should work.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Playback & Audio Engine
+        - Library & Playlists
+        - Lyrics & Sharing
+        - Home-Screen Widgets
+        - Performance / Low-End Devices
+        - UI / Theme / Accessibility
+        - Translations (English / Bangla)
+        - CI / Build / Documentation
+        - Other
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered (optional)
+      description: Any other approaches or workarounds you thought about.

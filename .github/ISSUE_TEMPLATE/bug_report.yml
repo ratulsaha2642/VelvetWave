@@ -1,0 +1,58 @@
+name: Bug Report
+description: Report a crash, playback issue, UI bug, or unexpected behavior in VelvetWave
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue! Please search existing issues first and do **not** post private credentials, tokens, or personal files.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Briefly describe the bug or crash.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Exact steps needed to reproduce the issue.
+      placeholder: |
+        1. Open Library
+        2. Tap ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What did you expect to happen instead?
+    validations:
+      required: true
+  - type: input
+    id: app_version
+    attributes:
+      label: VelvetWave version / APK artifact
+      placeholder: "e.g., v1.0 (code 1) — debug APK from commit abc1234"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device, Android version & RAM
+      placeholder: "e.g., Pixel 6a (Android 16, 6 GB) or Moto E13 (Android 13 Go, 2 GB)"
+    validations:
+      required: true
+  - type: input
+    id: audio_format
+    attributes:
+      label: Audio format (if playback-related)
+      placeholder: "e.g., FLAC 24-bit/96kHz, MP3 320kbps, Opus"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs or screenshots
+      description: Paste non-sensitive error messages or attach screenshots if helpful.
+      render: text

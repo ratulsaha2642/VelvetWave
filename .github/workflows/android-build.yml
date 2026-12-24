@@ -306,11 +306,12 @@ jobs:
           cat <<'EOF' > "${RUNNER_TEMP}/unsigned-release.init.gradle"
           gradle.allprojects { proj ->
               proj.plugins.withId("com.android.application") {
-                  proj.afterEvaluate {
-                      def androidExt = proj.extensions.findByName("android")
-                      if (androidExt != null) {
-                          androidExt.buildTypes.named("release").configure { rt ->
-                              rt.signingConfig = null
+                  def androidComponents = proj.extensions.findByName("androidComponents")
+                  if (androidComponents != null) {
+                      androidComponents.finalizeDsl { ext ->
+                          def releaseType = ext.buildTypes.findByName("release")
+                          if (releaseType != null) {
+                              releaseType.signingConfig = null
                           }
                       }
                   }

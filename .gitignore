@@ -8,10 +8,14 @@
 /captures/
 .externalNativeBuild/
 .cxx/
+.navigation/
+output-metadata.json
+proguard/
 
-# Android Studio / IntelliJ IDEA
+# Android Studio / IntelliJ IDEA / Editors
 *.iml
 /.idea/
+/.vscode/
 /local.properties
 local.properties
 
@@ -21,11 +25,11 @@ local.properties
 *.ap_
 *.dex
 *.class
+*.idsig
 
 # Secrets, environment files & signing keys (NEVER commit these)
 .env
-.env.local
-.env.*.local
+.env.*
 !.env.example
 key.properties
 *.jks
@@ -34,9 +38,11 @@ key.properties
 *.pfx
 *.pepk
 debug.keystore
-# Note: app/google-services.json is optional (googleServices.missing.passthrough=true).
-# Uncomment the line below if you keep Firebase config out of source control:
+# Optional Firebase config (not required while googleServices.missing.passthrough=true)
 # app/google-services.json
+
+# AI Studio design prompt exports (not used by the Android build)
+/public/assets/aistudio/
 
 # Profiling, logs & crash dumps
 *.hprof
@@ -44,12 +50,18 @@ debug.keystore
 hs_err_pid*
 replay_pid*
 lint-results-*.html
+lint-results-*.xml
 
-# OS & editor files
+# OS & temporary files
 .DS_Store
 Thumbs.db
 *.swp
+*.swo
+*.bak
+*.orig
+*.tmp
 *~
 
-# Keep Gradle wrapper JAR tracked for reproducible CI & local builds
+# Keep Gradle wrapper JAR & workflow config tracked for reproducible CI & local builds
 !/gradle/wrapper/gradle-wrapper.jar
+!/.github/

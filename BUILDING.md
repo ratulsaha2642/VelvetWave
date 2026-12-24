@@ -147,3 +147,13 @@ Alternatively, run the workflow manually from **Actions → Android APK Build & 
 - **Compilation or dependency error:** Expand the failing Gradle step in the Actions log (`--stacktrace` is enabled) to see the exact file, line number, or missing artifact.
 - **Missing `google-services.json`:** Safe to ignore unless you enable Firebase features (`googleServices.missing.passthrough=true` is enabled in `gradle.properties`).
 - **Out of sync workflow after AI Studio export:** Copy back `.github/workflows/android-build.yml` and `.gitignore` before committing.
+
+---
+
+## See Also
+
+- [README.md](README.md) — Project overview, features, tech stack & local setup
+- [CONTRIBUTING.md](CONTRIBUTING.md) — Contribution workflow & coding guidelines
+- [SECURITY.md](SECURITY.md) — Security posture & vulnerability reporting
+- [CHANGELOG.md](CHANGELOG.md) — Version history & notable changes
+
