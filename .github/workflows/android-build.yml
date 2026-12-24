@@ -424,21 +424,21 @@ jobs:
     steps:
       - name: Download debug APK
         if: needs.build.outputs.release_signed != 'true' && needs.build.outputs.should_publish_release != 'true' && needs.build.outputs.debug_apk_name != ''
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: velvetwave-debug-apk
           path: release-assets
 
       - name: Download signed release APK
         if: needs.build.outputs.release_signed == 'true' && needs.build.outputs.release_apk_name != ''
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: velvetwave-release-apk
           path: release-assets
 
       - name: Download unsigned release APK
         if: needs.build.outputs.should_publish_release != 'true' && needs.build.outputs.release_signed != 'true' && needs.build.outputs.release_apk_name != ''
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: velvetwave-release-unsigned-apk
           path: release-assets
