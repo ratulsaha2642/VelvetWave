@@ -15,15 +15,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,15 +59,7 @@ fun AppUpdateSection(
     val scope = rememberCoroutineScope()
     var isChecking by remember { mutableStateOf(false) }
     var lastResult by remember { mutableStateOf<UpdateCheckResult?>(null) }
-    var showRepoDialog by remember { mutableStateOf(false) }
     var pendingUpdate by remember { mutableStateOf<AppReleaseInfo?>(null) }
-
-    val configuredOverride = remember(settings.updateRepository) {
-        AppUpdateChecker.normalizeGitHubRepo(settings.updateRepository)
-    }
-    val effectiveRepo = remember(configuredOverride) {
-        configuredOverride ?: AppUpdateChecker.defaultRepository
-    }
 
     val lastCheckedText = remember(settings.lastUpdateCheckMs) {
         if (settings.lastUpdateCheckMs <= 0L) null
@@ -84,11 +73,11 @@ fun AppUpdateSection(
             stringResource(R.string.updates_available_subtitle, result.release.versionName)
         is UpdateCheckResult.Error -> result.message
         UpdateCheckResult.NotConfigured ->
-            stringResource(R.string.updates_repo_required_subtitle)
+            stringResource(R.string.updates_check_default_subtitle)
         null -> if (lastCheckedText != null) {
             stringResource(R.string.updates_last_checked_subtitle, lastCheckedText)
         } else {
-            stringResource(R.string.updates_check_default_subtitle, effectiveRepo)
+            stringResource(R.string.updates_check_default_subtitle)
         }
     }
 
@@ -114,7 +103,7 @@ fun AppUpdateSection(
                 isChecking = true
                 scope.launch {
                     val result = AppUpdateChecker.checkForUpdates(
-                        repositoryInput = effectiveRepo,
+                        repositoryInput = AppUpdateChecker.defaultRepository,
                         currentVersion = BuildConfig.VERSION_NAME
                     )
                     lastResult = result
@@ -132,19 +121,6 @@ fun AppUpdateSection(
                     }
                 }
             },
-            highlightedSettingId = highlightedSettingId
-        )
-
-        SettingsActionRow(
-            settingId = "update_repository_config",
-            title = stringResource(R.string.updates_repo_title),
-            subtitle = if (configuredOverride != null) {
-                stringResource(R.string.updates_repo_custom, configuredOverride)
-            } else {
-                stringResource(R.string.updates_repo_default, effectiveRepo)
-            },
-            icon = Icons.Filled.Link,
-            onClick = { showRepoDialog = true },
             highlightedSettingId = highlightedSettingId
         )
 
@@ -170,104 +146,21 @@ fun AppUpdateSection(
         }
     }
 
-    if (showRepoDialog) {
-        GitHubRepositoryDialog(
-            initialValue = settings.updateRepository,
-            onDismiss = { showRepoDialog = false },
-            onSave = { normalized ->
-                onUpdate { it.copy(updateRepository = normalized, lastUpdateCheckMs = 0L) }
-                lastResult = null
-                showRepoDialog = false
-            }
-        )
-    }
-
     val release = pendingUpdate
     if (release != null) {
         UpdateAvailableDialog(
             currentVersion = BuildConfig.VERSION_NAME,
             release = release,
             onDismiss = { pendingUpdate = null },
-            onOpenRelease = {
-                openTrustedGitHubUrl(context, release.apkDownloadUrl ?: release.releaseUrl)
+            onDownload = {
+                openTrustedUpdateUrl(context, release.apkDownloadUrl ?: release.releaseUrl)
                 pendingUpdate = null
             },
-            onOpenReleasePage = {
-                openTrustedGitHubUrl(context, release.releaseUrl)
-            },
-            onOpenChecksums = release.checksumUrl?.let { url ->
-                { openTrustedGitHubUrl(context, url) }
+            onOpenDetails = {
+                openTrustedUpdateUrl(context, release.releaseUrl)
             }
         )
     }
-}
-
-@Composable
-private fun GitHubRepositoryDialog(
-    initialValue: String,
-    onDismiss: () -> Unit,
-    onSave: (String) -> Unit
-) {
-    var input by remember { mutableStateOf(initialValue) }
-    var errorText by remember { mutableStateOf<String?>(null) }
-    val invalidMsg = stringResource(R.string.updates_repo_invalid_error)
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.updates_repo_dialog_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = stringResource(R.string.updates_repo_dialog_desc),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                OutlinedTextField(
-                    value = input,
-                    onValueChange = {
-                        input = it
-                        errorText = null
-                    },
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.updates_repo_field_label)) },
-                    placeholder = { Text(stringResource(R.string.updates_repo_field_placeholder)) },
-                    isError = errorText != null,
-                    supportingText = errorText?.let { msg -> { Text(msg) } },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("update_repo_input")
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val trimmed = input.trim()
-                    if (trimmed.isEmpty()) {
-                        onSave("")
-                        return@Button
-                    }
-                    val normalized = AppUpdateChecker.normalizeGitHubRepo(trimmed)
-                    if (normalized == null) {
-                        errorText = invalidMsg
-                    } else {
-                        onSave(normalized)
-                    }
-                },
-                modifier = Modifier.testTag("save_update_repo_button")
-            ) {
-                Text(stringResource(R.string.updates_action_save))
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.testTag("cancel_update_repo_button")
-            ) {
-                Text(stringResource(R.string.updates_action_cancel))
-            }
-        }
-    )
 }
 
 @Composable
@@ -275,9 +168,8 @@ private fun UpdateAvailableDialog(
     currentVersion: String,
     release: AppReleaseInfo,
     onDismiss: () -> Unit,
-    onOpenRelease: () -> Unit,
-    onOpenReleasePage: () -> Unit,
-    onOpenChecksums: (() -> Unit)?
+    onDownload: () -> Unit,
+    onOpenDetails: () -> Unit
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -313,26 +205,23 @@ private fun UpdateAvailableDialog(
                     )
                 }
 
-                Text(
-                    text = if (release.publishedAt.isNotBlank()) {
-                        "${release.title} • ${release.publishedAt}"
-                    } else {
-                        release.title
-                    },
-                    style = MaterialTheme.typography.titleSmall
-                )
-
-                if (release.apkAssetName != null) {
-                    val sizeText = AppUpdateChecker.formatFileSize(release.apkSizeBytes)
+                if (release.publishedAt.isNotBlank()) {
                     Text(
-                        text = if (sizeText.isNotEmpty()) {
-                            "${release.apkAssetName} ($sizeText)"
-                        } else {
-                            release.apkAssetName
-                        },
-                        style = MaterialTheme.typography.bodySmall,
+                        text = release.publishedAt,
+                        style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+
+                if (release.apkSizeBytes > 0L) {
+                    val sizeText = AppUpdateChecker.formatFileSize(release.apkSizeBytes)
+                    if (sizeText.isNotEmpty()) {
+                        Text(
+                            text = stringResource(R.string.updates_download_size, sizeText),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
 
                 if (release.notes.isNotBlank()) {
@@ -342,35 +231,11 @@ private fun UpdateAvailableDialog(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
-
-                if (onOpenChecksums != null || release.apkDownloadUrl != null) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        if (release.apkDownloadUrl != null) {
-                            OutlinedButton(
-                                onClick = onOpenReleasePage,
-                                modifier = Modifier.testTag("view_release_notes_button")
-                            ) {
-                                Text(stringResource(R.string.updates_action_release_page))
-                            }
-                        }
-                        if (onOpenChecksums != null) {
-                            TextButton(
-                                onClick = onOpenChecksums,
-                                modifier = Modifier.testTag("view_checksums_button")
-                            ) {
-                                Text(stringResource(R.string.updates_action_checksums))
-                            }
-                        }
-                    }
-                }
             }
         },
         confirmButton = {
             Button(
-                onClick = onOpenRelease,
+                onClick = onDownload,
                 modifier = Modifier.testTag("download_update_button")
             ) {
                 Icon(
@@ -379,27 +244,31 @@ private fun UpdateAvailableDialog(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(Modifier.width(6.dp))
-                Text(
-                    text = if (release.apkDownloadUrl != null) {
-                        stringResource(R.string.updates_action_download)
-                    } else {
-                        stringResource(R.string.updates_action_release_page)
-                    }
-                )
+                Text(stringResource(R.string.updates_action_download))
             }
         },
         dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.testTag("later_update_button")
-            ) {
-                Text(stringResource(R.string.updates_action_later))
+            Row {
+                if (release.apkDownloadUrl != null) {
+                    TextButton(
+                        onClick = onOpenDetails,
+                        modifier = Modifier.testTag("release_notes_update_button")
+                    ) {
+                        Text(stringResource(R.string.updates_action_details))
+                    }
+                }
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag("later_update_button")
+                ) {
+                    Text(stringResource(R.string.updates_action_later))
+                }
             }
         }
     )
 }
 
-private fun openTrustedGitHubUrl(context: Context, url: String) {
+private fun openTrustedUpdateUrl(context: Context, url: String) {
     if (!AppUpdateChecker.isTrustedGitHubUrl(url)) return
     val intent = Intent(Intent.ACTION_VIEW, url.toUri()).apply {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

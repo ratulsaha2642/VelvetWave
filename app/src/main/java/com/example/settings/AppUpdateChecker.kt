@@ -187,18 +187,18 @@ object AppUpdateChecker {
         checkedAtMs: Long = System.currentTimeMillis()
     ): UpdateCheckResult {
         val root = runCatching { json.parseToJsonElement(rawJson) as? JsonObject }.getOrNull()
-            ?: return UpdateCheckResult.Error("Received an unreadable response from GitHub.")
+            ?: return UpdateCheckResult.Error("Unable to read update information right now.")
 
         val tagName = root["tag_name"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
         val htmlUrl = root["html_url"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
         if (tagName.isEmpty() || !isTrustedGitHubUrl(htmlUrl)) {
-            return UpdateCheckResult.Error("Release information was incomplete or invalid.")
+            return UpdateCheckResult.Error("Update information was incomplete or invalid.")
         }
 
         val latestSemver = SemanticVersion.parse(tagName)
-            ?: return UpdateCheckResult.Error("Latest release tag '$tagName' does not use a version number.")
+            ?: return UpdateCheckResult.Error("No compatible update version was found.")
         val currentSemver = SemanticVersion.parse(currentVersion)
-            ?: return UpdateCheckResult.Error("Current app version '$currentVersion' could not be compared.")
+            ?: return UpdateCheckResult.Error("Current app version could not be compared.")
 
         val isPreRelease = root["prerelease"]?.jsonPrimitive?.booleanOrNull == true
         if (latestSemver <= currentSemver) {
@@ -265,7 +265,7 @@ object AppUpdateChecker {
     }
 
     suspend fun checkForUpdates(
-        repositoryInput: String,
+        repositoryInput: String = defaultRepository,
         currentVersion: String = BuildConfig.VERSION_NAME
     ): UpdateCheckResult = withContext(Dispatchers.IO) {
         val repo = normalizeGitHubRepo(repositoryInput) ?: return@withContext UpdateCheckResult.NotConfigured
@@ -286,24 +286,24 @@ object AppUpdateChecker {
             when (val code = connection.responseCode) {
                 HttpsURLConnection.HTTP_OK -> {
                     val body = readBoundedUtf8(connection.inputStream)
-                        ?: return@withContext UpdateCheckResult.Error("GitHub returned an unexpectedly large response.")
+                        ?: return@withContext UpdateCheckResult.Error("Unable to read update information right now.")
                     parseLatestReleaseJson(body, currentVersion)
                 }
                 HttpsURLConnection.HTTP_NOT_FOUND ->
-                    UpdateCheckResult.Error("No published release found for '$repo'.")
+                    UpdateCheckResult.Error("No updates available yet.")
                 HttpsURLConnection.HTTP_FORBIDDEN, 429 ->
-                    UpdateCheckResult.Error("GitHub rate limit reached. Please try again later.")
+                    UpdateCheckResult.Error("Too many checks. Please try again later.")
                 in 300..399 ->
-                    UpdateCheckResult.Error("Unexpected redirect from GitHub API.")
+                    UpdateCheckResult.Error("Could not verify update source right now.")
                 else ->
-                    UpdateCheckResult.Error("Unable to check updates right now (HTTP $code).")
+                    UpdateCheckResult.Error("Unable to check for updates right now (HTTP $code).")
             }
         } catch (_: UnknownHostException) {
             UpdateCheckResult.Error("No internet connection. Connect to check for updates.")
         } catch (_: SocketTimeoutException) {
-            UpdateCheckResult.Error("Connection timed out while checking GitHub.")
+            UpdateCheckResult.Error("Connection timed out while checking for updates.")
         } catch (_: IOException) {
-            UpdateCheckResult.Error("Could not reach GitHub right now.")
+            UpdateCheckResult.Error("Could not check for updates right now.")
         } finally {
             connection?.disconnect()
         }

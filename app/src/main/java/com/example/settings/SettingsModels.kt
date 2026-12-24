@@ -628,7 +628,7 @@ object SettingsRegistry {
 
         // About & Support
         SettingSearchEntry("app_version", SettingsCategoryId.ABOUT_SUPPORT, "Application information", "Version, Release Notes & Licenses", "App version, open-source licenses, and feature support", listOf("version", "about", "license", "matrix", "help")),
-        SettingSearchEntry("check_for_updates", SettingsCategoryId.ABOUT_SUPPORT, "App updates", "Check for Updates", "Check GitHub Releases for newer signed VelvetWave versions", listOf("update", "updates", "upgrade", "github", "release", "download")),
+        SettingSearchEntry("check_for_updates", SettingsCategoryId.ABOUT_SUPPORT, "App updates", "Check for Updates", "Check for the latest version of VelvetWave", listOf("update", "updates", "upgrade", "version", "release", "download")),
         SettingSearchEntry("reset_all_settings", SettingsCategoryId.ABOUT_SUPPORT, "Application maintenance", "Reset all settings & Android settings", "Restore defaults or open system app details", listOf("reset", "system settings", "maintenance"))
     )
 
