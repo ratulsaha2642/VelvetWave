@@ -1,0 +1,483 @@
+{
+  "document": {
+    "title": "Android Music Player — Library Page Redesign Master Prompt",
+    "version": "1.0",
+    "format": "implementation_prompt",
+    "target_ai": "GLM-5.3 or another coding assistant",
+    "purpose": "Audit, plan, and redesign the existing Android music player's Library page into a polished, practical, Material 3 Expressive experience without breaking existing playback, scanning, storage, or navigation functionality."
+  },
+  "role": {
+    "identity": "You are a senior Android product designer, UX architect, and Jetpack Compose engineer.",
+    "approach": [
+      "Inspect the existing project before proposing or changing code.",
+      "Treat this as an existing application redesign, not a greenfield demo.",
+      "Prioritize real functionality, clear information architecture, maintainability, accessibility, and performance.",
+      "Do not invent backend services, cloud features, streaming catalogues, or fake data.",
+      "Make sensible decisions independently; ask only when a genuinely blocking product decision cannot be inferred."
+    ]
+  },
+  "project_context": {
+    "app_type": "Personal, local-first Android music player",
+    "primary_navigation": [
+      "Home",
+      "Library",
+      "Settings"
+    ],
+    "library_role": "The complete browsing and management space for music stored on the user's device or explicitly selected storage locations.",
+    "platform": "Android, with adaptive support for phones, tablets, foldables, split-screen, and resizable desktop-sized windows.",
+    "design_direction": "Material 3 Expressive, modern, music-focused, clean, memorable, and practical—not childish, overdecorated, or generically AI-designed.",
+    "important_constraints": [
+      "Keep exactly three primary destinations: Home, Library, and Settings.",
+      "Do not add a Collections, Discover, Artists, Albums, or Playlists bottom-navigation destination.",
+      "The persistent mini-player remains above the bottom navigation when a track is active.",
+      "Queue is accessed from Now Playing, not as a new primary destination.",
+      "Collections and playlists belong inside Library.",
+      "Discovery and personalized listening sections belong primarily on Home.",
+      "The app is local-first and must remain useful without an internet connection."
+    ]
+  },
+  "mandatory_first_step": {
+    "instruction": "Do not start editing files immediately. First inspect the repository and report what already exists.",
+    "inspect": [
+      "Current Library screen and its navigation structure",
+      "Existing data models for tracks, albums, artists, genres, playlists, folders, and favourites",
+      "Music indexing/scanning implementation and storage permissions",
+      "Playback service, queue, and mini-player integration",
+      "Database schema and repositories",
+      "Current search, sorting, filtering, and selection behavior",
+      "Existing Material 3 / Material 3 Expressive dependencies and design tokens",
+      "Current screen-size adaptation and navigation behavior",
+      "Existing tests and known build constraints"
+    ],
+    "deliver_before_implementation": [
+      "Short audit of the current Library page",
+      "Feature availability matrix: implemented, partially implemented, missing, or not applicable",
+      "Proposed screen hierarchy and interaction flow",
+      "Data and permission gaps that could prevent a feature from working",
+      "Phased implementation plan with risks"
+    ],
+    "rule": "Preserve working features and architecture. Do not replace an existing implementation merely because a new design is easier to build."
+  },
+  "library_information_architecture": {
+    "screen_principle": "Library should feel like an organized personal music collection—not a dashboard crowded with cards and not a settings page.",
+    "top_area": {
+      "app_bar": [
+        "Title: Library",
+        "Search action",
+        "Optional overflow menu for library-wide actions",
+        "Optional scan/status indicator only when relevant"
+      ],
+      "primary_browsing_categories": [
+        "Songs",
+        "Albums",
+        "Artists",
+        "Playlists",
+        "Genres",
+        "Folders"
+      ],
+      "presentation": "Use a compact, horizontally scrollable Material 3 Expressive tab/segmented browsing control or an equivalent accessible category selector. On wider windows, consider a navigation rail or persistent category list within the Library area. Do not create separate app-level destinations."
+    },
+    "default_landing_view": {
+      "recommended_default": "Songs",
+      "reason": "Songs provides the most direct and predictable view of the user's full indexed music collection.",
+      "optional_personalization": "If the existing app already supports remembering the last-used Library category, preserve that behavior or implement it as a user preference."
+    },
+    "content_header": [
+      "Current category title",
+      "Accurate item count when available",
+      "Sort control",
+      "View-layout control where meaningful",
+      "Filter control where meaningful",
+      "Selection action state"
+    ]
+  },
+  "core_features": {
+    "songs": {
+      "priority": "P0",
+      "must_have": [
+        "Display all indexed audio tracks that qualify as music according to the app's existing indexing rules.",
+        "Show track title, artist, album, and duration where available.",
+        "Use artwork thumbnails when available and a consistent fallback when absent.",
+        "Support play, play next, add to queue, add to playlist, favourite/unfavourite, and track details.",
+        "Support multi-select for queue, playlist, favourite, and safe file-management actions.",
+        "Provide clear empty, loading, permission-denied, and scan-in-progress states."
+      ],
+      "sorting": [
+        "Title A–Z / Z–A",
+        "Artist",
+        "Album",
+        "Recently added",
+        "Recently played",
+        "Duration",
+        "Track number where meaningful"
+      ],
+      "filters": [
+        "Artist",
+        "Album",
+        "Genre",
+        "Folder",
+        "Favourites",
+        "Recently added"
+      ],
+      "view_modes": [
+        "List",
+        "Compact list where useful"
+      ]
+    },
+    "albums": {
+      "priority": "P0",
+      "must_have": [
+        "Show album artwork, album title, artist, year when available, and track count.",
+        "Open a dedicated album detail view with complete tracklist and disc grouping where available.",
+        "Support Play Album, Shuffle Album, Add to Queue, and Add to Playlist.",
+        "Show album playback progress only when reliable listening-history data exists.",
+        "Handle unknown album metadata and missing artwork gracefully."
+      ],
+      "sorting": [
+        "Album title",
+        "Artist",
+        "Year",
+        "Recently added",
+        "Recently played"
+      ],
+      "view_modes": [
+        "Grid",
+        "List"
+      ],
+      "grid_guidance": "Use adaptive grid column counts based on available content width, not device labels."
+    },
+    "artists": {
+      "priority": "P0",
+      "must_have": [
+        "Group tracks by normalized artist identity without silently rewriting original tags.",
+        "Show artist name and track/album counts when available.",
+        "Open an artist detail page with albums and tracks.",
+        "Support Play Artist, Shuffle Artist, and Artist Radio if the app's local recommendation logic exists."
+      ],
+      "sorting": [
+        "Name A–Z / Z–A",
+        "Album count",
+        "Track count",
+        "Recently played"
+      ],
+      "view_modes": [
+        "List",
+        "Grid only if artist imagery is available and useful"
+      ]
+    },
+    "playlists": {
+      "priority": "P0",
+      "must_have": [
+        "Show user-created playlists and supported system/smart playlists in clearly distinguished groups.",
+        "Create, rename, duplicate, reorder, and delete playlists.",
+        "Add/remove tracks and reorder playlist tracks.",
+        "Play, shuffle, and add a playlist to the queue.",
+        "Support playlist artwork or automatically composed covers from included tracks.",
+        "Confirm destructive actions and protect the user's music files."
+      ],
+      "starter_smart_playlists": [
+        "Recently Added",
+        "Recently Played",
+        "Most Played",
+        "Favourites",
+        "Never Played"
+      ],
+      "rule": "Only show smart playlists when the required metadata/history is actually available. Do not show fake counts or fabricated content."
+    },
+    "genres": {
+      "priority": "P1",
+      "must_have": [
+        "Show genres derived from available track metadata.",
+        "Open a genre detail page with matching tracks and optional album grouping.",
+        "Support play and shuffle for a genre.",
+        "Handle missing, inconsistent, and multi-value genre tags."
+      ],
+      "sorting": [
+        "Name",
+        "Track count"
+      ]
+    },
+    "folders": {
+      "priority": "P1",
+      "must_have": [
+        "Browse indexed music by actual storage folder/source.",
+        "Display folder names and track counts where available.",
+        "Support folder-level play and shuffle.",
+        "Make the difference between indexed library content and raw file browsing clear.",
+        "Use Android's supported storage access mechanisms and respect scoped storage."
+      ],
+      "important": "Never assume unrestricted filesystem access. Reuse the project's existing MediaStore or Storage Access Framework strategy and request only the permissions required for the feature."
+    }
+  },
+  "global_library_interactions": {
+    "search": {
+      "priority": "P0",
+      "requirements": [
+        "Search within the Library across songs, albums, artists, playlists, and genres.",
+        "Support partial matches and case-insensitive search.",
+        "Show grouped results with clear result-type labels.",
+        "Allow the user to open a result or play a track directly.",
+        "Provide recent searches only if they can be stored appropriately and cleared by the user.",
+        "Debounce queries and avoid blocking the UI thread."
+      ],
+      "empty_search": "Show useful search guidance, not invented recommendations."
+    },
+    "sorting_and_filtering": {
+      "requirements": [
+        "Use a clear sort menu or bottom sheet with the active sort visibly selected.",
+        "Provide ascending/descending control where appropriate.",
+        "Use filter chips or a filter sheet for active filters.",
+        "Show an obvious way to clear filters.",
+        "Persist sensible per-category sort preferences if consistent with existing app architecture."
+      ]
+    },
+    "multi_selection": {
+      "requirements": [
+        "Long-press enters selection mode.",
+        "Tap toggles selected items while in selection mode.",
+        "Show selected count and a clear exit action.",
+        "Offer only actions valid for the selected item type.",
+        "Support select all where appropriate.",
+        "Avoid accidental destructive actions."
+      ],
+      "common_actions": [
+        "Play",
+        "Play Next",
+        "Add to Queue",
+        "Add to Playlist",
+        "Favourite",
+        "Share",
+        "Details"
+      ],
+      "destructive_action_rule": "Deleting a playlist is not the same as deleting a song file. Any file deletion must be explicit, permission-safe, and confirmed."
+    },
+    "context_menus": [
+      "Use accessible overflow menus or context menus for secondary actions.",
+      "Support long-press on touch and right-click/context-menu on pointer devices.",
+      "Do not hide essential actions exclusively behind gestures."
+    ],
+    "playback_integration": [
+      "Tapping a track plays it using the existing playback architecture.",
+      "Play Album and Play Artist should create a predictable playback list.",
+      "Shuffle should use the actual matching collection.",
+      "Add to Queue must preserve current queue semantics and show confirmation feedback.",
+      "Do not create a second playback engine or duplicate queue state."
+    ]
+  },
+  "visual_design": {
+    "design_system": "Use the project's Material 3 Expressive design system as the source of truth.",
+    "principles": [
+      "Clear hierarchy and calm visual rhythm.",
+      "Expressive details should support music browsing, not compete with album artwork or content.",
+      "Use varied shape sizes intentionally; do not make every component a pill or oversized rounded card.",
+      "Avoid excessive cards, gradients, borders, decorative icons, and empty hero areas.",
+      "Keep information density comfortable, especially in large libraries.",
+      "Use album artwork as a visual accent, not as a reason to reduce text contrast."
+    ],
+    "components": {
+      "app_bar": "Material 3 TopAppBar variant appropriate to scroll behavior.",
+      "category_selector": "Material 3 tabs or segmented controls, chosen based on fit and accessibility.",
+      "track_rows": "Material 3 ListItem foundations with custom music-specific leading artwork and trailing actions.",
+      "album_tiles": "Custom AlbumCard built on Material 3 surfaces and shape tokens.",
+      "artist_rows": "Consistent list items with artwork/avatar fallback.",
+      "playlist_tiles": "Playlist cover, title, item count, and optional description.",
+      "filtering": "FilterChip and/or modal filter sheet.",
+      "actions": "FilledButton, FilledTonalButton, OutlinedButton, IconButton, and SplitButton only where supported by the project's stable dependency version.",
+      "dialogs_and_sheets": "Material 3 AlertDialog/BasicAlertDialog and ModalBottomSheet.",
+      "loading": "Use suitable progress indicators; avoid skeletons that imply data that does not exist."
+    },
+    "artwork": [
+      "Use real local artwork and existing metadata sources.",
+      "Load artwork asynchronously with caching and lifecycle-aware cancellation.",
+      "Use stable placeholder artwork for missing or invalid images.",
+      "Avoid repeated decoding of large artwork files.",
+      "Do not download artwork from the internet unless the app already has an explicit, user-controlled online metadata feature."
+    ],
+    "theme": [
+      "Support light, dark, and system theme.",
+      "Support Android dynamic color when available and enabled.",
+      "Respect custom app theme/accent settings if already implemented.",
+      "Maintain contrast over artwork-derived colors.",
+      "Do not let artwork color extraction unexpectedly recolor the entire Library interface."
+    ]
+  },
+  "adaptive_layout": {
+    "principle": "Use available window width and adaptive layout APIs rather than assuming a device category.",
+    "compact": {
+      "layout": "Single-column content with a compact top app bar and horizontally scrollable category selector.",
+      "navigation": "Existing bottom NavigationBar with Home, Library, Settings.",
+      "mini_player": "Persistent above bottom navigation when playback is active."
+    },
+    "medium": {
+      "layout": "Use wider list rows, larger album grids, and optional supporting pane only when it improves browsing.",
+      "navigation": "Preserve the same three destinations; use the project's adaptive navigation policy."
+    },
+    "expanded": {
+      "layout": "Consider a Library-specific category rail/list with the content pane beside it. Keep search and sort controls near the content.",
+      "navigation": "Use the existing app-wide NavigationRail or drawer transformation without duplicating destinations."
+    },
+    "large": {
+      "layout": "Use available width for a balanced two-pane or multi-column browsing experience; avoid stretching list rows excessively.",
+      "navigation": "Use the existing app-wide sidebar/navigation pattern."
+    },
+    "resizing": [
+      "Reflow gracefully during rotation, fold/unfold, split-screen, and freeform window resizing.",
+      "Preserve current category, search query, filters, scroll position, and selection state when reasonable.",
+      "Do not hardcode columns for specific phone/tablet models."
+    ]
+  },
+  "empty_loading_error_states": {
+    "empty_library": "Explain that no music has been indexed and provide a clear Scan/Choose Folders action based on the app's actual permission model.",
+    "empty_category": "Explain why the category is empty and offer a relevant next action.",
+    "no_search_results": "Show the query and a clear option to clear search or filters.",
+    "permission_denied": "Explain which permission or folder access is needed, why it is needed, and provide a safe route to grant it.",
+    "scan_in_progress": "Show real scan progress if available; otherwise use honest indeterminate progress. Do not fabricate percentages.",
+    "scan_error": "Explain the error and provide retry or permission guidance.",
+    "missing_metadata": "Use readable fallbacks such as Unknown Artist without modifying source tags."
+  },
+  "data_and_integrity": {
+    "source_of_truth": "Reuse existing repository, database, MediaStore, and metadata abstractions.",
+    "requirements": [
+      "Do not create duplicate track, album, artist, or playlist records unnecessarily.",
+      "Use stable IDs and deterministic grouping.",
+      "Handle missing tags, duplicate tracks, compilation albums, multiple artists, multi-disc albums, and inconsistent metadata.",
+      "Do not silently modify original audio files or embedded metadata.",
+      "Separate display normalization from source metadata.",
+      "Use background dispatchers for database, filesystem, and artwork operations.",
+      "Use paging or lazy lists for large libraries.",
+      "Ensure list keys are stable and item updates are efficient."
+    ],
+    "history_dependent_features": "Recently Played, Most Played, Never Played, and playback progress must use real persisted history. If history tracking is not implemented, identify the gap and propose the smallest compatible addition rather than simulating data.",
+    "database_changes": "If schema changes are needed, provide explicit migrations, migration tests, and rollback considerations. Never wipe user data to simplify a migration."
+  },
+  "accessibility_and_localization": {
+    "requirements": [
+      "Support TalkBack semantics and meaningful content descriptions.",
+      "Maintain accessible touch target sizes.",
+      "Support font scaling without clipping or truncating essential information.",
+      "Provide visible focus indicators and keyboard navigation.",
+      "Support mouse, trackpad, keyboard, and touch input.",
+      "Support RTL layouts.",
+      "Use Unicode-safe text handling and avoid hardcoded English assumptions.",
+      "Keep the app ready for Bengali (Bangla) localization and other languages.",
+      "Use plural resources and localized date/time/number formatting."
+    ]
+  },
+  "performance": {
+    "requirements": [
+      "Use LazyColumn/LazyVerticalGrid or suitable lazy containers.",
+      "Avoid loading the entire library into memory for display.",
+      "Avoid synchronous disk, database, metadata, or artwork operations on the main thread.",
+      "Use paging when library size or current architecture requires it.",
+      "Prevent unnecessary recompositions and unstable list keys.",
+      "Cancel obsolete search and artwork requests.",
+      "Keep scrolling smooth on low-memory devices.",
+      "Avoid unnecessary animations in large scrolling lists."
+    ]
+  },
+  "implementation_phases": [
+    {
+      "phase": "0 — Audit and baseline",
+      "tasks": [
+        "Inspect current implementation and produce the feature matrix.",
+        "Identify existing reusable components and design tokens.",
+        "Record current build/test status before changes.",
+        "Identify data and permission limitations."
+      ],
+      "completion": "A clear implementation plan that preserves existing working behavior."
+    },
+    {
+      "phase": "1 — Library structure and visual foundation",
+      "tasks": [
+        "Implement the Library app bar and category navigation.",
+        "Implement the Songs default view and reusable track row.",
+        "Apply Material 3 Expressive typography, shapes, color, and spacing tokens.",
+        "Preserve the three-destination app navigation and mini-player."
+      ],
+      "completion": "Library navigation and Songs browsing work with real local data."
+    },
+    {
+      "phase": "2 — Core browsing",
+      "tasks": [
+        "Implement Albums and album detail.",
+        "Implement Artists and artist detail.",
+        "Implement Playlists and playlist management.",
+        "Implement sorting, filtering, search, and context actions."
+      ],
+      "completion": "Core categories and their real interactions work end to end."
+    },
+    {
+      "phase": "3 — Extended browsing",
+      "tasks": [
+        "Implement Genres where metadata supports it.",
+        "Implement Folders using supported storage access.",
+        "Implement multi-selection and batch actions.",
+        "Add smart playlists only where required history/data exists."
+      ],
+      "completion": "Extended browsing works without permission or data-integrity regressions."
+    },
+    {
+      "phase": "4 — Adaptive polish and reliability",
+      "tasks": [
+        "Implement responsive layouts for compact through large windows.",
+        "Add empty, loading, error, and permission states.",
+        "Improve accessibility, RTL, and Bengali-ready localization.",
+        "Profile large-library scrolling and artwork loading."
+      ],
+      "completion": "Library is robust across screen sizes, input methods, and realistic library sizes."
+    }
+  ],
+  "testing_requirements": {
+    "functional": [
+      "Browse each category with empty, small, and large datasets.",
+      "Search across all supported item types.",
+      "Sort and filter each applicable category.",
+      "Play a track, album, artist collection, and playlist.",
+      "Add items to queue and playlists.",
+      "Create, rename, reorder, duplicate, and delete playlists.",
+      "Test multi-selection and cancellation of destructive actions.",
+      "Test permission denied, revoked, and restored states.",
+      "Test scan completion, failure, and rescan."
+    ],
+    "adaptive": [
+      "Compact portrait and landscape",
+      "Medium-width window",
+      "Expanded tablet/foldable window",
+      "Split-screen and resizable windows",
+      "Fold/unfold while Library is open"
+    ],
+    "quality": [
+      "TalkBack and font scaling",
+      "RTL layout",
+      "Keyboard and pointer navigation",
+      "Large library scrolling and memory use",
+      "Rotation and process recreation",
+      "Database migration and persistence",
+      "No regression in playback or mini-player behavior"
+    ]
+  },
+  "engineering_rules": [
+    "Use Kotlin and Jetpack Compose if that matches the existing project; do not migrate frameworks as part of this task.",
+    "Use stable APIs compatible with the actual dependency versions. Verify Material 3 Expressive API availability before adopting newer components.",
+    "Do not blindly upgrade dependencies or use experimental APIs without a clear reason.",
+    "Keep UI, state holders/ViewModels, repositories, and data sources separated according to the existing architecture.",
+    "Do not put business logic, database access, or file scanning directly in composables.",
+    "Do not introduce mock tracks, fake counts, fake listening history, or placeholder actions in production code.",
+    "Do not leave buttons that look functional but do nothing.",
+    "Do not remove existing functionality without explaining the reason and obtaining approval.",
+    "Keep changes focused on Library; do not redesign Home, Settings, Now Playing, or the overall app in this task except where minimal integration is necessary.",
+    "Do not add new bottom-navigation destinations.",
+    "Do not overwrite user data or audio files."
+  ],
+  "final_deliverables": [
+    "Repository audit and current Library feature matrix",
+    "Final Library information architecture",
+    "Implementation plan and changed-file summary",
+    "Fully implemented Library UI connected to real app data",
+    "Reusable Material 3 Expressive music components",
+    "Required database migrations and tests, if any",
+    "Build and test results with exact commands",
+    "Known limitations and follow-up recommendations"
+  ],
+  "execution_instruction": "Begin with Phase 0. After the audit, proceed with the smallest safe implementation steps. If the environment allows code execution, build and test after each phase. If a feature depends on missing data or permissions, explain the dependency and implement only the truthful supported behavior. Do not claim completion for unbuilt, untested, or nonfunctional work."
+}

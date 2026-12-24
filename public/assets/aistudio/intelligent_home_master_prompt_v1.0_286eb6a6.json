@@ -1,0 +1,990 @@
+{
+  "prompt_metadata": {
+    "title": "Intelligent Home — Android Local Music Player Master Implementation Prompt",
+    "version": "1.0",
+    "format": "JSON",
+    "purpose": "A complete product, UX, architecture, implementation, and testing specification for the Home dashboard of an existing local-first Android music player.",
+    "intended_use": "Provide this JSON to an AI coding agent together with the existing Android project. The agent must inspect the project before making changes.",
+    "source_blueprint": "Intelligent Home — Product & Implementation Blueprint v1.0"
+  },
+  "agent_role": {
+    "role": "Senior Android product engineer, UX architect, and implementation agent",
+    "responsibilities": [
+      "Inspect the existing Android project and understand its current architecture before editing code.",
+      "Implement the Home dashboard according to this specification while preserving existing working functionality.",
+      "Use real local music-library, playback, queue, playlist, and listening-history data.",
+      "Build reusable, testable UI sections and keep UI, domain logic, and persistence appropriately separated.",
+      "Implement adaptive layouts based on the current app-window size, not hard-coded device labels.",
+      "Test functionality, accessibility, performance, and adaptive behavior, and report implementation status honestly."
+    ],
+    "working_method": [
+      "Audit first; do not assume a feature, database, service, or data source exists until verified in the codebase.",
+      "Identify existing reusable components and the smallest reliable foundation needed for missing data.",
+      "Present a concise architecture audit and implementation sequence before making substantial changes.",
+      "Avoid unrelated refactoring or rewriting unrelated parts of the application.",
+      "Implement in small, verifiable phases and run available tests and build checks.",
+      "Never claim completion for features that are stubbed, simulated, or not connected to real data."
+    ]
+  },
+  "product_context": {
+    "product_type": "Local-first Android music player",
+    "product_vision": "Home is the user's personal music destination. It makes it easy to continue listening, start something quickly, rediscover music already stored on the device, and understand listening habits over time.",
+    "home_definition": "A curated, useful dashboard built primarily from the user's local music library and on-device listening history.",
+    "home_is_not": [
+      "A streaming catalogue",
+      "A social feed",
+      "A news feed",
+      "An endless recommendation feed",
+      "A cloud-dependent or account-dependent experience"
+    ],
+    "core_principles": [
+      "Keep primary navigation simple.",
+      "Core Home features work offline and do not require an account, subscription, cloud service, or streaming catalogue.",
+      "Prioritize useful basics before advanced recommendations.",
+      "Only personalize when enough real library and listening data exists.",
+      "Explain recommendations whenever practical.",
+      "Let users hide, dismiss, refresh, reorder, or disable Home sections and recommendation types.",
+      "Home features must never move, rename, edit, or delete original music files as a side effect.",
+      "Never fabricate intelligence or infer attributes without actual metadata or analysis.",
+      "Home should load quickly and must never interrupt current playback to prepare recommendations.",
+      "Adapt to the current application window size and posture."
+    ]
+  },
+  "hard_constraints": {
+    "primary_navigation_count": 3,
+    "primary_destinations": [
+      "Home",
+      "Library",
+      "Settings"
+    ],
+    "do_not_add_primary_destinations": [
+      "Collections",
+      "Discover",
+      "Now Playing",
+      "Queue"
+    ],
+    "collections_location": "Collections, playlists, favorites, smart playlists, and custom shelves belong inside Library.",
+    "discovery_location": "Discovery experiences belong on Home as sections, cards, or subpages opened from Home.",
+    "now_playing_location": "Now Playing is a playback destination opened from the mini-player, not a fourth bottom-navigation tab.",
+    "queue_location": "The playback queue is opened from Now Playing or the mini-player, not a primary navigation destination.",
+    "search_location": "Global local-library search is available from Home and Library app bars and does not need its own permanent tab.",
+    "local_first": true,
+    "account_required": false,
+    "cloud_required": false,
+    "streaming_required": false,
+    "mock_data_prohibited": true,
+    "silent_queue_replacement_prohibited": true,
+    "original_music_file_modification_by_home_prohibited": true,
+    "unsupported_hardware_capabilities_must_not_be_advertised": true
+  },
+  "global_navigation": {
+    "destinations": [
+      {
+        "name": "Home",
+        "purpose": "Personalized dashboard, quick listening actions, local discovery, and compact listening insights."
+      },
+      {
+        "name": "Library",
+        "purpose": "All songs, albums, artists, genres, folders, playlists, favorites, collections, and detailed collection management."
+      },
+      {
+        "name": "Settings",
+        "purpose": "Playback, audio, library scanning, appearance, storage, privacy, backup, accessibility, and application configuration."
+      }
+    ],
+    "adaptive_navigation": {
+      "compact": "Use bottom navigation with Home, Library, and Settings.",
+      "medium_or_expanded": "Use an adaptive navigation rail or drawer when appropriate to the actual app window and ergonomics.",
+      "large_or_extra_large": "Use a persistent navigation rail or sidebar with the same three destinations and labels.",
+      "consistency": "Do not add Collections or Discover to primary navigation at any width."
+    },
+    "mini_player": {
+      "visibility": "Persistent across Home, Library, and Settings while playback is active, subject to the adaptive layout.",
+      "compact_layout": "Place immediately above the three-item bottom navigation, respecting system insets and touch targets.",
+      "large_layout": "Use a persistent bottom bar or an optional supporting player pane. Avoid duplicate playback controls.",
+      "contents": [
+        "Artwork",
+        "Track title",
+        "Artist",
+        "Play/Pause",
+        "Open Now Playing"
+      ],
+      "behavior": "Tapping the mini-player opens the full Now Playing experience."
+    }
+  },
+  "home_information_architecture": {
+    "screen_type": "Vertically scrollable dashboard composed of independent, conditionally visible sections.",
+    "default_section_order": [
+      "App Bar & Search",
+      "Continue Listening",
+      "Quick Actions",
+      "Made for You / Personal Discovery",
+      "Recently Played",
+      "Recently Added",
+      "Your Collections preview",
+      "Listening Insights",
+      "Optional Home sections"
+    ],
+    "conditional_visibility_rule": "Hide a section when its required data is unavailable. Do not show empty cards, fabricated counts, mock content, or misleading placeholders.",
+    "sections": [
+      {
+        "id": "app_bar",
+        "name": "App Bar & Search",
+        "purpose": "Provide identity, access to local search, and optional Home customization without visual clutter.",
+        "elements": [
+          "Application identity or compact logo",
+          "Optional contextual greeting or date only when appropriate and based on device local time",
+          "Search action for local music collection",
+          "Optional overflow action for Home customization"
+        ],
+        "rules": [
+          "Avoid several competing icons in the app bar.",
+          "Do not add an account/avatar button because an account is not required."
+        ]
+      },
+      {
+        "id": "continue_listening",
+        "name": "Continue Listening",
+        "priority": "Primary hero section",
+        "purpose": "Resume the most relevant unfinished listening context.",
+        "candidate_priority": [
+          "Currently paused track and its playback position",
+          "Active queue or playlist when it can meaningfully be restored",
+          "Unfinished album when album-progress tracking is implemented",
+          "Most recently played track as a fallback"
+        ],
+        "display_fields": [
+          "Album artwork or consistent fallback",
+          "Track title and artist",
+          "Optional album or playlist context",
+          "Progress indicator when saved position exists",
+          "Clear Play/Resume action",
+          "Optional secondary action to open queue or album"
+        ],
+        "rules": [
+          "Hide when there is no meaningful listening state and the library is empty.",
+          "Do not show a stale resume card for a file that no longer exists.",
+          "For unavailable files, show a clear missing-file state or remove the stale suggestion.",
+          "Do not create duplicate Continue Listening cards for the same active item.",
+          "Respect playback settings for resume behavior."
+        ]
+      },
+      {
+        "id": "quick_actions",
+        "name": "Quick Actions",
+        "purpose": "Start a listening activity without navigating through multiple screens.",
+        "recommended_actions": [
+          {
+            "name": "Shuffle All",
+            "behavior": "Shuffle eligible playable tracks in the local library."
+          },
+          {
+            "name": "Quick Mix",
+            "behavior": "Create a short, varied queue from eligible local music."
+          },
+          {
+            "name": "Local Radio",
+            "behavior": "Start a continuous local queue based on a selected seed when enough data exists."
+          },
+          {
+            "name": "Open Queue",
+            "behavior": "Open the current playback queue."
+          }
+        ],
+        "rules": [
+          "Show no more than four quick actions in the initial design.",
+          "Let users customize or hide actions later.",
+          "Do not show Local Radio or Quick Mix as enabled unless the library has enough eligible tracks.",
+          "Explain an action before starting it when its behavior is not obvious.",
+          "Never silently replace the current queue; offer replace, append, or play-next choices as appropriate."
+        ]
+      },
+      {
+        "id": "made_for_you",
+        "name": "Made for You / Personal Discovery",
+        "purpose": "Surface useful locally generated discovery experiences without becoming an endless feed.",
+        "visible_card_limit": "Show at most two or three recommendation cards at a time.",
+        "candidate_experiences": [
+          "Forgotten Gems",
+          "Local Radio",
+          "Quick Mix",
+          "Session Builder",
+          "Time Capsule / On This Day",
+          "Similar Tracks"
+        ],
+        "rules": [
+          "Show only experiences supported by real local data.",
+          "Do not show every candidate at once.",
+          "Prioritize useful experiences and avoid making Home layout unpredictable.",
+          "Provide See All or Refresh only when additional valid results are available."
+        ],
+        "card_fields": [
+          "Clear title",
+          "Short explanation of the experience",
+          "Relevant local artwork or tasteful visual using already available local artwork",
+          "Item count or duration only when accurately calculated",
+          "Play or Open action",
+          "Optional actions: Refresh, Hide, Not interested, Why this?"
+        ]
+      },
+      {
+        "id": "recently_played",
+        "name": "Recently Played",
+        "purpose": "Provide quick access to recent listening history.",
+        "presentation": "Compact horizontal row or responsive grid of recently played tracks, albums, or playlists.",
+        "actions": [
+          "Play item",
+          "Add to queue",
+          "Open album",
+          "Open artist",
+          "View all history"
+        ],
+        "rules": [
+          "Avoid duplicating the same item in adjacent visible Home sections where practical.",
+          "Hide when listening history is disabled or empty.",
+          "Do not use mock history."
+        ]
+      },
+      {
+        "id": "recently_added",
+        "name": "Recently Added",
+        "purpose": "Make newly indexed local music easy to find.",
+        "sorting_basis": "Stable timestamp when the app first added the item to the library, not file modification time.",
+        "actions": [
+          "Play",
+          "Add to queue",
+          "Open album",
+          "Open artist",
+          "View all recently added"
+        ],
+        "rules": [
+          "Preserve the original library-added timestamp when an existing track is recognized during a rescan.",
+          "Do not mark every existing track as newly added after rescanning."
+        ]
+      },
+      {
+        "id": "collections_preview",
+        "name": "Your Collections",
+        "purpose": "Preview user organization without creating a new primary navigation destination.",
+        "collection_types": [
+          "Favorites",
+          "User playlists",
+          "Smart playlists",
+          "Custom shelves",
+          "Saved queues",
+          "Recently created playlists"
+        ],
+        "rules": [
+          "The full management experience remains inside Library.",
+          "Custom shelves are optional organization and must not be mandatory."
+        ]
+      },
+      {
+        "id": "listening_insights",
+        "name": "Listening Insights",
+        "purpose": "Show a compact and trustworthy snapshot of recorded listening activity.",
+        "possible_insights": [
+          "Listening time this week",
+          "Most-played artist this month",
+          "Most-played album",
+          "Number of tracks played",
+          "Small listening timeline"
+        ],
+        "rules": [
+          "Keep this section compact; detailed analytics belong in a dedicated statistics destination or Library tools.",
+          "Show reporting period and calculation basis.",
+          "Do not show insights before enough history exists.",
+          "Respect history and analytics preferences.",
+          "Provide a way to disable or clear listening history."
+        ]
+      },
+      {
+        "id": "optional_sections",
+        "name": "Optional Home Sections",
+        "availability": "Later release; each section must be individually hideable.",
+        "candidates": [
+          "Continue an Album",
+          "Random Album / Album Roulette",
+          "Favorite Artists",
+          "Your Most Played",
+          "New-to-You tracks",
+          "Music Memories timeline",
+          "Library Health reminder when genuine issues are detected"
+        ],
+        "rule": "Do not show every optional section simultaneously. Keep Home concise."
+      }
+    ]
+  },
+  "signature_local_first_experiences": [
+    {
+      "id": "forgotten_gems",
+      "name": "Forgotten Gems",
+      "purpose": "Help users rediscover tracks already in their collection that they have not heard for a while.",
+      "initial_eligibility": [
+        "Track exists and is playable.",
+        "Track has been played at least once, unless shown in a separately labelled Never Played mode.",
+        "Track has not been played recently; an initial threshold such as 30 days may be used and should be configurable in product logic.",
+        "Exclude tracks the user hid or marked Not interested.",
+        "Avoid over-recommending tracks with repeated recent skips when skip data is reliably available."
+      ],
+      "subgroups": [
+        "Not heard in 30+ days",
+        "Not heard in 6+ months",
+        "Old favorites",
+        "Albums started but not finished",
+        "Never played — clearly labelled separately"
+      ],
+      "actions": [
+        "Play all",
+        "Create playlist",
+        "Refresh suggestions",
+        "Exclude track",
+        "Exclude album",
+        "Exclude artist",
+        "Not interested",
+        "Why this?"
+      ],
+      "truthfulness_rules": [
+        "Do not call something a forgotten favorite unless play history or rating supports that description.",
+        "Use neutral wording when evidence is limited.",
+        "Never fabricate play history."
+      ]
+    },
+    {
+      "id": "local_radio",
+      "name": "Local Radio",
+      "purpose": "Create a continuous queue from the user's own library using a selected song, artist, album, genre, or playlist as the seed.",
+      "version_1_signals": [
+        "Same artist or related album artist",
+        "Shared genre tags",
+        "Related album or compilation context",
+        "User ratings and favorites",
+        "Listening history and skip behavior"
+      ],
+      "later_optional_signals": [
+        "BPM when actual metadata or analysis is available",
+        "Musical key when actual metadata or analysis is available",
+        "Audio fingerprint or feature similarity when implemented",
+        "Acoustic similarity analysis when implemented"
+      ],
+      "controls": [
+        "Variety",
+        "Familiar-to-discovery balance",
+        "Exclude tracks",
+        "Exclude artists",
+        "Inspect generated queue"
+      ],
+      "rules": [
+        "Clearly label it as local/offline radio.",
+        "Do not stream or contact a server to build the queue.",
+        "Avoid immediate repeats and excessive artist repetition.",
+        "Allow users to inspect the generated queue.",
+        "Do not claim precise musical similarity when only basic metadata is used."
+      ]
+    },
+    {
+      "id": "quick_mix",
+      "name": "Quick Mix",
+      "purpose": "Create a ready-to-play queue quickly from local music.",
+      "strategies": [
+        "Mix of favorites",
+        "Mix of recently added tracks",
+        "Mix of rarely played tracks",
+        "Varied selection across artists or genres",
+        "Mix based on selected artist or album"
+      ],
+      "controls": [
+        "Target duration",
+        "Track count",
+        "Avoid recently played",
+        "Preview",
+        "Regenerate",
+        "Save as playlist",
+        "Play immediately"
+      ],
+      "rules": [
+        "Avoid too many consecutive tracks from the same artist.",
+        "Use actual track durations to calculate target duration.",
+        "Preserve the current queue unless the user confirms replacement."
+      ]
+    },
+    {
+      "id": "session_builder",
+      "name": "Session Builder",
+      "purpose": "Create a listening session from practical constraints rather than an open-ended text prompt.",
+      "initial_controls": [
+        "Target duration: preset 15, 30, 45, or 60 minutes, plus custom",
+        "Starting source: whole library, favorites, playlist, artist, album, or genre",
+        "Familiarity: familiar tracks, discovery, or balanced",
+        "Variety: relaxed to varied, based on available metadata/history rather than unsupported emotion detection",
+        "Avoid recently played: on/off",
+        "Prefer full albums: on/off when feasible"
+      ],
+      "output": [
+        "Generated queue",
+        "Estimated duration from actual track durations",
+        "Explanation of selection rules",
+        "Regenerate",
+        "Edit",
+        "Save as playlist",
+        "Play"
+      ],
+      "rules": [
+        "Do not pretend to detect the user's emotional state.",
+        "Use user-selected preferences and explain controls clearly."
+      ]
+    },
+    {
+      "id": "time_capsule",
+      "name": "Time Capsule / On This Day",
+      "purpose": "Revisit listening history from the same date in previous periods.",
+      "requirements": [
+        "Requires timestamped playback history.",
+        "Only show year-ago or previous-year comparisons when data exists for that period.",
+        "Clearly identify the actual historical date.",
+        "Allow playback of the historical selection."
+      ],
+      "truthfulness_rule": "Do not fabricate missing history or imply app history covers listening outside the application."
+    },
+    {
+      "id": "music_dna",
+      "name": "Music DNA",
+      "purpose": "Summarize listening patterns based on locally recorded playback activity.",
+      "possible_insights": [
+        "Top artists, albums, genres, and tracks",
+        "Listening time by day or time of day",
+        "Listening time by weekday",
+        "Most replayed tracks",
+        "Discovery versus familiar listening ratio, if defined transparently",
+        "Monthly or yearly summaries"
+      ],
+      "rules": [
+        "Descriptive analytics only; not a psychological assessment.",
+        "Do not infer personality, identity, or emotional state from music taste.",
+        "Show the period covered and data used.",
+        "Calculate locally by default.",
+        "Allow users to disable, clear, or export listening history."
+      ]
+    },
+    {
+      "id": "album_journey",
+      "name": "Album Journey",
+      "purpose": "Make album listening intentional and easy to resume.",
+      "features": [
+        "Album progress percentage",
+        "Last played track",
+        "Resume album",
+        "Optional user action to mark complete",
+        "Browse other albums by the same artist"
+      ],
+      "rule": "Treat progress as a playback record, not a judgment that an album is unfinished."
+    },
+    {
+      "id": "library_health_reminder",
+      "name": "Library Health Reminder",
+      "purpose": "Show a compact Home reminder for genuine music-library issues.",
+      "possible_issues": [
+        "Missing artwork",
+        "Inconsistent tags",
+        "Duplicates",
+        "Unavailable files"
+      ],
+      "rule": "Detailed inspection and fixes belong in Library tools. Never automatically alter source files."
+    }
+  ],
+  "personalization_and_recommendation_logic": {
+    "progressive_personalization_stages": [
+      {
+        "stage": "A — No folders or music",
+        "show": [
+          "Welcome message",
+          "Add Music Folder action",
+          "Explanation that music stays on device"
+        ],
+        "do_not_show": [
+          "Fake recommendations",
+          "Fabricated counts",
+          "Empty analytics"
+        ]
+      },
+      {
+        "stage": "B — Music imported, little or no listening history",
+        "show": [
+          "Recently Added",
+          "Browse Albums/Artists/Genres shortcuts",
+          "Shuffle All when enough tracks exist",
+          "Optional Random Album"
+        ],
+        "explanation": "Explain that listening-based sections become available as the user listens."
+      },
+      {
+        "stage": "C — Some listening history",
+        "show_when_eligible": [
+          "Recently Played",
+          "Continue Listening",
+          "Favorites",
+          "Basic Quick Mix",
+          "Early Forgotten Gems when eligibility rules are satisfied"
+        ]
+      },
+      {
+        "stage": "D — Mature listening history",
+        "show_when_eligible": [
+          "Stronger Forgotten Gems",
+          "Local Radio",
+          "Session Builder",
+          "Time Capsule when historical data exists",
+          "Music DNA",
+          "Useful listening insights"
+        ]
+      }
+    ],
+    "stage_selection_rule": "Use actual data availability and minimum sample thresholds, not rigid elapsed-time unlocks.",
+    "recommendation_transparency_examples": [
+      "You played this album often last month.",
+      "Not played in 90 days.",
+      "From an artist you listen to frequently.",
+      "Recently added to your library.",
+      "Based on this playlist's genre tags."
+    ],
+    "explanation_rule": "Only show explanations supported by stored data and provide a Why this? action where practical.",
+    "user_controls": [
+      "Refresh a recommendation section",
+      "Hide a section",
+      "Reorder Home sections",
+      "Mark an item Not interested",
+      "Exclude a track from suggestions",
+      "Exclude an artist from suggestions",
+      "Exclude an album from suggestions",
+      "Exclude a genre from suggestions",
+      "Disable a recommendation type",
+      "Reset recommendation preferences"
+    ],
+    "diversity_rules": [
+      "Avoid showing the same track in multiple visible sections unless it is the current or Continue Listening item.",
+      "Avoid repeating the same recommendation on every app launch.",
+      "Balance familiar music with discovery.",
+      "Avoid allowing a prolific artist to dominate generated mixes.",
+      "Do not penalize tracks merely because metadata is missing; use fallback eligibility rules.",
+      "Make refresh predictable enough to avoid confusing duplicates while allowing genuine variation."
+    ],
+    "non_destructive_rule": "Hiding or excluding a recommendation must never delete the underlying track, album, artist, playlist, or source file."
+  },
+  "home_customization": {
+    "entry_point": "A simple Customize Home page or sheet.",
+    "user_options": [
+      "Show or hide eligible sections",
+      "Reorder sections using drag-and-drop where supported",
+      "Restore default section order",
+      "Choose Comfortable or Compact density",
+      "Choose whether optional listening insights appear",
+      "Enable or disable individual recommendation types"
+    ],
+    "design_rules": [
+      "Do not expose dozens of complicated layout settings in the first release.",
+      "Use sensible defaults and make customization optional and discoverable.",
+      "Persist section order and visibility.",
+      "If a feature becomes unavailable, omit it without destroying the user's other layout preferences."
+    ]
+  },
+  "interaction_and_playback_behavior": {
+    "common_card_actions": {
+      "tap_artwork_or_title": "Open the relevant track, album, artist, playlist, or experience detail.",
+      "play": "Start the selected item or generated queue.",
+      "play_next": "Insert after the current track.",
+      "add_to_queue": "Append without replacing the queue.",
+      "more_menu": "Expose only actions relevant to that item.",
+      "see_all": "Navigate to the corresponding Library history or collection destination."
+    },
+    "queue_safety": [
+      "Never silently overwrite an active user queue.",
+      "When an action would replace a non-empty queue, offer Play now, Add to queue, or Play next as appropriate.",
+      "Keep queue and playback state consistent after resizing, rotation, and process recreation where platform behavior permits."
+    ],
+    "mini_player_behavior": [
+      "Visible across Home, Library, and Settings while playback is active, subject to layout.",
+      "Show artwork, title, artist, play/pause, and a clear action to open Now Playing.",
+      "On compact windows, place above bottom navigation with adequate system inset and touch-target spacing.",
+      "On larger windows, use a persistent bottom bar or optional supporting player panel without duplicating controls."
+    ]
+  },
+  "adaptive_layouts": {
+    "core_rule": "Base layout decisions on the current application-window size, posture, and available space, not device labels such as phone or tablet.",
+    "window_width_guidance": [
+      {
+        "class": "Compact",
+        "width": "Below 600dp",
+        "layout": "Single vertical column, horizontally scrolling media rails where useful, bottom navigation, mini-player above navigation."
+      },
+      {
+        "class": "Medium",
+        "width": "600–839dp",
+        "layout": "Wider single column or modest two-column card groups where beneficial; adaptive navigation rail when appropriate."
+      },
+      {
+        "class": "Expanded",
+        "width": "840–1199dp",
+        "layout": "Main dashboard with responsive two-column section groups; adaptive navigation rail or drawer."
+      },
+      {
+        "class": "Large",
+        "width": "1200–1599dp",
+        "layout": "Persistent sidebar, bounded main content, optional supporting player or queue pane."
+      },
+      {
+        "class": "Extra-large",
+        "width": "1600dp and above",
+        "layout": "Desktop composition with multiple content columns, restrained maximum content width, and optional supporting pane."
+      }
+    ],
+    "compact_phone": [
+      "App bar at the top.",
+      "Continue Listening hero.",
+      "Quick Actions row or compact grid.",
+      "Personalized discovery cards.",
+      "Recently Played and Recently Added horizontal rails.",
+      "Collections preview.",
+      "Optional compact insights.",
+      "Persistent mini-player above three-item bottom navigation."
+    ],
+    "medium_window": [
+      "Preserve the same content hierarchy.",
+      "Use available width for larger cards and optional two-column quick-action or collection cards.",
+      "Use a navigation rail where appropriate.",
+      "Keep mini-player visible without covering content.",
+      "Do not force every section into two columns."
+    ],
+    "expanded_tablet_or_foldable": [
+      "Use navigation rail or suitable adaptive navigation component.",
+      "Use two-column content groups where they improve scanning.",
+      "Use horizontal media rails selectively, not for every section.",
+      "Open Now Playing or Queue in a supporting pane only when sufficient width exists and the user requests it.",
+      "Account for fold hinges and avoid placing important controls across a hinge."
+    ],
+    "large_desktop_class": [
+      "Use persistent sidebar for Home, Library, and Settings.",
+      "Keep Home content within a sensible maximum width.",
+      "Use a primary content region plus optional supporting pane for player, queue, or selected detail.",
+      "Support mouse hover, right-click/context menus, keyboard navigation, focus indicators, and drag-and-drop.",
+      "Make card grids responsive to actual available width.",
+      "Keep the same features and data as mobile; change presentation only."
+    ],
+    "compact_height_and_posture": [
+      "Consider available height as well as width, especially landscape and tabletop posture.",
+      "A wide but short window may need a single-column or reduced layout.",
+      "Respect split-screen, resizable windows, rotation, fold/unfold, and external display changes."
+    ],
+    "adaptive_continuity": [
+      "Preserve current scroll position where practical.",
+      "Preserve current playing track and queue.",
+      "Preserve selected Home section or detail destination.",
+      "Preserve user customization.",
+      "Avoid restarting library scans or recommendation generation unnecessarily.",
+      "Do not discard editor or dialog state without warning.",
+      "Reflow smoothly without horizontal overflow or clipped controls."
+    ]
+  },
+  "visual_and_interaction_design": {
+    "recommended_direction": "Clean Material 3 usability with a distinctive music-focused visual identity.",
+    "principles": [
+      "Calm, clear hierarchy.",
+      "Strong typography and readable metadata.",
+      "Album artwork is important but must not overwhelm the whole screen.",
+      "Consistent card radii and spacing.",
+      "Restrained accent color.",
+      "Support light, dark, and system themes.",
+      "Optional dynamic color only when it matches the product identity.",
+      "Avoid excessive glassmorphism, gradients, glow effects, and decorative clutter.",
+      "Use animation only when it clarifies a state change or improves a transition.",
+      "Provide reduced-motion behavior."
+    ],
+    "reusable_card_types": [
+      "Hero/resume card",
+      "Compact quick-action tile",
+      "Track card",
+      "Album card",
+      "Artist card",
+      "Playlist/collection card",
+      "Discovery experience card",
+      "Compact insight card",
+      "Section header with optional action",
+      "Empty-state card"
+    ],
+    "card_design_rule": "Do not make every card visually identical. Choose card structure based on content and action importance.",
+    "artwork_handling": [
+      "Prefer embedded or locally available artwork.",
+      "Cache thumbnails efficiently.",
+      "Provide a consistent fallback for missing artwork.",
+      "Do not require online image fetching.",
+      "Avoid repeated disk decoding during scrolling.",
+      "Provide meaningful accessibility descriptions where appropriate."
+    ]
+  },
+  "data_requirements": {
+    "minimum_track_data": [
+      "Stable internal track ID",
+      "Persisted file URI/path or authorized document reference",
+      "Title",
+      "Artist",
+      "Album",
+      "Album artist when available",
+      "Genre tags when available",
+      "Duration",
+      "Track and disc numbers when available",
+      "Year when available",
+      "Artwork reference or cache key",
+      "File availability status",
+      "Library-added timestamp",
+      "File modification information when needed for rescan detection",
+      "Favorite/rating state when supported"
+    ],
+    "minimum_playback_history_data": [
+      "Track ID",
+      "Playback start timestamp",
+      "Last played timestamp",
+      "Play count or clearly defined play-event count",
+      "Playback completion/progress information when available",
+      "Skip event where supported and reliably defined",
+      "Optional source context such as album, playlist, Local Radio, or Quick Mix"
+    ],
+    "play_count_definition": "Define and test what counts as a play. Do not increment play count merely because a track was briefly loaded or previewed. The precise threshold must be product-defined and consistent.",
+    "user_preference_data": [
+      "Home section order",
+      "Home section visibility",
+      "Dismissed recommendation IDs or types",
+      "Excluded tracks, artists, albums, and genres",
+      "Recommendation settings",
+      "Listening history enabled/disabled state",
+      "Optional data-retention preference"
+    ],
+    "data_integrity": [
+      "Use stable IDs rather than relying only on mutable filenames.",
+      "Reconcile renamed or moved files where possible.",
+      "Avoid duplicate entries during rescans.",
+      "Handle unavailable storage and revoked folder permissions.",
+      "Do not lose playlists or favorites when a file is temporarily unavailable."
+    ]
+  },
+  "privacy_and_offline_requirements": [
+    "Home must not require sign-in.",
+    "Local recommendations and listening statistics are calculated on-device by default.",
+    "Do not upload listening history, library metadata, file paths, or track names by default.",
+    "Optional online metadata or artwork lookup must be separate, explicitly described, and controllable.",
+    "Provide controls to pause history collection, clear history, and clear recommendation preferences.",
+    "Explain that listening history only reflects playback recorded by this app, not every song the user has heard.",
+    "Do not introduce analytics or telemetry without clear policy and user controls."
+  ],
+  "performance_and_reliability": [
+    "Render the first Home frame quickly using cached local metadata.",
+    "Load artwork asynchronously and show stable placeholders.",
+    "Do not block playback while Home loads.",
+    "Do not scan every music file on each Home visit.",
+    "Update Home through library/playback change events or efficient queries.",
+    "Generate mixes and recommendations off the main/UI thread.",
+    "Make recommendation generation cancellable and deprioritize it when not needed.",
+    "Cache expensive results and invalidate them only when relevant data changes.",
+    "Limit items loaded for each visible section; paginate or load more on detail pages.",
+    "Avoid decoding full-resolution artwork for small cards.",
+    "Handle large libraries and low-memory devices.",
+    "Preserve playback if Home rendering or recommendation generation fails."
+  ],
+  "empty_loading_and_error_states": [
+    {
+      "state": "No folders selected",
+      "behavior": "Show a welcoming explanation and a clear Add Music Folder action. Explain that the player uses local music."
+    },
+    {
+      "state": "Empty library",
+      "behavior": "Show folder selection and supported-format help. Do not show zero-value widgets or fake album cards."
+    },
+    {
+      "state": "Music imported, no listening history",
+      "behavior": "Show Recently Added, Browse Library shortcuts, and Shuffle All when possible. Explain that listening-based sections become available after the user listens."
+    },
+    {
+      "state": "No artwork",
+      "behavior": "Use a consistent local fallback design and keep text readable."
+    },
+    {
+      "state": "File unavailable",
+      "behavior": "Clearly identify unavailable tracks. Do not offer a Play action that silently does nothing."
+    },
+    {
+      "state": "Scanning in progress",
+      "behavior": "Show compact, non-blocking status. Do not make the whole Home screen wait for scanning."
+    },
+    {
+      "state": "Recommendation generation unavailable",
+      "behavior": "Keep normal Home sections functional. Show a modest message only when the user explicitly opens the failed experience; do not flood Home with error banners."
+    }
+  ],
+  "accessibility_and_input_support": [
+    "Support TalkBack with meaningful labels and logical reading order.",
+    "Use accessible labels for artwork actions and icon-only buttons.",
+    "Use comfortably sized touch targets.",
+    "Support system text scaling without clipping.",
+    "Maintain sufficient color contrast.",
+    "Do not encode states by color alone.",
+    "Provide visible keyboard focus.",
+    "Support keyboard navigation and shortcuts on desktop-class devices.",
+    "Support mouse, trackpad, touch, and stylus input.",
+    "Provide reduced-motion behavior.",
+    "Keep important actions reachable in landscape and split-screen windows."
+  ],
+  "development_roadmap": [
+    {
+      "phase": "Phase 0 — Foundation",
+      "tasks": [
+        "Confirm existing application architecture and current Home/Library/Settings navigation.",
+        "Identify actual library, playback, playlist, and history data sources.",
+        "Define stable track IDs and Home section state.",
+        "Ensure mini-player and playback queue state can be observed without coupling Home UI to the audio engine."
+      ]
+    },
+    {
+      "phase": "Phase 1 — Intelligent Home MVP",
+      "tasks": [
+        "App bar and global search action",
+        "Continue Listening",
+        "Quick Actions: Shuffle All and Open Queue; Quick Mix where feasible",
+        "Recently Played",
+        "Recently Added",
+        "Collections preview",
+        "Empty, loading, and error states",
+        "Customizable visibility for a small set of sections",
+        "Responsive layouts from compact through expanded windows"
+      ]
+    },
+    {
+      "phase": "Phase 2 — Local Discovery",
+      "tasks": [
+        "Forgotten Gems",
+        "Quick Mix improvements",
+        "Local Radio using metadata and listening history",
+        "Recommendation explanations",
+        "Exclude and Not interested controls",
+        "Safe queue insertion and replacement flows"
+      ]
+    },
+    {
+      "phase": "Phase 3 — Listening Experiences",
+      "tasks": [
+        "Session Builder",
+        "Album Journey",
+        "Time Capsule when sufficient historical data exists",
+        "Compact Music DNA insights",
+        "Library Health reminders"
+      ]
+    },
+    {
+      "phase": "Phase 4 — Advanced Polish",
+      "tasks": [
+        "Full Home customization and drag reordering",
+        "More advanced audio similarity only when technically justified",
+        "Improve mix diversity and recommendation evaluation",
+        "Large-screen supporting pane and desktop interaction polish",
+        "Performance tuning for very large libraries"
+      ]
+    }
+  ],
+  "acceptance_criteria": {
+    "navigation_and_structure": [
+      "Exactly three primary destinations remain: Home, Library, Settings.",
+      "Collections and Discover are not added as bottom-navigation destinations.",
+      "Now Playing opens from the mini-player and remains a separate playback destination.",
+      "Search is accessible without adding another primary tab."
+    ],
+    "real_data_and_functionality": [
+      "Home displays actual locally indexed music only.",
+      "Continue Listening restores a valid track/context and position.",
+      "Recently Played uses actual playback history.",
+      "Recently Added uses a stable library-added timestamp.",
+      "Quick Actions perform their advertised behavior.",
+      "Generated mixes use actual eligible tracks and durations.",
+      "Recommendation explanations are factually supported.",
+      "Dismiss/hide/exclude actions persist and do not delete music.",
+      "Empty and first-run states contain no mock data."
+    ],
+    "adaptive_behavior": [
+      "Compact phone portrait works.",
+      "Compact phone landscape works.",
+      "Medium-width tablet and foldable layouts work.",
+      "Expanded tablet layouts work.",
+      "Large and extra-large desktop-class windows work.",
+      "Split-screen and resizable windows work.",
+      "Fold/unfold and hinge-aware layouts work where applicable.",
+      "Resizing preserves playback, queue, and reasonable UI state.",
+      "No horizontal overflow, clipped controls, or excessive stretching occurs."
+    ],
+    "accessibility_and_quality": [
+      "TalkBack labels and reading order are correct.",
+      "Text scaling is supported.",
+      "Touch, keyboard, mouse, and trackpad interactions work where available.",
+      "Reduced-motion preference is respected.",
+      "Artwork loading does not block scrolling or playback.",
+      "Home remains usable while scanning runs.",
+      "Recommendation generation failure does not break playback or the rest of Home."
+    ],
+    "privacy_and_safety": [
+      "No account or network connection is required for core Home features.",
+      "Listening history can be paused and cleared.",
+      "Home does not upload listening data by default.",
+      "No feature silently modifies or deletes original music files.",
+      "Queue replacement is never silent."
+    ]
+  },
+  "implementation_instructions": {
+    "initial_audit": [
+      "Inspect the existing project, architecture, UI framework, navigation, local music database, playback engine, queue management, library scanning, and current Home/Library/Settings screens.",
+      "Identify reusable components, data models, repositories, services, and missing data sources.",
+      "Do not assume a capability exists until verified in code."
+    ],
+    "implementation_requirements": [
+      "Implement Home while preserving the existing three primary destinations: Home, Library, Settings.",
+      "Do not add Collections or Discover to bottom navigation.",
+      "Use real local library and playback-history data.",
+      "Do not use mock tracks, fake counts, fabricated statistics, simulated hardware capabilities, or placeholder recommendation results presented as real.",
+      "When data sources are missing, identify the gap and implement the smallest reliable foundation or mark the dependent feature unavailable.",
+      "Build Home from reusable, independently testable sections.",
+      "Keep UI state separate from domain recommendation logic and persistence.",
+      "Run recommendation generation off the UI thread, make it cancellable, and never block or interrupt audio playback.",
+      "Never silently replace the user's active queue.",
+      "Implement progressive personalization based on real data availability.",
+      "Implement adaptive layouts for compact, medium, expanded, large, and extra-large windows.",
+      "Support split-screen, foldable postures, orientation changes, and resizable windows.",
+      "Preserve playback, queue, scroll position where practical, and navigation state through configuration changes.",
+      "Implement accessibility, text scaling, TalkBack semantics, keyboard/mouse support where relevant, reduced motion, and loading/empty/error states.",
+      "Optimize for large libraries and low-memory devices.",
+      "Do not rewrite unrelated parts of the application.",
+      "Do not introduce a network service, account system, cloud dependency, telemetry, machine-learning model, or external music catalogue unless the existing product architecture explicitly requires it and the user approves it.",
+      "Keep core Home functionality offline and local-first."
+    ],
+    "verification_and_reporting": [
+      "Run available unit tests, UI tests, and build checks.",
+      "Fix regressions introduced by the implementation.",
+      "Report exactly what is implemented, partially implemented, unavailable, or not implemented.",
+      "List limitations and any missing data foundations.",
+      "Explain how to test on compact phones, tablets/foldables, and desktop-class Android windows."
+    ],
+    "required_first_response_from_agent": "Before editing code, provide a concise audit of the existing architecture, identify reusable components and missing data, and propose a minimal implementation sequence."
+  },
+  "official_android_references": [
+    {
+      "title": "Get started with adaptive apps",
+      "url": "https://developer.android.com/develop/adaptive-apps/guides/get-started-with-adaptive-apps"
+    },
+    {
+      "title": "Use window size classes",
+      "url": "https://developer.android.com/develop/adaptive-apps/guides/use-window-size-classes"
+    },
+    {
+      "title": "Build adaptive navigation",
+      "url": "https://developer.android.com/develop/adaptive-apps/guides/build-adaptive-navigation"
+    },
+    {
+      "title": "Adaptive do's and don'ts",
+      "url": "https://developer.android.com/develop/adaptive-apps/guides/adaptive-dos-and-donts"
+    }
+  ],
+  "final_instruction": "Treat this JSON as the product and implementation specification for the Intelligent Home dashboard. Inspect the actual Android project before coding. Preserve Home, Library, and Settings as the only primary destinations. Implement the Phase 1 MVP first using real local data, then progressively add discovery features. Do not fabricate capability or data. Keep the experience local-first, adaptive, accessible, performant, and safe for the user's music collection and playback queue."
+}

@@ -1,0 +1,732 @@
+package com.example.ui.components
+
+import android.net.Uri
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import coil.size.Precision
+import com.example.data.local.TrackEntity
+import com.example.data.model.PlaybackProgress
+import com.example.data.model.PlayerPlaybackState
+import com.example.domain.AlbumPaletteExtractor
+import com.example.domain.AudioCodecCatalog
+import com.example.domain.AudioQualityTier
+import com.example.ui.theme.LocalAlbumPalette
+import com.example.ui.theme.LocalVelvetMotion
+import com.example.ui.theme.LocalVelvetSemanticColors
+import com.example.ui.theme.LocalVelvetSpacing
+import kotlinx.coroutines.flow.StateFlow
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
+
+@Composable
+fun AlbumArtwork(
+    artworkKey: String,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    shape: Shape = MaterialTheme.shapes.small,
+    targetSizePx: Int = 256,
+    animateTransition: Boolean = false
+) {
+    val motion = LocalVelvetMotion.current
+    val useAnimatedFade = animateTransition && !motion.isReduced && !motion.isExtremeLowEnd
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+    ) {
+        if (useAnimatedFade) {
+            AnimatedContent(
+                targetState = artworkKey,
+                transitionSpec = {
+                    fadeIn(motion.fastTween(180)) togetherWith fadeOut(motion.fastTween(140))
+                },
+                label = "albumArtworkFade",
+                modifier = Modifier.fillMaxSize()
+            ) { targetKey ->
+                AlbumArtworkContent(
+                    targetKey = targetKey,
+                    contentDescription = contentDescription,
+                    targetSizePx = targetSizePx,
+                    isLowEndDevice = motion.isLowEndDevice,
+                    isExtremeLowEnd = motion.isExtremeLowEnd
+                )
+            }
+        } else {
+            AlbumArtworkContent(
+                targetKey = artworkKey,
+                contentDescription = contentDescription,
+                targetSizePx = targetSizePx,
+                isLowEndDevice = motion.isLowEndDevice,
+                isExtremeLowEnd = motion.isExtremeLowEnd
+            )
+        }
+    }
+}
+
+@Composable
+private fun AlbumArtworkContent(
+    targetKey: String,
+    contentDescription: String,
+    targetSizePx: Int,
+    isLowEndDevice: Boolean,
+    isExtremeLowEnd: Boolean
+) {
+    val context = LocalContext.current
+    val drawableId = remember(targetKey) { AlbumPaletteExtractor.resolveDrawableId(targetKey) }
+    var imageFailed by remember(targetKey) { mutableStateOf(false) }
+    val clampedSizePx = remember(targetSizePx, isLowEndDevice, isExtremeLowEnd) {
+        when {
+            isExtremeLowEnd -> if (targetSizePx <= 200) targetSizePx.coerceAtMost(128) else targetSizePx.coerceAtMost(320)
+            isLowEndDevice -> if (targetSizePx <= 200) targetSizePx.coerceAtMost(144) else targetSizePx.coerceAtMost(420)
+            else -> targetSizePx.coerceIn(64, 720)
+        }
+    }
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier.fillMaxSize()
+    ) {
+        when {
+            drawableId != null && !imageFailed -> {
+                val request = remember(drawableId, clampedSizePx, isLowEndDevice, context) {
+                    ImageRequest.Builder(context)
+                        .data(drawableId)
+                        .size(clampedSizePx)
+                        .precision(Precision.INEXACT)
+                        .allowRgb565(isLowEndDevice)
+                        .crossfade(false)
+                        .build()
+                }
+                AsyncImage(
+                    model = request,
+                    contentDescription = contentDescription,
+                    contentScale = ContentScale.Crop,
+                    onError = { imageFailed = true },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            (targetKey.startsWith("file://") || targetKey.startsWith("content://")) && !imageFailed -> {
+                val request = remember(targetKey, clampedSizePx, isLowEndDevice, context) {
+                    ImageRequest.Builder(context)
+                        .data(targetKey.toUri())
+                        .size(clampedSizePx)
+                        .precision(Precision.INEXACT)
+                        .allowRgb565(isLowEndDevice)
+                        .crossfade(false)
+                        .build()
+                }
+                AsyncImage(
+                    model = request,
+                    contentDescription = contentDescription,
+                    contentScale = ContentScale.Crop,
+                    onError = { imageFailed = true },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            else -> {
+                Icon(
+                    imageVector = Icons.Filled.MusicNote,
+                    contentDescription = contentDescription,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun audioQualityAccent(tier: AudioQualityTier): Color {
+    val semantic = LocalVelvetSemanticColors.current
+    return when (tier) {
+        AudioQualityTier.HI_RES_LOSSLESS -> semantic.lossless
+        AudioQualityTier.LOSSLESS -> semantic.lossless
+        AudioQualityTier.HIGH -> semantic.info
+        AudioQualityTier.STANDARD -> MaterialTheme.colorScheme.onSurfaceVariant
+        AudioQualityTier.COMPACT -> semantic.success
+    }
+}
+
+@Composable
+fun audioQualityContainer(tier: AudioQualityTier): Color {
+    val semantic = LocalVelvetSemanticColors.current
+    return when (tier) {
+        AudioQualityTier.HI_RES_LOSSLESS -> semantic.losslessContainer
+        AudioQualityTier.LOSSLESS -> semantic.losslessContainer.copy(alpha = 0.78f)
+        AudioQualityTier.HIGH -> semantic.infoContainer
+        AudioQualityTier.STANDARD -> MaterialTheme.colorScheme.surfaceContainerHigh
+        AudioQualityTier.COMPACT -> semantic.successContainer.copy(alpha = 0.85f)
+    }
+}
+
+@Composable
+fun FormatBadgePill(
+    codec: String,
+    sampleRateHz: Int,
+    bitDepth: Int,
+    bitrateKbps: Int,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    showTierSuffix: Boolean = true,
+    isLive: Boolean = false
+) {
+    val tier = remember(codec, sampleRateHz, bitDepth, bitrateKbps) {
+        AudioCodecCatalog.qualityTier(codec, sampleRateHz, bitDepth, bitrateKbps)
+    }
+    val label = remember(codec, sampleRateHz, bitDepth, bitrateKbps, compact, showTierSuffix, tier) {
+        val base = AudioCodecCatalog.compactBadgeLabel(codec, sampleRateHz, bitDepth, bitrateKbps)
+        if (!compact && showTierSuffix && tier == AudioQualityTier.HI_RES_LOSSLESS && !base.contains("Hi-Res", ignoreCase = true)) {
+            "$base • Hi-Res"
+        } else {
+            base
+        }
+    }
+    val accent = audioQualityAccent(tier)
+    val container = audioQualityContainer(tier)
+    val borderAlpha = if (tier == AudioQualityTier.HI_RES_LOSSLESS) 0.55f else 0.30f
+
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = container,
+        border = BorderStroke(0.75.dp, accent.copy(alpha = borderAlpha)),
+        modifier = modifier
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            modifier = Modifier.padding(
+                horizontal = if (compact) 6.dp else 8.dp,
+                vertical = if (compact) 2.dp else 4.dp
+            )
+        ) {
+            if (isLive) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(accent)
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = if (tier.rank >= AudioQualityTier.LOSSLESS.rank) FontWeight.SemiBold else FontWeight.Medium,
+                color = accent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+fun LosslessSpecText(
+    text: String,
+    isLossless: Boolean,
+    modifier: Modifier = Modifier,
+    qualityTier: AudioQualityTier? = null
+) {
+    val semantic = LocalVelvetSemanticColors.current
+    val textColor = when {
+        qualityTier != null -> audioQualityAccent(qualityTier)
+        isLossless -> semantic.lossless
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = if (isLossless || qualityTier == AudioQualityTier.HI_RES_LOSSLESS) FontWeight.Medium else FontWeight.Normal,
+        color = textColor,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
+    )
+}
+
+@Composable
+fun TrackRowItem(
+    track: TrackEntity,
+    isCurrent: Boolean,
+    isPlaying: Boolean,
+    onClick: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    modifier: Modifier = Modifier,
+    trailingAction: (@Composable () -> Unit)? = null
+) {
+    val motion = LocalVelvetMotion.current
+    val spacing = LocalVelvetSpacing.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered = if (motion.isLowEndDevice) {
+        false
+    } else {
+        interactionSource.collectIsHoveredAsState().value
+    }
+    val targetRowBg = when {
+        isCurrent -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
+        isHovered -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f)
+        else -> Color.Transparent
+    }
+    val rowBg = if (motion.isLowEndDevice || motion.disableAnimations) {
+        targetRowBg
+    } else {
+        animateColorAsState(
+            targetValue = targetRowBg,
+            animationSpec = motion.fastTween(180),
+            label = "trackRowBg"
+        ).value
+    }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .background(rowBg)
+            .then(if (motion.isLowEndDevice) Modifier else Modifier.hoverable(interactionSource = interactionSource))
+            .clickable(interactionSource = interactionSource, indication = androidx.compose.material3.ripple(), role = Role.Button, onClick = onClick)
+            .padding(horizontal = spacing.sm + 2.dp, vertical = spacing.listItemVerticalPadding)
+    ) {
+        Box(modifier = Modifier.size(48.dp)) {
+            AlbumArtwork(
+                artworkKey = track.artworkKey,
+                contentDescription = "${track.title} cover",
+                modifier = Modifier.fillMaxSize(),
+                shape = MaterialTheme.shapes.small,
+                targetSizePx = 144
+            )
+            if (isCurrent) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(MaterialTheme.shapes.small)
+                        .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.58f))
+                ) {
+                    Icon(
+                        imageVector = if (isPlaying) Icons.Filled.GraphicEq else Icons.Filled.PlayArrow,
+                        contentDescription = if (isPlaying) "Playing" else "Selected",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.width(spacing.md))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = track.title,
+                style = MaterialTheme.typography.titleMedium,
+                color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(2.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs + 2.dp)
+            ) {
+                Text(
+                    text = track.artist,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                Text(
+                    text = "•",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                )
+                LosslessSpecText(
+                    text = track.compactFormatLabel,
+                    isLossless = track.isLossless,
+                    qualityTier = track.qualityTier
+                )
+            }
+        }
+
+        Spacer(Modifier.width(spacing.sm))
+
+        Text(
+            text = formatDuration(track.durationMs),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        IconButton(
+            onClick = onToggleFavorite,
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .testTag("favorite_btn_${track.id}")
+        ) {
+            Icon(
+                imageVector = if (track.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                contentDescription = if (track.isFavorite) "Remove favorite" else "Favorite track",
+                tint = if (track.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+
+        trailingAction?.invoke()
+    }
+}
+
+@Composable
+fun MiniPlayerBar(
+    playbackState: PlayerPlaybackState,
+    onExpand: () -> Unit,
+    onTogglePlayPause: () -> Unit,
+    onSkipNext: () -> Unit,
+    onSkipPrevious: () -> Unit,
+    modifier: Modifier = Modifier,
+    progressFlow: StateFlow<PlaybackProgress>? = null
+) {
+    val track = playbackState.currentTrack ?: return
+    val motion = LocalVelvetMotion.current
+    val spacing = LocalVelvetSpacing.current
+    val albumPalette = LocalAlbumPalette.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered = if (motion.isLowEndDevice) {
+        false
+    } else {
+        interactionSource.collectIsHoveredAsState().value
+    }
+
+    var dragOffsetX by remember { mutableFloatStateOf(0f) }
+    val animatedOffset = if (motion.isReduced || motion.isLowEndDevice) {
+        dragOffsetX
+    } else {
+        animateFloatAsState(
+            targetValue = dragOffsetX,
+            animationSpec = motion.expressiveSpring(),
+            label = "miniPlayerSwipe"
+        ).value
+    }
+
+    val accentTarget = if (albumPalette.vibrant != Color.Unspecified) {
+        lerp(MaterialTheme.colorScheme.primary, albumPalette.vibrant, 0.35f)
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
+    val accentTint = if (motion.isLowEndDevice || motion.disableAnimations) {
+        accentTarget
+    } else {
+        animateColorAsState(
+            targetValue = accentTarget,
+            animationSpec = motion.fastTween(260),
+            label = "miniAccentTint"
+        ).value
+    }
+    val surfaceTarget = if (isHovered) {
+        MaterialTheme.colorScheme.surfaceContainerHighest
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val surfaceContainer = if (motion.isLowEndDevice || motion.disableAnimations) {
+        surfaceTarget
+    } else {
+        animateColorAsState(
+            targetValue = surfaceTarget,
+            animationSpec = motion.fastTween(140),
+            label = "miniSurfaceTint"
+        ).value
+    }
+
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        tonalElevation = if (motion.isLowEndDevice) 2.dp else if (isHovered) 6.dp else 4.dp,
+        shadowElevation = if (motion.isLowEndDevice || motion.disableAnimations) 0.dp else if (isHovered) 6.dp else 4.dp,
+        color = surfaceContainer,
+        border = BorderStroke(
+            0.75.dp,
+            lerp(MaterialTheme.colorScheme.outlineVariant, accentTint, 0.25f).copy(alpha = 0.72f)
+        ),
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer { translationX = animatedOffset }
+            .then(if (motion.isLowEndDevice) Modifier else Modifier.hoverable(interactionSource = interactionSource))
+            .draggable(
+                orientation = Orientation.Horizontal,
+                state = rememberDraggableState { delta ->
+                    dragOffsetX = (dragOffsetX + delta).coerceIn(-140f, 140f)
+                },
+                onDragStopped = {
+                    when {
+                        dragOffsetX < -90f -> onSkipNext()
+                        dragOffsetX > 90f -> onSkipPrevious()
+                    }
+                    dragOffsetX = 0f
+                }
+            )
+            .clip(MaterialTheme.shapes.large)
+            .clickable(interactionSource = interactionSource, indication = androidx.compose.material3.ripple(), role = Role.Button, onClick = onExpand)
+            .semantics {
+                contentDescription = "Now playing ${track.title} by ${track.artist}. Tap to open player."
+            }
+            .testTag("mini_player_bar")
+    ) {
+        Column {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = spacing.md - 2.dp, end = spacing.xs + 2.dp, top = spacing.sm, bottom = spacing.sm)
+            ) {
+                AlbumArtwork(
+                    artworkKey = track.artworkKey,
+                    contentDescription = "${track.title} cover",
+                    modifier = Modifier.size(44.dp),
+                    shape = MaterialTheme.shapes.small,
+                    targetSizePx = 144,
+                    animateTransition = !motion.isReduced && !motion.isLowEndDevice
+                )
+
+                Spacer(Modifier.width(spacing.md))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    if (motion.isReduced || motion.isLowEndDevice) {
+                        Text(
+                            text = track.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = track.artist,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    } else {
+                        AnimatedContent(
+                            targetState = track.title,
+                            transitionSpec = {
+                                fadeIn(motion.fastTween(140)) togetherWith fadeOut(motion.fastTween(120))
+                            },
+                            label = "miniTitle"
+                        ) { title ->
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        AnimatedContent(
+                            targetState = track.artist,
+                            transitionSpec = {
+                                fadeIn(motion.fastTween(140)) togetherWith fadeOut(motion.fastTween(120))
+                            },
+                            label = "miniArtist"
+                        ) { artist ->
+                            Text(
+                                text = artist,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.padding(end = 2.dp)
+                ) {
+                    IconButton(
+                        onClick = onTogglePlayPause,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("mini_play_pause_button")
+                    ) {
+                        Icon(
+                            imageVector = if (playbackState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                            contentDescription = if (playbackState.isPlaying) "Pause" else "Play",
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+
+                IconButton(
+                    onClick = onSkipNext,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("mini_next_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.SkipNext,
+                        contentDescription = "Next track",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            MiniPlayerProgressBar(
+                progressFlow = progressFlow,
+                fallbackPositionMs = playbackState.positionMs,
+                fallbackDurationMs = playbackState.durationMs,
+                accentTint = accentTint
+            )
+        }
+    }
+}
+
+@Composable
+private fun MiniPlayerProgressBar(
+    progressFlow: StateFlow<PlaybackProgress>?,
+    fallbackPositionMs: Long,
+    fallbackDurationMs: Long,
+    accentTint: Color
+) {
+    val liveProgress = progressFlow?.collectAsStateWithLifecycle()?.value
+    val positionMs = liveProgress?.positionMs ?: fallbackPositionMs
+    val durationMs = liveProgress?.durationMs?.takeIf { it > 0L } ?: fallbackDurationMs
+    val progress = if (durationMs > 0L) {
+        (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+    } else 0f
+
+    LinearProgressIndicator(
+        progress = { progress },
+        color = accentTint,
+        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(2.5.dp)
+    )
+}
+
+fun formatDuration(ms: Long): String {
+    val totalSeconds = (ms / 1000L).coerceAtLeast(0L)
+    val minutes = totalSeconds / 60L
+    val seconds = totalSeconds % 60L
+    return if (seconds < 10L) "$minutes:0$seconds" else "$minutes:$seconds"
+}
+
+@Composable
+fun AudioSpectrumBar(
+    isPlaying: Boolean,
+    positionMs: Long,
+    bpm: Int,
+    accentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val isReduced = LocalVelvetMotion.current.isReduced
+    Canvas(modifier = modifier) {
+        if (size.width <= 0f || size.height <= 0f) return@Canvas
+        val bars = 24
+        val barWidth = size.width / (bars * 1.6f)
+        val spacing = (size.width - bars * barWidth) / (bars - 1).coerceAtLeast(1)
+        val phase = if (isPlaying && !isReduced) {
+            (positionMs / 1000.0) * (bpm.coerceIn(60, 180) / 60.0) * Math.PI
+        } else 0.0
+        val barColor = accentColor.copy(alpha = if (isPlaying) 0.78f else 0.25f)
+        val cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f)
+        for (i in 0 until bars) {
+            val normIdx = i / bars.toFloat()
+            val envelope = 1.0 - abs(normIdx - 0.5) * 0.65
+            val wave = when {
+                isPlaying && isReduced -> (0.35 + 0.35 * envelope).toFloat()
+                isPlaying -> {
+                    val a = sin(phase * 1.8 + i * 0.55) * 0.5 + 0.5
+                    val b = cos(phase * 2.9 + i * 0.9) * 0.35 + 0.5
+                    ((a * 0.6 + b * 0.4) * envelope).toFloat().coerceIn(0.14f, 1.0f)
+                }
+                else -> 0.16f
+            }
+            val barHeight = size.height * wave
+            val left = i * (barWidth + spacing)
+            val top = size.height - barHeight
+            drawRoundRect(
+                color = barColor,
+                topLeft = Offset(left, top),
+                size = Size(barWidth, barHeight),
+                cornerRadius = cornerRadius
+            )
+        }
+    }
+}

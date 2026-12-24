@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_surface">#FF141419</color>
+    <color name="widget_stroke">#FF2D2D37</color>
+    <color name="widget_art_bg">#FF1E1E26</color>
+    <color name="widget_on_surface">#FFF5F5F7</color>
+    <color name="widget_on_surface_variant">#FFA6A6B4</color>
+    <color name="widget_primary">#FFE5BA73</color>
+    <color name="widget_on_primary">#FF1B1407</color>
+    <color name="widget_secondary_container">#FF262630</color>
+    <color name="widget_badge_bg">#FF2B2212</color>
+    <color name="widget_progress_track">#FF2A2A35</color>
+    <color name="widget_ripple">#2BFFFFFF</color>
+    <color name="widget_ripple_on_primary">#2B1B1407</color>
+</resources>

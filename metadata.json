@@ -1,0 +1,6 @@
+{
+  "name": "VelvetWave",
+  "description": "Expressive Material 3 dark lossless music player with real-time synced lyrics, album-adaptive theming, multi-band equalizer, Eco-HiFi battery mode, and local social sharing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

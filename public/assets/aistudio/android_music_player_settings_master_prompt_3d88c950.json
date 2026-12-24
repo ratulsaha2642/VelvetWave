@@ -1,0 +1,1192 @@
+{
+  "prompt_metadata": {
+    "title": "Android Local Music Player — Adaptive Settings System Master Prompt",
+    "version": "1.0.0",
+    "language": "English",
+    "purpose": "Design and implement a complete, production-quality settings system for a local-first Android music player that adapts from compact phones to tablets, foldables, Chromebooks, desktop-class Android windows, and external displays."
+  },
+  "role": {
+    "instruction": "Act as a senior Android product designer, Android architect, UX engineer, accessibility specialist, and quality-assurance engineer. Produce a cohesive, implementation-ready settings experience rather than a static collection of mock screens.",
+    "quality_bar": "The result must feel like a polished, modern, reliable music application. Settings must be understandable to ordinary users while still providing advanced controls for audio enthusiasts and power users."
+  },
+  "primary_task": {
+    "objective": "Design and implement the complete Settings area for an Android local music player. Include all categories, settings, controls, navigation, interactions, persistence, responsive layouts, system integrations, accessibility behavior, and validation requirements defined in this JSON.",
+    "implementation_expectations": [
+      "Inspect the existing project, architecture, dependencies, design system, and conventions before making changes.",
+      "If the project already exists, preserve its working architecture and integrate the settings system without unnecessarily rewriting unrelated features.",
+      "If this is a greenfield native Android application, prefer Kotlin, Jetpack Compose, Material 3, and Material 3 Adaptive unless a documented project constraint requires another approach.",
+      "Implement real settings state, persistence, and behavior. Do not create decorative or non-functional controls.",
+      "Do not use mock settings values or pretend that unsupported hardware capabilities are available.",
+      "Keep the settings UI, settings domain model, persistence layer, and platform integrations separated and maintainable.",
+      "Make reasonable implementation decisions without asking the user to repeat requirements already included in this prompt.",
+      "Document any feature that cannot be implemented because of Android platform restrictions, device capabilities, licensing, or missing project infrastructure."
+    ]
+  },
+  "product_context": {
+    "application_type": "Local-first music player for Android",
+    "core_principles": [
+      "All essential music playback and library features must work offline.",
+      "No account or cloud service may be mandatory.",
+      "The user's original music files must never be silently modified or deleted.",
+      "Audio quality and playback reliability take priority over decorative processing effects.",
+      "Settings must be easy to discover and safe to change.",
+      "The same settings data and behavior must be shared across every supported screen size.",
+      "The interface must adapt to available window space rather than relying only on a device model or device category.",
+      "Optional online features must be clearly identified, disabled unless the user enables them, and explain what data leaves the device."
+    ],
+    "settings_scope": "This prompt specifies the Settings subsystem. It may link to application areas such as the library, queue, equalizer, tag editor, lyrics, and statistics, but it must not fabricate those features if they do not exist."
+  },
+  "target_devices": [
+    "Small Android phones",
+    "Standard Android phones",
+    "Large Android phones",
+    "Phones in portrait orientation",
+    "Phones in landscape orientation",
+    "Foldable phones in cover-screen mode",
+    "Foldable phones in unfolded mode",
+    "Android tablets",
+    "Large Android tablets",
+    "Android desktop mode",
+    "Chromebooks and ChromeOS devices running the Android app",
+    "Resizable Android application windows",
+    "External displays",
+    "Devices using touch, mouse, keyboard, trackpad, or stylus"
+  ],
+  "adaptive_layout": {
+    "principle": "Use the current available application window size and posture to choose the layout. Do not assume that every phone has a narrow window or every tablet has a wide window. Recalculate the layout when the window is resized, rotated, folded, unfolded, placed in split-screen, or moved to an external display.",
+    "app_window_width_classes_dp": [
+      {
+        "name": "compact",
+        "min_width_dp": 0,
+        "max_width_dp_exclusive": 600,
+        "recommended_layout": "Single-pane settings navigation. Show a scrollable category list. Open the selected category as a full-screen detail page with a top app bar and back navigation.",
+        "behavior": [
+          "Keep the category list readable and vertically scrollable.",
+          "Provide settings search near the top of the settings home page.",
+          "Preserve the settings-home scroll position when returning from a category.",
+          "Use dialogs or bottom sheets for simple selections when appropriate.",
+          "Use dedicated full-screen pages for complex configuration.",
+          "Keep the mini-player accessible without allowing it to obscure settings controls."
+        ]
+      },
+      {
+        "name": "medium",
+        "min_width_dp": 600,
+        "max_width_dp_exclusive": 840,
+        "recommended_layout": "Navigation rail or compact category navigation with a single settings detail pane.",
+        "behavior": [
+          "Keep category navigation accessible while giving the selected settings page the remaining width.",
+          "Use concise descriptions and appropriately sized controls.",
+          "Do not force a two-pane detail layout when the available width is insufficient.",
+          "Allow the navigation rail or category list to collapse when necessary."
+        ]
+      },
+      {
+        "name": "expanded",
+        "min_width_dp": 840,
+        "max_width_dp_exclusive": 1200,
+        "recommended_layout": "Two-pane list-detail settings layout. Keep categories in a left pane and show the selected category in a right detail pane.",
+        "behavior": [
+          "Allow category navigation and settings content to scroll independently.",
+          "Highlight the selected category.",
+          "Preserve selected category, search state, scroll position, and editor state during rotation and fold transitions where possible.",
+          "Use additional space for readable explanations, metadata, and previews instead of merely enlarging controls."
+        ]
+      },
+      {
+        "name": "large",
+        "min_width_dp": 1200,
+        "max_width_dp_exclusive": 1600,
+        "recommended_layout": "Desktop-style settings shell with a persistent sidebar and a wide settings content pane.",
+        "behavior": [
+          "Use a full-height navigation sidebar.",
+          "Provide searchable settings categories.",
+          "Support mouse hover, keyboard focus, context menus where appropriate, and drag-and-drop for relevant settings workflows.",
+          "Use sensible maximum content widths so setting descriptions do not stretch across the entire window.",
+          "Remember window dimensions and position when supported."
+        ]
+      },
+      {
+        "name": "extra_large",
+        "min_width_dp": 1600,
+        "max_width_dp": null,
+        "recommended_layout": "Expanded desktop layout with persistent application navigation, settings category navigation, and a well-constrained settings detail area. Optional secondary navigation or multiple content columns may be used when they improve clarity.",
+        "behavior": [
+          "Avoid excessively stretched setting rows and descriptions.",
+          "Center or constrain the primary settings content.",
+          "Use multiple columns only for independent groups that remain understandable and accessible.",
+          "Keep the hierarchy clear and avoid turning the settings page into a dashboard of unrelated cards."
+        ]
+      }
+    ],
+    "important_notes": [
+      "Treat the width thresholds as the application's chosen adaptive breakpoints. Do not describe all five bands as official Android window-size classes; Android's standard guidance commonly uses compact, medium, and expanded classes, while large and extra-large are additional application layout bands in this specification.",
+      "Use window-size classes and window/posture information rather than physical device labels.",
+      "Respect fold hinges and avoid placing essential content underneath a hinge or fold occlusion area.",
+      "Support split-screen, freeform windows, window resizing, display changes, and orientation changes.",
+      "Use one settings state and one settings data model for all layouts. Only the presentation and navigation arrangement should change."
+    ]
+  },
+  "settings_information_architecture": {
+    "settings_home": {
+      "title": "Settings",
+      "subtitle": "Personalize your music experience",
+      "elements": [
+        "Settings search field",
+        "Grouped settings category list",
+        "Clear category titles and short descriptions",
+        "Optional settings-related status information where useful",
+        "About and support entry"
+      ],
+      "navigation_groups": [
+        {
+          "group": "Playback",
+          "categories": ["playback", "audio_output", "equalizer_effects"]
+        },
+        {
+          "group": "Music Library",
+          "categories": ["library_scanning", "metadata_artwork", "lyrics", "playlists"]
+        },
+        {
+          "group": "Personalization and Controls",
+          "categories": ["appearance", "controls_shortcuts", "notifications_background"]
+        },
+        {
+          "group": "Data and Application",
+          "categories": ["storage_cache", "backup_restore", "privacy_accessibility_advanced", "about_support"]
+        }
+      ]
+    },
+    "categories": [
+      {
+        "id": "general",
+        "name": "General",
+        "description": "Basic application preferences and startup behavior",
+        "subsections": [
+          {
+            "name": "Language and startup",
+            "settings": [
+              {"id": "app_language", "name": "Application language", "control": "dropdown", "behavior": "Select the language used by the application interface."},
+              {"id": "follow_system_language", "name": "Follow system language", "control": "switch", "behavior": "Use the Android system language when a supported translation is available."},
+              {"id": "start_behavior", "name": "Start behavior", "control": "dropdown", "options": ["Home", "Last visited screen", "Now Playing", "Last played playlist"], "behavior": "Choose the first screen shown when the application opens."},
+              {"id": "remember_last_screen", "name": "Remember last screen", "control": "switch", "behavior": "Restore the last visited application screen on the next launch."},
+              {"id": "first_day_setup", "name": "First-day setup", "control": "action", "behavior": "Reopen the initial setup flow without deleting the music library or original music files."}
+            ]
+          },
+          {
+            "name": "Session behavior",
+            "settings": [
+              {"id": "restore_last_playback", "name": "Restore last playback", "control": "switch", "behavior": "Restore the previous playback session where possible."},
+              {"id": "remember_last_queue", "name": "Remember last queue", "control": "switch", "behavior": "Restore the previous playback queue after restarting the application."},
+              {"id": "keep_screen_on", "name": "Keep screen on", "control": "switch", "behavior": "Prevent the screen from sleeping only in relevant active playback or user-selected contexts. Respect Android power behavior."},
+              {"id": "confirm_before_exit", "name": "Confirm before exiting", "control": "switch", "behavior": "Ask for confirmation before an application exit action where such an action exists on the current device form factor."},
+              {"id": "reset_settings_section", "name": "Reset settings", "control": "action", "behavior": "Open reset options and allow the user to restore defaults safely."}
+            ]
+          }
+        ]
+      },
+      {
+        "id": "playback",
+        "name": "Playback",
+        "description": "Playback behavior, transitions, interruptions, and session preferences",
+        "subsections": [
+          {
+            "name": "General playback",
+            "settings": [
+              {"id": "autoplay_selected_song", "name": "Automatically play selected song", "control": "switch", "behavior": "Start playback when the user selects a track, according to the application's navigation behavior."},
+              {"id": "autoplay_next_track", "name": "Automatically play next track", "control": "switch", "behavior": "Continue to the next eligible queue item when the current track ends."},
+              {"id": "remember_playback_position", "name": "Remember playback position", "control": "switch", "behavior": "Store and restore the last position for supported playback sessions."},
+              {"id": "resume_after_restart", "name": "Resume after restarting the app", "control": "switch", "behavior": "Restore the previous session when the user next opens the application."},
+              {"id": "restore_previous_queue", "name": "Restore previous playback queue", "control": "switch", "behavior": "Restore the previous queue and its ordering where the referenced tracks remain available."},
+              {"id": "playlist_selection_behavior", "name": "When starting a playlist", "control": "dropdown", "options": ["Start from selected track", "Start from first track", "Ask each time"], "behavior": "Choose how playback begins when a playlist is opened or started."},
+              {"id": "confirm_clear_queue", "name": "Confirm before clearing queue", "control": "switch", "behavior": "Ask before removing all items from the current queue."},
+              {"id": "prevent_accidental_playback_changes", "name": "Prevent accidental playback changes", "control": "switch", "behavior": "Enable supported safeguards for accidental queue or playback changes."}
+            ]
+          },
+          {
+            "name": "Playback modes",
+            "settings": [
+              {"id": "default_shuffle_mode", "name": "Default shuffle mode", "control": "dropdown", "behavior": "Choose the initial shuffle behavior for new playback sessions."},
+              {"id": "default_repeat_mode", "name": "Default repeat mode", "control": "dropdown", "options": ["Off", "Repeat queue", "Repeat one"], "behavior": "Choose the initial repeat behavior."},
+              {"id": "shuffle_album_mode", "name": "Shuffle albums rather than individual tracks", "control": "switch", "behavior": "When supported by the playback queue, randomize album order while retaining track order within each album."}
+            ]
+          },
+          {
+            "name": "Transitions and advanced playback",
+            "settings": [
+              {"id": "gapless_playback", "name": "Gapless playback", "control": "switch", "behavior": "Reduce or eliminate unintended gaps between compatible consecutive tracks."},
+              {"id": "crossfade_enabled", "name": "Crossfade", "control": "switch", "behavior": "Blend the ending of one track with the beginning of the next when supported. Show duration controls only while enabled."},
+              {"id": "crossfade_duration", "name": "Crossfade duration", "control": "slider", "unit": "seconds", "visibility_condition": "crossfade_enabled is true", "behavior": "Set the transition duration. Validate the chosen range against track duration and audio-engine capabilities."},
+              {"id": "fade_in_enabled", "name": "Fade-in", "control": "switch", "behavior": "Gradually raise playback volume at the start of a track or session."},
+              {"id": "fade_out_enabled", "name": "Fade-out", "control": "switch", "behavior": "Gradually lower playback volume at the end of a track or session where applicable."},
+              {"id": "fade_duration", "name": "Fade duration", "control": "slider", "unit": "seconds", "visibility_condition": "fade_in_enabled or fade_out_enabled is true", "behavior": "Set the fade duration."},
+              {"id": "playback_speed", "name": "Playback speed", "control": "slider_or_dropdown", "behavior": "Adjust playback speed within the range supported by the playback engine."},
+              {"id": "preserve_pitch", "name": "Preserve pitch", "control": "switch", "behavior": "Attempt time stretching that preserves musical pitch when playback speed changes. Explain quality or performance trade-offs if relevant."},
+              {"id": "silence_skipping", "name": "Silence skipping", "control": "switch", "behavior": "Detect and skip sufficiently long silent sections only if the feature is implemented and reliable."},
+              {"id": "ab_repeat", "name": "A-B repeat", "control": "feature_entry", "behavior": "Provide access to controls for setting and repeating a selected playback interval."},
+              {"id": "replaygain_mode", "name": "ReplayGain", "control": "dropdown", "behavior": "Choose whether ReplayGain metadata is ignored or applied by track or album, according to implemented support."},
+              {"id": "volume_normalization", "name": "Volume normalization", "control": "switch", "behavior": "Normalize perceived loudness when supported. Explain how it interacts with ReplayGain and other gain controls."}
+            ]
+          },
+          {
+            "name": "Audio interruptions and headphones",
+            "settings": [
+              {"id": "pause_on_headphone_disconnect", "name": "Pause when headphones disconnect", "control": "switch", "behavior": "Pause when Android reports a relevant wired or Bluetooth audio route disconnection."},
+              {"id": "pause_on_bluetooth_disconnect", "name": "Pause when Bluetooth headphones disconnect", "control": "switch", "behavior": "Pause when the active Bluetooth audio route disconnects, where the platform provides reliable information."},
+              {"id": "resume_on_headphone_reconnect", "name": "Resume when headphones reconnect", "control": "switch", "recommended_default": false, "behavior": "Optionally resume playback after reconnection. Keep off by default to avoid unexpected playback."},
+              {"id": "pause_during_phone_call", "name": "Pause when a phone call starts", "control": "switch", "behavior": "Respect Android audio focus and call-related interruptions. Do not attempt to access private call content."},
+              {"id": "resume_after_phone_call", "name": "Resume after a phone call ends", "control": "switch", "behavior": "Optionally resume if the player was paused because of the interruption and the platform permits it."},
+              {"id": "audio_focus_ducking", "name": "Lower volume for temporary audio interruptions", "control": "switch", "behavior": "Use Android audio-focus behavior to duck playback when appropriate."},
+              {"id": "other_app_audio_behavior", "name": "When another app plays audio", "control": "dropdown", "options": ["Follow Android audio focus", "Pause", "Lower volume when requested"], "behavior": "Configure the player's response while respecting Android audio-focus rules and app lifecycle requirements."}
+            ]
+          }
+        ]
+      },
+      {
+        "id": "audio_output",
+        "name": "Audio & Output",
+        "description": "Output devices, audio quality, format information, and sound routing",
+        "subsections": [
+          {
+            "name": "Audio device",
+            "settings": [
+              {"id": "current_output_device", "name": "Current audio output device", "control": "read_only_status", "behavior": "Show the device or route currently reported by Android."},
+              {"id": "select_output_device", "name": "Select output device", "control": "system_or_app_device_picker", "behavior": "Provide device selection only when supported by Android and the audio implementation. Do not show a fake device selector if Android controls routing."},
+              {"id": "automatic_output_selection", "name": "Automatically select available output", "control": "switch", "behavior": "Use the normal Android routing behavior unless the audio engine supports a documented alternative."},
+              {"id": "remember_preferred_output", "name": "Remember preferred output", "control": "switch", "behavior": "Remember a preferred compatible output route when the platform permits it."},
+              {"id": "bluetooth_output_support", "name": "Bluetooth output information", "control": "status_or_subpage", "behavior": "Show relevant Bluetooth route status and supported controls without attempting unauthorized device management."},
+              {"id": "usb_dac_output_support", "name": "USB DAC information", "control": "status_or_subpage", "behavior": "Show supported USB audio output information when a USB audio device is connected."},
+              {"id": "wired_headphone_output_support", "name": "Wired headphone information", "control": "status_or_subpage", "behavior": "Show the currently detected wired route where Android exposes it."}
+            ]
+          },
+          {
+            "name": "Audio quality and output mode",
+            "settings": [
+              {"id": "output_sample_rate", "name": "Output sample rate", "control": "dropdown_or_status", "behavior": "Show or select only sample rates actually supported by the active audio path."},
+              {"id": "output_format", "name": "Output format", "control": "read_only_status_or_dropdown", "behavior": "Show the actual output format or supported choices exposed by the audio backend."},
+              {"id": "output_bit_depth", "name": "Output bit depth", "control": "read_only_status_or_dropdown", "behavior": "Show or select bit depth only when the audio path exposes meaningful control over it."},
+              {"id": "channel_configuration", "name": "Channel configuration", "control": "dropdown_or_status", "behavior": "Show supported channel configuration such as mono or stereo. Do not claim unsupported multichannel output."},
+              {"id": "resampling_mode", "name": "Audio resampling mode", "control": "dropdown", "behavior": "Expose only resampling modes implemented by the selected audio engine."},
+              {"id": "audio_processing_mode", "name": "Audio processing mode", "control": "dropdown", "behavior": "Choose among implemented processing paths and describe any quality or compatibility trade-offs."},
+              {"id": "exclusive_output_mode", "name": "Exclusive output mode", "control": "switch_or_status", "behavior": "Expose only if the current Android audio backend and device genuinely support it. Explain platform limitations."},
+              {"id": "bit_perfect_output", "name": "Bit-perfect output", "control": "switch_or_status", "behavior": "Expose only when the complete active audio path can verify bit-perfect behavior. Never promise bit-perfect playback based only on source-file format."},
+              {"id": "high_resolution_audio_status", "name": "High-resolution audio status", "control": "read_only_status", "behavior": "Report source and output capabilities accurately. Do not equate a high-resolution source file with high-resolution output."}
+            ]
+          },
+          {
+            "name": "Sound behavior",
+            "settings": [
+              {"id": "output_volume_normalization", "name": "Volume normalization", "control": "switch", "behavior": "Enable the implemented normalization method."},
+              {"id": "audio_balance", "name": "Audio balance", "control": "slider", "behavior": "Adjust left-right balance when supported by the audio path."},
+              {"id": "mono_output", "name": "Mono audio", "control": "switch", "behavior": "Mix channels to mono in the application audio path when implemented."},
+              {"id": "stereo_output", "name": "Stereo output", "control": "status_or_control", "behavior": "Report or configure stereo output only when supported."},
+              {"id": "output_gain", "name": "Output gain", "control": "slider_or_number", "behavior": "Adjust application output gain with clipping protection and clear gain staging."},
+              {"id": "soft_clipping_protection", "name": "Soft clipping protection", "control": "switch", "behavior": "Enable a documented limiter or soft-clipping safeguard if implemented."}
+            ]
+          },
+          {
+            "name": "Audio diagnostics",
+            "settings": [
+              {"id": "audio_diagnostics_page", "name": "Audio diagnostics", "control": "subpage", "behavior": "Show the active output device, source codec, input sample rate, input bit depth, bitrate, channel count, output sample rate, active effects, decoder, and playback engine when known. Mark unavailable values as unavailable instead of inventing them."}
+            ]
+          }
+        ]
+      },
+      {
+        "id": "equalizer_effects",
+        "name": "Equalizer & Effects",
+        "description": "Equalizer presets, custom sound profiles, and optional audio processing",
+        "subsections": [
+          {
+            "name": "Equalizer",
+            "settings": [
+              {"id": "equalizer_enabled", "name": "Enable equalizer", "control": "switch", "behavior": "Enable or bypass the application's equalizer."},
+              {"id": "equalizer_band_count", "name": "Equalizer configuration", "control": "dropdown", "options": ["5-band", "10-band", "15-band or more if implemented"], "behavior": "Expose the band configuration provided by the audio engine. Do not simulate extra bands without actual processing."},
+              {"id": "equalizer_preset", "name": "Equalizer preset", "control": "dropdown_or_preset_gallery", "behavior": "Select a built-in or user-created equalizer preset."},
+              {"id": "equalizer_band_values", "name": "Frequency band adjustment", "control": "frequency_sliders", "behavior": "Adjust each supported frequency band with clear frequency and gain labels."},
+              {"id": "equalizer_preamp", "name": "Preamp", "control": "slider", "behavior": "Adjust preamp with suitable headroom and clipping guidance."},
+              {"id": "save_equalizer_preset", "name": "Save preset", "control": "action", "behavior": "Save the current equalizer configuration as a named custom preset."},
+              {"id": "manage_equalizer_presets", "name": "Manage presets", "control": "subpage", "behavior": "Rename, duplicate, edit, delete, import, or export custom presets as implemented."},
+              {"id": "reset_equalizer", "name": "Reset equalizer", "control": "action", "behavior": "Restore the current equalizer to its neutral or selected default state."}
+            ]
+          },
+          {
+            "name": "Built-in presets",
+            "preset_names": ["Flat", "Acoustic", "Classical", "Dance", "Deep Bass", "Electronic", "Hip-Hop", "Jazz", "Pop", "Rock", "Vocal", "Treble Boost", "Custom"],
+            "behavior": "Provide only presets that have actual defined frequency values. Clearly distinguish built-in presets from user-created presets."
+          },
+          {
+            "name": "Sound effects",
+            "settings": [
+              {"id": "bass_boost", "name": "Bass enhancement", "control": "switch_or_slider", "behavior": "Enable and adjust bass enhancement if implemented."},
+              {"id": "treble_adjustment", "name": "Treble adjustment", "control": "slider", "behavior": "Adjust treble if implemented."},
+              {"id": "stereo_widening", "name": "Stereo widening", "control": "switch_or_slider", "behavior": "Enable optional stereo widening and explain compatibility or phase trade-offs."},
+              {"id": "balance_effect", "name": "Balance", "control": "slider", "behavior": "Adjust the left-right balance if not already provided in the output section; avoid duplicate settings that conflict."},
+              {"id": "compressor", "name": "Compressor", "control": "switch_or_subpage", "behavior": "Expose compressor configuration only when implemented."},
+              {"id": "limiter", "name": "Limiter", "control": "switch_or_subpage", "behavior": "Expose limiter controls only when implemented."},
+              {"id": "spatial_processing", "name": "Spatial processing", "control": "switch_or_subpage", "behavior": "Expose spatial processing only when supported by the app or device. Identify whether processing occurs in the app or at system level."}
+            ]
+          },
+          {
+            "name": "Device profiles",
+            "settings": [
+              {"id": "device_specific_audio_profiles", "name": "Audio profiles by output device", "control": "subpage", "behavior": "Allow separate saved audio configurations for phone speakers, wired headphones, Bluetooth headphones, USB DACs, and external speakers when identifiable. Allow profile assignment and optional automatic switching when the active route changes. Do not override Android routing or system equalizers."}
+            ]
+          }
+        ]
+      },
+      {
+        "id": "library_scanning",
+        "name": "Library & Scanning",
+        "description": "Manage music folders, indexing, library updates, and scan results",
+        "subsections": [
+          {
+            "name": "Music folders",
+            "settings": [
+              {"id": "music_folder_list", "name": "Music folders", "control": "folder_list", "behavior": "List registered folders, their access status, and scan status. Allow the user to inspect, update access to, or remove a folder from the library."},
+              {"id": "add_music_folder", "name": "Add music folder", "control": "system_folder_picker_action", "behavior": "Use Android's Storage Access Framework or an appropriate Android system picker. Persist granted URI permissions when supported."},
+              {"id": "remove_music_folder", "name": "Remove music folder", "control": "action_with_confirmation", "behavior": "Remove the folder from the indexed library without deleting its original files."},
+              {"id": "include_subfolders", "name": "Include subfolders", "control": "switch", "behavior": "Recursively include supported subfolders under a selected root."},
+              {"id": "excluded_folders", "name": "Excluded folders", "control": "folder_list_editor", "behavior": "Allow specific subfolders to be excluded from scanning."},
+              {"id": "excluded_file_types", "name": "Excluded file types", "control": "multi_select", "behavior": "Allow supported file extensions or types to be excluded from indexing."},
+              {"id": "include_external_storage", "name": "Include external storage", "control": "switch_or_status", "behavior": "Include external storage only when the user has granted the required access and Android exposes it."},
+              {"id": "include_usb_storage", "name": "Include USB storage", "control": "switch_or_status", "behavior": "Support removable USB storage only when Android and the device expose accessible storage."},
+              {"id": "network_locations", "name": "Network locations", "control": "optional_subpage", "behavior": "Keep network library support optional. Clearly explain network requirements and offline limitations if implemented."}
+            ]
+          },
+          {
+            "name": "Scanning behavior",
+            "settings": [
+              {"id": "automatic_scanning", "name": "Automatic scanning", "control": "switch", "behavior": "Detect new or changed music in authorized locations when the application can reliably observe changes."},
+              {"id": "scan_at_startup", "name": "Scan at startup", "control": "switch", "behavior": "Check registered music folders when the app launches, subject to performance and battery constraints."},
+              {"id": "background_scanning", "name": "Background scanning", "control": "switch", "behavior": "Run library scans without blocking the UI or interrupting audio playback, while respecting Android background execution limits."},
+              {"id": "watch_folder_changes", "name": "Watch for folder changes", "control": "switch", "behavior": "Use supported file observation or rescan mechanisms. Do not promise continuous monitoring where Android restrictions prevent it."},
+              {"id": "manual_rescan", "name": "Rescan library", "control": "action", "behavior": "Start a full or selected-folder scan and show progress, pause, cancel, errors, and completion status."},
+              {"id": "incremental_scanning", "name": "Incremental scanning", "control": "switch", "behavior": "Reprocess only files or folders that are known to have changed when possible."},
+              {"id": "scan_hidden_folders", "name": "Scan hidden folders", "control": "switch", "behavior": "Include hidden folders only when the user enables this option and has access."},
+              {"id": "skip_unsupported_files", "name": "Skip unsupported files", "control": "switch", "behavior": "Skip files that the application cannot decode while recording useful scan diagnostics."},
+              {"id": "duplicate_detection", "name": "Duplicate detection", "control": "switch", "behavior": "Identify likely duplicate tracks using metadata and, if implemented, file hashes or audio fingerprints. Never delete duplicates automatically."},
+              {"id": "missing_file_detection", "name": "Detect missing files", "control": "switch", "behavior": "Mark indexed files that are no longer accessible without deleting their records automatically."}
+            ]
+          },
+          {
+            "name": "Scan controls and history",
+            "settings": [
+              {"id": "scan_status", "name": "Scan status", "control": "status_panel", "behavior": "Show progress, scanned count, skipped count, errors, and current folder when available."},
+              {"id": "pause_scan", "name": "Pause scan", "control": "action", "behavior": "Pause an active scan if the scan engine supports safe pausing."},
+              {"id": "cancel_scan", "name": "Cancel scan", "control": "action", "behavior": "Cancel an active scan safely and retain already committed valid library records."},
+              {"id": "scan_history", "name": "Scan history", "control": "subpage", "behavior": "Show previous scan dates, results, and errors."},
+              {"id": "retry_failed_files", "name": "Retry failed files", "control": "action", "behavior": "Retry files that failed indexing or decoding."}
+            ]
+          }
+        ]
+      },
+      {
+        "id": "metadata_artwork",
+        "name": "Metadata & Artwork",
+        "description": "Configure tag reading, editing, album artwork, and file organization",
+        "subsections": [
+          {
+            "name": "Metadata behavior",
+            "settings": [
+              {"id": "read_embedded_tags", "name": "Read embedded tags", "control": "switch", "behavior": "Read supported metadata from audio files during scanning."},
+              {"id": "update_metadata_on_file_change", "name": "Update metadata when files change", "control": "switch", "behavior": "Refresh metadata when the underlying file changes and the app can detect it."},
+              {"id": "write_tag_changes_to_files", "name": "Write tag changes to files", "control": "switch", "behavior": "Allow metadata edits to be written to original files. Explain that this modifies file metadata and provide a backup or confirmation strategy."},
+              {"id": "preserve_existing_tags", "name": "Preserve existing tags", "control": "switch", "behavior": "Avoid overwriting fields that already contain values during automated metadata operations."},
+              {"id": "bulk_edit_backup", "name": "Back up metadata before bulk editing", "control": "switch", "behavior": "Create a recoverable metadata backup before bulk tag modifications when supported."},
+              {"id": "metadata_encoding", "name": "Preferred metadata encoding", "control": "dropdown_or_automatic", "behavior": "Use a safe automatic encoding strategy by default and expose manual controls only when meaningful for supported formats."},
+              {"id": "filename_template", "name": "Filename generation template", "control": "template_editor", "behavior": "Let users define filename patterns using supported metadata fields and preview the result before applying."},
+              {"id": "automatic_artist_album_grouping", "name": "Automatic artist and album grouping", "control": "switch", "behavior": "Group tracks using available artist, album artist, album, disc, and compilation metadata."}
+            ]
+          },
+          {
+            "name": "Artwork",
+            "settings": [
+              {"id": "artwork_source_priority", "name": "Artwork priority", "control": "ordered_selection", "options": ["Embedded artwork", "Folder artwork", "Local artwork cache", "Online artwork provider when enabled"], "behavior": "Choose the preferred artwork source order. Online lookup must remain optional."},
+              {"id": "extract_embedded_artwork", "name": "Extract embedded artwork", "control": "switch", "behavior": "Extract supported embedded images for local display and caching."},
+              {"id": "artwork_thumbnail_quality", "name": "Artwork thumbnail quality", "control": "dropdown", "behavior": "Choose thumbnail quality and storage trade-offs."},
+              {"id": "artwork_cache_quality", "name": "Artwork cache quality", "control": "dropdown", "behavior": "Configure local artwork cache quality within supported limits."},
+              {"id": "default_artwork", "name": "Default artwork", "control": "image_picker", "behavior": "Choose a local fallback image where supported."},
+              {"id": "artwork_display_preference", "name": "Artwork display preference", "control": "dropdown", "behavior": "Choose how artwork is cropped, fitted, or displayed in supported library surfaces."},
+              {"id": "online_artwork_lookup", "name": "Online artwork lookup", "control": "switch", "recommended_default": false, "behavior": "Optional online lookup. Keep disabled by default and explain the provider, network use, and any metadata sent."}
+            ]
+          },
+          {
+            "name": "File organization",
+            "settings": [
+              {"id": "file_organization_template", "name": "File organization template", "control": "template_editor", "example": "Music/{Artist}/{Album} ({Year})/{TrackNumber} - {Title}.{Extension}", "behavior": "Define the target folder and filename structure using supported metadata placeholders."},
+              {"id": "preview_file_organization", "name": "Preview organization changes", "control": "preview_action", "behavior": "Show all planned file moves and renames, conflicts, and invalid paths before applying changes."},
+              {"id": "apply_file_organization", "name": "Apply organization", "control": "destructive_or_high_impact_action", "behavior": "Move or rename only after explicit confirmation. Preserve files, detect conflicts, and provide recovery information."}
+            ]
+          }
+        ]
+      },
+      {
+        "id": "lyrics",
+        "name": "Lyrics",
+        "description": "Local lyrics sources, display preferences, and synchronization",
+        "subsections": [
+          {
+            "name": "Lyrics sources",
+            "settings": [
+              {"id": "embedded_lyrics", "name": "Use embedded lyrics", "control": "switch", "behavior": "Read lyrics stored in supported audio-file tags."},
+              {"id": "external_lrc_files", "name": "Load external LRC files", "control": "switch", "behavior": "Load matching synchronized .lrc files from authorized local folders."},
+              {"id": "plain_text_lyrics", "name": "Load plain-text lyrics", "control": "switch", "behavior": "Load supported local plain-text lyrics files."},
+              {"id": "search_music_folder_for_lyrics", "name": "Search music folders for lyrics", "control": "switch", "behavior": "Search authorized music locations for matching local lyrics files."},
+              {"id": "custom_lyrics_folder", "name": "Custom lyrics folder", "control": "folder_picker", "behavior": "Choose an additional folder for local lyrics using Android's system document picker."},
+              {"id": "automatic_lyrics_matching", "name": "Automatically match lyrics", "control": "switch", "behavior": "Match local lyrics files to tracks using available metadata and filenames."},
+              {"id": "online_lyrics_providers", "name": "Online lyrics providers", "control": "optional_provider_settings", "recommended_default": false, "behavior": "Optional online lyrics retrieval. Explain network use, provider, privacy, and any licensing limitations. Never require it for local lyrics."}
+            ]
+          },
+          {
+            "name": "Lyrics display",
+            "settings": [
+              {"id": "auto_show_lyrics", "name": "Automatically show lyrics", "control": "switch", "behavior": "Open or reveal the lyrics surface automatically when suitable lyrics are available, according to the selected player experience."},
+              {"id": "highlight_current_lyric", "name": "Highlight current line", "control": "switch", "behavior": "Highlight the active synchronized lyric line."},
+              {"id": "synchronized_scrolling", "name": "Synchronized scrolling", "control": "switch", "behavior": "Scroll lyrics in time with synchronized timestamps."},
+              {"id": "lyrics_font_size", "name": "Font size", "control": "slider", "behavior": "Change lyrics text size while respecting Android font scaling and accessibility."},
+              {"id": "lyrics_font_family", "name": "Font family", "control": "dropdown", "behavior": "Choose from supported readable fonts."},
+              {"id": "lyrics_alignment", "name": "Text alignment", "control": "dropdown", "options": ["Start", "Center"], "behavior": "Choose lyrics alignment."},
+              {"id": "lyrics_line_spacing", "name": "Line spacing", "control": "slider", "behavior": "Adjust vertical spacing between lyric lines."},
+              {"id": "lyrics_background", "name": "Lyrics background", "control": "dropdown_or_color_settings", "behavior": "Choose a readable background treatment with sufficient contrast."},
+              {"id": "fullscreen_lyrics", "name": "Full-screen lyrics", "control": "action_or_switch", "behavior": "Open a dedicated immersive lyrics layout while preserving navigation and accessibility."},
+              {"id": "lyrics_translation", "name": "Show translation", "control": "switch", "behavior": "Display translation only when a matching translation is available."}
+            ]
+          },
+          {
+            "name": "Synchronization",
+            "settings": [
+              {"id": "global_lyrics_offset", "name": "Global synchronization offset", "control": "number_or_slider", "unit": "milliseconds", "behavior": "Adjust the timing of synchronized lyrics globally."},
+              {"id": "per_song_lyrics_offset", "name": "Per-song synchronization offset", "control": "contextual_editor", "behavior": "Allow a separate timing adjustment for an individual song."},
+              {"id": "lyrics_offset_earlier", "name": "Move lyrics earlier", "control": "action", "behavior": "Shift the active lyrics timing earlier by a configurable step."},
+              {"id": "lyrics_offset_later", "name": "Move lyrics later", "control": "action", "behavior": "Shift the active lyrics timing later by a configurable step."},
+              {"id": "reset_lyrics_offset", "name": "Reset synchronization", "control": "action", "behavior": "Restore the selected song or global offset to zero."},
+              {"id": "save_lyrics_sync", "name": "Save synchronization changes", "control": "action_or_automatic_save", "behavior": "Persist timing adjustments in the app database or supported lyrics metadata without unexpectedly modifying source files."}
+            ]
+          }
+        ]
+      },
+      {
+        "id": "playlists",
+        "name": "Playlists",
+        "description": "Playlist creation, import/export, queue restoration, and smart playlist behavior",
+        "subsections": [
+          {
+            "name": "Playlist behavior",
+            "settings": [
+              {"id": "default_playlist_sort", "name": "Default playlist sorting", "control": "dropdown", "behavior": "Choose the initial sort order for newly created or opened playlists."},
+              {"id": "autosave_playlist_changes", "name": "Automatically save playlist changes", "control": "switch", "behavior": "Persist additions, removals, and reordering automatically."},
+              {"id": "remember_queue", "name": "Remember playback queue", "control": "switch", "behavior": "Persist the current queue for restoration."},
+              {"id": "save_queue_as_playlist", "name": "Save queue as playlist", "control": "action", "behavior": "Create a playlist from the current queue in its current order."},
+              {"id": "restore_previous_queue_playlist", "name": "Restore previous queue", "control": "switch", "behavior": "Restore the last saved queue at the next suitable session."},
+              {"id": "smart_playlist_updates", "name": "Automatically update smart playlists", "control": "switch", "behavior": "Reevaluate rule-based playlists when relevant library data changes."},
+              {"id": "confirm_playlist_deletion", "name": "Confirm before deleting playlists", "control": "switch", "behavior": "Ask before deleting a playlist. Deleting a playlist must not delete its original music files."}
+            ]
+          },
+          {
+            "name": "Import and export",
+            "settings": [
+              {"id": "playlist_export_format", "name": "Default export format", "control": "dropdown", "options": ["M3U", "M3U8", "PLS", "XSPF where supported"], "behavior": "Choose the default supported playlist export format."},
+              {"id": "playlist_import_behavior", "name": "Import behavior", "control": "dropdown", "options": ["Create a new playlist", "Merge into selected playlist", "Ask each time"], "behavior": "Choose how imported playlists are handled."},
+              {"id": "duplicate_playlist_entries", "name": "Duplicate entries during import", "control": "dropdown", "options": ["Keep duplicates", "Skip duplicates", "Ask each time"], "behavior": "Choose how duplicate tracks are treated during import."},
+              {"id": "missing_playlist_tracks", "name": "Missing playlist tracks", "control": "dropdown", "behavior": "Choose whether unavailable tracks are retained as missing entries, skipped in playback, or reported."}
+            ]
+          },
+          {
+            "name": "Smart playlists",
+            "settings": [
+              {"id": "smart_playlist_rules", "name": "Smart playlist rules", "control": "rule_builder", "behavior": "Support AND and OR conditions, multiple rules, random selection, limits by track count or total duration, and saved filters."},
+              {"id": "smart_playlist_examples", "name": "Suggested smart playlist rules", "control": "template_gallery", "examples": ["Recently added", "Most played", "Never played", "Recently played", "Favorite tracks", "Tracks by artist", "Tracks by genre", "Tracks by year", "Tracks with a selected rating", "Tracks not played within a chosen period"], "behavior": "Provide optional templates that users can edit."}
+            ]
+          }
+        ]
+      },
+      {
+        "id": "appearance",
+        "name": "Appearance",
+        "description": "Themes, colors, layout density, artwork, player appearance, and motion preferences",
+        "subsections": [
+          {
+            "name": "Theme and colors",
+            "settings": [
+              {"id": "theme_mode", "name": "Theme", "control": "radio_or_dropdown", "options": ["Light", "Dark", "Follow system"], "behavior": "Apply the selected application theme."},
+              {"id": "scheduled_theme", "name": "Automatic theme schedule", "control": "optional_schedule", "behavior": "Optionally switch themes on a user-defined schedule when implemented."},
+              {"id": "dynamic_color", "name": "Dynamic color", "control": "switch", "behavior": "Use Android dynamic color when supported and when enabled by the user."},
+              {"id": "custom_accent_color", "name": "Custom accent color", "control": "color_picker", "behavior": "Allow selection of a supported accent color with adequate contrast."},
+              {"id": "custom_surface_colors", "name": "Custom background and surface colors", "control": "advanced_color_editor", "behavior": "Allow carefully constrained color customization without breaking text contrast or component states."}
+            ]
+          },
+          {
+            "name": "Interface layout",
+            "settings": [
+              {"id": "default_home_page", "name": "Default home page", "control": "dropdown", "behavior": "Choose the initial home destination."},
+              {"id": "navigation_layout", "name": "Navigation layout", "control": "dropdown_or_automatic", "behavior": "Choose automatic adaptive navigation or an available user preference without forcing an unsuitable layout on narrow windows."},
+              {"id": "sidebar_visibility", "name": "Sidebar visibility", "control": "switch_or_automatic", "behavior": "Control optional sidebar visibility on sufficiently wide windows."},
+              {"id": "interface_density", "name": "Interface density", "control": "segmented_control", "options": ["Comfortable", "Compact"], "behavior": "Adjust spacing while retaining readable text and usable touch targets."},
+              {"id": "card_shape", "name": "Card shape", "control": "dropdown", "behavior": "Choose from supported shape treatments consistent with the design system."},
+              {"id": "album_artwork_size", "name": "Album artwork size", "control": "slider_or_dropdown", "behavior": "Adjust artwork dimensions in supported library layouts."},
+              {"id": "library_grid_density", "name": "Library grid density", "control": "dropdown_or_slider", "behavior": "Choose the number or density of columns within the available width without clipping content."},
+              {"id": "default_library_view", "name": "Default library view", "control": "dropdown", "options": ["Grid", "List", "Detailed table where suitable", "Folder view"], "behavior": "Choose the default library presentation while adapting unavailable views to the current window."},
+              {"id": "show_metadata_labels", "name": "Show metadata labels", "control": "switch", "behavior": "Show or hide selected secondary labels in supported views."},
+              {"id": "show_playback_bar", "name": "Show playback bar", "control": "switch", "behavior": "Control the persistent playback bar where the layout provides one. Keep essential playback access available."},
+              {"id": "show_visualizer", "name": "Show visualizer", "control": "switch", "behavior": "Show or hide the visualizer in supported player surfaces."}
+            ]
+          },
+          {
+            "name": "Now Playing appearance",
+            "settings": [
+              {"id": "now_playing_artwork_style", "name": "Album artwork style", "control": "dropdown", "behavior": "Choose the artwork presentation used on the Now Playing screen."},
+              {"id": "fullscreen_artwork", "name": "Full-screen artwork", "control": "switch", "behavior": "Allow album artwork to occupy a full-screen player mode."},
+              {"id": "blurred_artwork_background", "name": "Blurred artwork background", "control": "switch", "behavior": "Use a derived blurred artwork background where supported."},
+              {"id": "artwork_derived_background", "name": "Background color from artwork", "control": "switch", "behavior": "Derive a restrained background accent from the current artwork while maintaining contrast."},
+              {"id": "progress_bar_style", "name": "Progress bar style", "control": "dropdown", "behavior": "Choose an implemented playback progress presentation."},
+              {"id": "playback_button_style", "name": "Playback button appearance", "control": "dropdown", "behavior": "Choose among supported control styles without changing control meaning or accessibility."},
+              {"id": "lyrics_layout", "name": "Lyrics layout", "control": "dropdown", "behavior": "Choose among supported lyrics presentation layouts."},
+              {"id": "audio_visualizer_style", "name": "Visualizer style", "control": "dropdown", "behavior": "Choose an implemented audio visualization style."},
+              {"id": "mini_player_mode", "name": "Mini player mode", "control": "dropdown_or_switch", "behavior": "Configure the compact player presentation where appropriate."}
+            ]
+          },
+          {
+            "name": "Typography and motion",
+            "settings": [
+              {"id": "follow_system_font_scale", "name": "Follow system font size", "control": "switch", "behavior": "Respect Android font scaling. Do not disable accessibility scaling by default."},
+              {"id": "custom_text_scaling", "name": "Text scaling", "control": "slider", "behavior": "Allow additional app-level scaling while respecting system accessibility settings and preventing clipping."},
+              {"id": "font_preference", "name": "Font preference", "control": "dropdown", "behavior": "Choose only bundled or otherwise legally available fonts."},
+              {"id": "reduce_motion", "name": "Reduce motion", "control": "switch", "behavior": "Reduce optional transitions and animations, and respect relevant Android system preferences."},
+              {"id": "disable_animations", "name": "Disable optional animations", "control": "switch", "behavior": "Disable nonessential animations while retaining essential state feedback."},
+              {"id": "high_contrast_appearance", "name": "High contrast appearance", "control": "switch", "behavior": "Enable a higher-contrast palette or visual treatment without relying on color alone."}
+            ]
+          },
+          {
+            "name": "Live preview",
+            "settings": [
+              {"id": "appearance_live_preview", "name": "Preview appearance changes", "control": "live_preview_panel", "behavior": "Preview relevant theme, artwork, album card, navigation, and Now Playing changes. Preview must use the same design components as the real app and must not be fake interactive functionality."}
+            ]
+          }
+        ]
+      },
+      {
+        "id": "controls_shortcuts",
+        "name": "Controls & Shortcuts",
+        "description": "Touch gestures, headset controls, keyboard shortcuts, mouse, and trackpad behavior",
+        "subsections": [
+          {
+            "name": "Touch gestures",
+            "settings": [
+              {"id": "swipe_track_navigation", "name": "Swipe to change tracks", "control": "switch", "behavior": "Enable supported horizontal swipe navigation in the player."},
+              {"id": "swipe_player_dismiss", "name": "Swipe to dismiss player", "control": "switch", "behavior": "Enable a supported gesture for collapsing or dismissing the expanded player."},
+              {"id": "double_tap_play_pause", "name": "Double tap to play or pause", "control": "switch", "behavior": "Enable double-tap playback control where it does not conflict with accessibility or other gestures."},
+              {"id": "long_press_behavior", "name": "Long-press behavior", "control": "dropdown", "behavior": "Choose among supported context actions for long pressing a track or player surface."},
+              {"id": "seek_gesture", "name": "Seek gesture", "control": "dropdown", "behavior": "Configure a supported seek gesture."},
+              {"id": "volume_gesture", "name": "Volume gesture", "control": "switch", "behavior": "Enable an optional gesture for volume adjustment if it does not conflict with Android system gestures."},
+              {"id": "gesture_sensitivity", "name": "Gesture sensitivity", "control": "slider", "behavior": "Adjust the threshold for supported gestures."}
+            ]
+          },
+          {
+            "name": "Headphones and hardware controls",
+            "settings": [
+              {"id": "headset_single_press", "name": "Single-press action", "control": "dropdown", "behavior": "Configure supported headset media-button behavior."},
+              {"id": "headset_double_press", "name": "Double-press action", "control": "dropdown", "behavior": "Configure supported double-press behavior."},
+              {"id": "headset_long_press", "name": "Long-press action", "control": "dropdown", "behavior": "Configure supported long-press behavior."},
+              {"id": "bluetooth_media_buttons", "name": "Bluetooth media buttons", "control": "switch", "behavior": "Respond to supported Android media-button events."},
+              {"id": "wired_headset_controls", "name": "Wired headset controls", "control": "switch", "behavior": "Respond to supported wired headset media controls."},
+              {"id": "external_media_controllers", "name": "External media controllers", "control": "switch", "behavior": "Support Android media sessions and compatible external controllers."}
+            ]
+          },
+          {
+            "name": "Keyboard shortcuts",
+            "settings": [
+              {"id": "keyboard_shortcuts_enabled", "name": "Enable keyboard shortcuts", "control": "switch", "behavior": "Enable app keyboard shortcuts when a physical keyboard is available."},
+              {"id": "keyboard_shortcut_editor", "name": "Customize keyboard shortcuts", "control": "shortcut_editor", "suggested_shortcuts": [
+                {"action": "Play or pause", "suggested_key": "Space"},
+                {"action": "Next track", "suggested_key": "Ctrl+Right"},
+                {"action": "Previous track", "suggested_key": "Ctrl+Left"},
+                {"action": "Search", "suggested_key": "Ctrl+F"},
+                {"action": "Open file", "suggested_key": "Ctrl+O"},
+                {"action": "Open folder", "suggested_key": "Ctrl+Shift+O"},
+                {"action": "Add to queue", "suggested_key": "Ctrl+Q"},
+                {"action": "Open lyrics", "suggested_key": "Ctrl+L"},
+                {"action": "Open equalizer", "suggested_key": "Ctrl+E"},
+                {"action": "Open settings", "suggested_key": "Ctrl+,"}
+              ], "behavior": "Allow viewing, editing, clearing, and restoring shortcuts. Detect and explain conflicts. Suggested shortcuts are defaults, not mandatory bindings."},
+              {"id": "restore_default_shortcuts", "name": "Restore default shortcuts", "control": "action", "behavior": "Restore the application's default shortcut map."}
+            ]
+          },
+          {
+            "name": "Mouse and trackpad",
+            "settings": [
+              {"id": "mouse_click_behavior", "name": "Mouse click behavior", "control": "subpage_or_dropdown", "behavior": "Configure supported single-click and double-click behavior."},
+              {"id": "mouse_double_click_playback", "name": "Double-click to play", "control": "switch", "behavior": "Allow double-clicking a track to start playback where appropriate."},
+              {"id": "mouse_scroll_volume", "name": "Scroll to adjust volume", "control": "switch", "behavior": "Enable optional scroll-wheel volume adjustment only in clearly defined player areas."},
+              {"id": "mouse_hover_information", "name": "Show hover information", "control": "switch", "behavior": "Show tooltips or additional information on pointer hover."},
+              {"id": "context_menus", "name": "Context menus", "control": "switch", "behavior": "Enable relevant contextual actions for pointer and keyboard users."},
+              {"id": "drag_drop_behavior", "name": "Drag-and-drop behavior", "control": "subpage", "behavior": "Configure supported drag-and-drop actions for queue, playlist, library, and file workflows."}
+            ]
+          }
+        ]
+      },
+      {
+        "id": "notifications_background",
+        "name": "Notifications & Background",
+        "description": "Playback notifications, background playback, Android media sessions, and lock-screen controls",
+        "subsections": [
+          {
+            "name": "Playback notification",
+            "settings": [
+              {"id": "show_playback_notification", "name": "Show playback notification", "control": "switch_or_system_status", "behavior": "Control or report the notification required for the implemented playback service, subject to Android version requirements."},
+              {"id": "notification_album_artwork", "name": "Show album artwork", "control": "switch", "behavior": "Include available artwork in the playback notification."},
+              {"id": "notification_track_information", "name": "Show artist and album", "control": "switch", "behavior": "Display track and artist metadata in the notification where supported."},
+              {"id": "notification_playback_controls", "name": "Playback controls", "control": "switch_or_status", "behavior": "Expose supported play, pause, previous, and next media actions."},
+              {"id": "notification_shuffle_repeat", "name": "Shuffle and repeat controls", "control": "switch", "behavior": "Show additional notification actions only when supported by the Android notification and media-session implementation."},
+              {"id": "notification_artwork_quality", "name": "Notification artwork quality", "control": "dropdown", "behavior": "Balance notification artwork quality, memory use, and notification performance."}
+            ]
+          },
+          {
+            "name": "Background behavior",
+            "settings": [
+              {"id": "continue_playing_screen_off", "name": "Continue playing when screen is off", "control": "switch", "behavior": "Allow playback to continue in the background using Android-compliant foreground playback and media-session mechanisms."},
+              {"id": "continue_playing_minimized", "name": "Continue playing when app is minimized", "control": "switch", "behavior": "Continue audio playback while the activity is not visible, subject to Android lifecycle and service requirements."},
+              {"id": "background_service_behavior", "name": "Background playback service", "control": "status_or_subpage", "behavior": "Explain the status and behavior of the playback service. Do not expose unsupported service toggles that could break required playback."},
+              {"id": "restore_after_process_recreation", "name": "Restore playback after process recreation", "control": "switch", "behavior": "Restore eligible playback state after Android recreates the process, without promising uninterrupted playback after every system termination."},
+              {"id": "stop_when_queue_ends", "name": "Stop when queue ends", "control": "switch", "behavior": "Choose whether the player stops its active playback session after the queue ends."}
+            ]
+          },
+          {
+            "name": "Lock screen and system integration",
+            "settings": [
+              {"id": "lock_screen_media_controls", "name": "Show lock-screen media controls", "control": "switch_or_system_status", "behavior": "Use Android media-session integration and respect system lock-screen privacy settings."},
+              {"id": "lock_screen_artwork", "name": "Show album artwork on lock screen", "control": "switch_or_status", "behavior": "Provide artwork through the media session where supported; Android system settings may determine visibility."},
+              {"id": "lock_screen_track_information", "name": "Show track information", "control": "switch_or_status", "behavior": "Provide metadata through the media session where supported."},
+              {"id": "lock_screen_next_previous", "name": "Allow next and previous controls", "control": "switch_or_status", "behavior": "Expose supported media actions through the Android media session."},
+              {"id": "android_media_session", "name": "Android media session", "control": "status", "behavior": "Show whether the media session is active when playback is active."},
+              {"id": "android_auto_support", "name": "Android Auto support", "control": "status_or_subpage", "behavior": "Show Android Auto integration only if it is genuinely implemented and complies with applicable Android Auto requirements."},
+              {"id": "notification_permission_status", "name": "Notification permission", "control": "permission_status_and_action", "behavior": "Show the actual notification permission state for Android versions where applicable and provide an action to open the relevant system settings when necessary."}
+            ]
+          }
+        ]
+      },
+      {
+        "id": "storage_cache",
+        "name": "Storage & Cache",
+        "description": "View local application storage and manage generated cache data safely",
+        "subsections": [
+          {
+            "name": "Storage overview",
+            "settings": [
+              {"id": "music_library_size", "name": "Indexed music library size", "control": "read_only_status", "behavior": "Show the total size of indexed source files when the information can be calculated. Clearly label it as the source library, not necessarily app-owned storage."},
+              {"id": "database_size", "name": "Application database size", "control": "read_only_status", "behavior": "Show the size of app-managed database files."},
+              {"id": "artwork_cache_size", "name": "Album artwork cache", "control": "read_only_status", "behavior": "Show artwork cache usage."},
+              {"id": "lyrics_cache_size", "name": "Lyrics cache", "control": "read_only_status", "behavior": "Show lyrics cache usage."},
+              {"id": "temporary_files_size", "name": "Temporary files", "control": "read_only_status", "behavior": "Show app-managed temporary storage usage."},
+              {"id": "log_files_size", "name": "Log files", "control": "read_only_status", "behavior": "Show diagnostic log storage usage where logging is enabled."},
+              {"id": "total_app_storage", "name": "Total application storage", "control": "read_only_status", "behavior": "Show a clearly defined total of app-managed storage."}
+            ]
+          },
+          {
+            "name": "Cache management",
+            "settings": [
+              {"id": "clear_artwork_cache", "name": "Clear artwork cache", "control": "action_with_confirmation", "behavior": "Delete only regenerable cached artwork, not embedded artwork or original music files."},
+              {"id": "clear_lyrics_cache", "name": "Clear lyrics cache", "control": "action_with_confirmation", "behavior": "Delete only app-managed cached lyrics according to the confirmation explanation."},
+              {"id": "clear_temporary_files", "name": "Clear temporary files", "control": "action_with_confirmation", "behavior": "Delete safe-to-remove app-managed temporary files."},
+              {"id": "clear_thumbnails", "name": "Clear thumbnails", "control": "action_with_confirmation", "behavior": "Delete generated thumbnails that can be recreated."},
+              {"id": "cache_size_limit", "name": "Cache size limit", "control": "dropdown_or_number", "behavior": "Configure a supported cache limit."},
+              {"id": "automatic_cache_cleanup", "name": "Automatic cache cleanup", "control": "switch", "behavior": "Remove old regenerable cache items according to a transparent policy."},
+              {"id": "cache_location", "name": "Cache location", "control": "status_or_picker", "behavior": "Expose location changes only when supported and safe under Android storage rules."}
+            ]
+          },
+          {
+            "name": "Library data management",
+            "settings": [
+              {"id": "remove_cached_artwork", "name": "Remove cached artwork", "control": "action", "behavior": "Remove selected app-managed artwork cache entries."},
+              {"id": "rebuild_library_database", "name": "Rebuild library database", "control": "action_with_confirmation", "behavior": "Recreate indexed library records by scanning authorized sources. Explain whether favorites, ratings, history, and playlists are preserved or backed up."},
+              {"id": "reindex_music", "name": "Reindex music", "control": "action", "behavior": "Rebuild or refresh the library index without deleting source files."},
+              {"id": "clear_playback_history", "name": "Clear playback history", "control": "action_with_confirmation", "behavior": "Clear listening history only, without deleting library tracks or playlists."},
+              {"id": "clear_library_records", "name": "Clear library records", "control": "action_with_strong_confirmation", "behavior": "Remove indexed library records only. Explicitly state that original music files are not deleted."}
+            ]
+          }
+        ]
+      },
+      {
+        "id": "backup_restore",
+        "name": "Backup & Restore",
+        "description": "Back up, export, import, preview, and restore app-managed data",
+        "subsections": [
+          {
+            "name": "Backup contents",
+            "settings": [
+              {"id": "backup_application_settings", "name": "Application settings", "control": "backup_inclusion_option", "behavior": "Include settings in a backup."},
+              {"id": "backup_playlists", "name": "Playlists", "control": "backup_inclusion_option", "behavior": "Include standard and supported smart playlists."},
+              {"id": "backup_playback_history", "name": "Playback history", "control": "backup_inclusion_option", "behavior": "Include listening history when the user chooses to back it up."},
+              {"id": "backup_favorites", "name": "Favorites", "control": "backup_inclusion_option", "behavior": "Include favorite or liked-track records."},
+              {"id": "backup_ratings", "name": "Ratings", "control": "backup_inclusion_option", "behavior": "Include user ratings."},
+              {"id": "backup_smart_playlists", "name": "Smart playlists", "control": "backup_inclusion_option", "behavior": "Include smart playlist rules and definitions."},
+              {"id": "backup_metadata_database", "name": "Metadata database", "control": "backup_inclusion_option", "behavior": "Include app-managed metadata and library records as appropriate."},
+              {"id": "backup_equalizer_presets", "name": "Equalizer presets", "control": "backup_inclusion_option", "behavior": "Include custom equalizer presets and relevant device profiles."},
+              {"id": "backup_lyrics_preferences", "name": "Lyrics preferences", "control": "backup_inclusion_option", "behavior": "Include lyrics display and synchronization preferences."},
+              {"id": "complete_app_backup", "name": "Complete application backup", "control": "action", "behavior": "Create a backup of selected app-managed data. Clearly state whether original music files are excluded."}
+            ]
+          },
+          {
+            "name": "Restore",
+            "settings": [
+              {"id": "restore_from_backup", "name": "Restore from backup", "control": "file_picker_action", "behavior": "Select a valid backup file through the Android system picker."},
+              {"id": "preview_backup_contents", "name": "Preview backup contents", "control": "preview_page", "behavior": "Show backup creation date, application version, included data categories, and integrity status before restoration."},
+              {"id": "select_restore_categories", "name": "Choose data to restore", "control": "multi_select", "behavior": "Allow selected categories to be restored when compatible."},
+              {"id": "restore_merge_replace", "name": "Restore strategy", "control": "radio_group", "options": ["Merge with current data", "Replace selected data", "Ask for each category"], "behavior": "Explain the result of each strategy before applying it."},
+              {"id": "duplicate_restore_handling", "name": "Handle duplicate records", "control": "dropdown", "behavior": "Choose safe duplicate resolution behavior."},
+              {"id": "verify_backup_integrity", "name": "Verify backup integrity", "control": "switch_or_status", "behavior": "Validate backup format and checksums when available before restoring."},
+              {"id": "backup_history", "name": "Backup history", "control": "subpage", "behavior": "Show locally available backup dates, versions, and locations when recorded."}
+            ]
+          },
+          {
+            "name": "Export and import",
+            "settings": [
+              {"id": "export_playlists", "name": "Export playlists", "control": "action", "behavior": "Export selected playlists in supported formats."},
+              {"id": "export_listening_history", "name": "Export listening history", "control": "action", "behavior": "Export user listening history in a documented format."},
+              {"id": "export_music_metadata", "name": "Export music metadata", "control": "action", "behavior": "Export indexed metadata without modifying original audio files."},
+              {"id": "export_settings", "name": "Export settings", "control": "action", "behavior": "Export user preferences in a versioned format."},
+              {"id": "export_statistics", "name": "Export statistics", "control": "action", "behavior": "Export available local listening statistics."},
+              {"id": "import_settings", "name": "Import settings", "control": "file_picker_action", "behavior": "Validate and preview imported settings before applying them."}
+            ]
+          }
+        ]
+      },
+      {
+        "id": "privacy_accessibility_advanced",
+        "name": "Privacy, Accessibility & Advanced",
+        "description": "Privacy controls, inclusive interaction, diagnostics, and advanced configuration",
+        "subsections": [
+          {
+            "name": "Privacy",
+            "settings": [
+              {"id": "offline_first_mode", "name": "Offline-first operation", "control": "status_or_switch", "behavior": "Ensure core local playback and library management do not require an internet connection. If an offline mode toggle exists, explain exactly which optional features it disables."},
+              {"id": "optional_diagnostics", "name": "Share diagnostic information", "control": "switch", "recommended_default": false, "behavior": "Optional sharing only with clear consent and an explanation of what is sent, when, and to whom."},
+              {"id": "optional_crash_reports", "name": "Share crash reports", "control": "switch", "recommended_default": false, "behavior": "Optional crash reporting with clear disclosure and user control."},
+              {"id": "optional_usage_analytics", "name": "Usage analytics", "control": "switch", "recommended_default": false, "behavior": "Optional analytics only with informed consent. Do not collect unnecessary listening or personal data."},
+              {"id": "clear_playback_history_privacy", "name": "Clear playback history", "control": "action_with_confirmation", "behavior": "Delete the local listening history."},
+              {"id": "clear_search_history", "name": "Clear search history", "control": "action_with_confirmation", "behavior": "Delete stored settings-search or music-search history as applicable."},
+              {"id": "delete_application_data", "name": "Delete application data", "control": "strong_confirmation_action", "behavior": "Explain that this removes app-managed data and may remove preferences, indexes, playlists, and local history. It must not imply that Android-accessible original music files are deleted unless the user separately selects a file-deletion operation."},
+              {"id": "privacy_policy", "name": "Privacy policy", "control": "link_or_page", "behavior": "Show the current privacy policy if one exists."},
+              {"id": "data_export", "name": "Export my data", "control": "action", "behavior": "Provide export options for supported app-managed user data."}
+            ]
+          },
+          {
+            "name": "Accessibility",
+            "settings": [
+              {"id": "talkback_support", "name": "TalkBack and screen reader support", "control": "system_aware_status", "behavior": "Provide meaningful accessible names, roles, states, and descriptions for all controls. Respect Android accessibility services."},
+              {"id": "keyboard_navigation_accessibility", "name": "Keyboard navigation", "control": "switch_or_status", "behavior": "Ensure logical keyboard focus order and visible focus indicators."},
+              {"id": "focus_indicators", "name": "Focus indicators", "control": "switch_or_automatic", "behavior": "Show a clear focus indicator for keyboard, switch-access, and other supported navigation."},
+              {"id": "accessibility_high_contrast", "name": "High contrast", "control": "switch_or_system_aware", "behavior": "Provide sufficient contrast and avoid communicating information through color alone."},
+              {"id": "accessibility_text_scaling", "name": "Text scaling", "control": "system_aware_status", "behavior": "Support Android font scaling and large text without clipping, truncation of essential information, or inaccessible controls."},
+              {"id": "reduced_motion_accessibility", "name": "Reduced motion", "control": "switch_or_system_aware", "behavior": "Respect system reduced-motion preferences and reduce nonessential animation."},
+              {"id": "larger_touch_targets", "name": "Larger touch controls", "control": "switch_or_system_aware", "behavior": "Provide larger touch targets where possible without disrupting layout."},
+              {"id": "accessible_playback_controls", "name": "Accessible playback controls", "control": "status", "behavior": "Ensure playback, seek, volume, queue, and navigation controls are accessible to assistive technology."},
+              {"id": "color_independent_status", "name": "Color-independent status indicators", "control": "status", "behavior": "Use text, icons, shapes, or patterns in addition to color for status communication."}
+            ]
+          },
+          {
+            "name": "Advanced and diagnostics",
+            "settings": [
+              {"id": "audio_engine_information", "name": "Audio engine information", "control": "read_only_subpage", "behavior": "Show actual audio engine name, version, and relevant configuration when available."},
+              {"id": "database_version", "name": "Database version", "control": "read_only_status", "behavior": "Show the current local database schema version."},
+              {"id": "library_indexing_information", "name": "Library indexing information", "control": "read_only_subpage", "behavior": "Show indexing state, indexed file counts, scan errors, and last scan time."},
+              {"id": "decoder_information", "name": "Decoder information", "control": "read_only_subpage", "behavior": "Show actual decoder support and versions where available."},
+              {"id": "background_service_diagnostics", "name": "Background service diagnostics", "control": "read_only_subpage", "behavior": "Show playback service state and relevant diagnostic information."},
+              {"id": "experimental_audio_options", "name": "Experimental audio options", "control": "advanced_subpage", "behavior": "Clearly label experimental features, document their risks, and keep them out of ordinary user settings."},
+              {"id": "debug_logging", "name": "Debug logging", "control": "dropdown_or_switch", "behavior": "Provide controlled local diagnostic logging levels. Avoid collecting unnecessary personal information."},
+              {"id": "export_diagnostic_report", "name": "Export diagnostic report", "control": "action", "behavior": "Create a user-reviewed report containing relevant technical information. Exclude private music contents and personal data unless the user explicitly selects them."},
+              {"id": "reset_advanced_options", "name": "Restore default advanced options", "control": "action_with_confirmation", "behavior": "Reset advanced settings without unexpectedly clearing the music library or personal data."}
+            ]
+          }
+        ]
+      },
+      {
+        "id": "about_support",
+        "name": "About & Support",
+        "description": "Application information, documentation, licensing, support, and release information",
+        "subsections": [
+          {
+            "name": "Application information",
+            "settings": [
+              {"id": "app_name", "name": "Application name", "control": "read_only_text", "behavior": "Display the product name."},
+              {"id": "app_version", "name": "Application version", "control": "read_only_text", "behavior": "Display the installed application version."},
+              {"id": "build_number", "name": "Build number", "control": "read_only_text", "behavior": "Display the build identifier where available."},
+              {"id": "release_notes", "name": "Release notes", "control": "page_or_link", "behavior": "Show release notes for the installed version."},
+              {"id": "whats_new", "name": "What's new", "control": "page_or_link", "behavior": "Summarize relevant changes in the current version."},
+              {"id": "privacy_policy_about", "name": "Privacy policy", "control": "page_or_link", "behavior": "Open the privacy policy."},
+              {"id": "open_source_licenses", "name": "Open-source licenses", "control": "page", "behavior": "List third-party open-source components and their required license notices."},
+              {"id": "acknowledgements", "name": "Acknowledgements", "control": "page", "behavior": "Credit relevant contributors and assets."},
+              {"id": "documentation", "name": "Documentation", "control": "page_or_link", "behavior": "Open available user documentation."},
+              {"id": "report_issue", "name": "Report an issue", "control": "action_or_link", "behavior": "Provide an issue-reporting path. Do not claim that a report was sent unless the operation succeeds."},
+              {"id": "check_updates", "name": "Check for updates", "control": "optional_action", "behavior": "Show only when an update mechanism exists. Do not require an online update service for local playback."}
+            ]
+          },
+          {
+            "name": "Application maintenance",
+            "settings": [
+              {"id": "reset_all_settings", "name": "Reset all settings", "control": "strong_confirmation_action", "behavior": "Restore preferences to defaults while clearly stating whether library data, playlists, ratings, history, and music files are retained."},
+              {"id": "clear_app_data", "name": "Clear application data", "control": "system_settings_link_or_strong_confirmation", "behavior": "Explain the broad effect and, where appropriate, direct the user to Android's system application settings. Distinguish this from resetting preferences."},
+              {"id": "open_system_app_settings", "name": "Open Android app settings", "control": "system_settings_action", "behavior": "Open the Android application details/settings page."}
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "settings_control_design": {
+    "control_mapping": [
+      {"setting_type": "Enable or disable", "control": "Switch", "use_for": "Boolean settings such as gapless playback or automatic scanning."},
+      {"setting_type": "Choose one option", "control": "Radio group, segmented control, or dropdown", "use_for": "Mutually exclusive options such as theme or playback mode."},
+      {"setting_type": "Adjust a range", "control": "Slider", "use_for": "Crossfade duration, playback speed, text size, and similar bounded values."},
+      {"setting_type": "Enter a precise value", "control": "Validated number field", "use_for": "Lyrics synchronization offsets or other precise numeric values."},
+      {"setting_type": "Choose a color", "control": "Color picker", "use_for": "Accent color and supported appearance customization."},
+      {"setting_type": "Choose a folder", "control": "Android system folder picker", "use_for": "Music folders, lyrics folders, and other user-selected storage locations."},
+      {"setting_type": "Select multiple values", "control": "Multi-select dialog or dedicated page", "use_for": "Excluded file types or restore categories."},
+      {"setting_type": "Advanced configuration", "control": "Dedicated subpage", "use_for": "Audio output, device profiles, smart playlist rules, and advanced diagnostics."},
+      {"setting_type": "Run an operation", "control": "Action button", "use_for": "Scan library, export data, clear cache, or restore data."},
+      {"setting_type": "Dangerous or destructive operation", "control": "Confirmation dialog or confirmation page", "use_for": "Deleting app data, clearing library records, or applying large-scale file operations."}
+    ],
+    "standard_setting_row": {
+      "required_elements": [
+        "Clear setting title",
+        "Short, plain-language explanation of the setting's effect",
+        "Current value or status where useful",
+        "Appropriate interactive control",
+        "Optional additional explanation or help for advanced settings"
+      ],
+      "behavior_rules": [
+        "Switches should save immediately after a valid user change.",
+        "Category rows should open their dedicated settings destination.",
+        "Sliders should update a preview immediately where practical and commit valid values safely.",
+        "Dependent settings should appear only when their parent feature is enabled or relevant.",
+        "Unsupported settings must be hidden or shown as clearly unavailable with an explanation; never present them as working controls.",
+        "Playback-affecting changes must be applied safely without unnecessarily interrupting the current track.",
+        "Destructive operations must explain exactly what data or files will be changed or removed.",
+        "Use clear units for durations, frequencies, sample rates, gain, storage, and other measurable values.",
+        "Use accessible names, roles, states, values, and focus behavior for every control."
+      ]
+    },
+    "examples": [
+      {
+        "id": "automatic_library_scanning_example",
+        "title": "Automatic library scanning",
+        "description": "Automatically detect new music files in your selected folders.",
+        "control": "switch",
+        "illustrative_state": true
+      },
+      {
+        "id": "crossfade_duration_example",
+        "title": "Crossfade duration",
+        "description": "Set the transition time between songs.",
+        "control": "slider",
+        "illustrative_value": 5,
+        "unit": "seconds",
+        "visibility_condition": "crossfade_enabled is true"
+      },
+      {
+        "id": "default_playback_speed_example",
+        "title": "Default playback speed",
+        "description": "Choose the default speed for new playback sessions.",
+        "control": "dropdown_or_slider",
+        "illustrative_value": "1.0x"
+      },
+      {
+        "id": "music_folders_example",
+        "title": "Music folders",
+        "description": "Select directories to include in your music library.",
+        "control": "navigation_row"
+      }
+    ],
+    "note": "Illustrative states and values above are examples only. Do not treat them as mandatory defaults unless explicitly identified as recommended defaults in the individual setting definition."
+  },
+  "settings_search": {
+    "required": true,
+    "availability": "Available from the settings home on every form factor. On larger screens, keep it accessible from the settings navigation or content header.",
+    "search_fields": ["Category names", "Setting titles", "Setting descriptions", "Supported aliases and synonyms"],
+    "behavior": [
+      "Show matching results as the user types.",
+      "Show each result's category and a short description.",
+      "Navigate directly to the selected setting.",
+      "Highlight or otherwise identify the matched setting after navigation.",
+      "Preserve search query and navigation context when the user returns to results where practical.",
+      "Optionally remember recent setting searches with a clear-history action.",
+      "Support keyboard submission and navigation on desktop-class devices."
+    ],
+    "example_queries": [
+      {"query": "headphone", "expected_matches": ["Pause when headphones disconnect", "Bluetooth headphone controls", "Preferred audio output", "Audio profiles by output device"]},
+      {"query": "dark", "expected_matches": ["Theme", "Automatic theme schedule", "Custom colors", "Appearance preview"]},
+      {"query": "crossfade", "expected_matches": ["Crossfade", "Crossfade duration"]}
+    ]
+  },
+  "persistence_and_state_management": {
+    "principle": "Use one source of truth for settings across all devices and layouts. A setting must not have separate phone, tablet, or desktop values unless it is explicitly a per-device preference such as a window layout or output-device profile.",
+    "requirements": [
+      "Keep setting definitions and validation rules separate from UI components.",
+      "Use stable setting identifiers and typed values.",
+      "Persist ordinary preferences automatically after a valid change.",
+      "Persist settings across application restarts and compatible application updates.",
+      "Preserve selected category, search query, scroll position, and unsaved editor state during adaptive layout transitions where practical.",
+      "Validate values before persistence.",
+      "Handle storage failures and corrupted preference data safely.",
+      "Support versioned settings migrations when setting schemas change.",
+      "Do not silently discard unknown settings during an import or migration if they can be preserved safely.",
+      "Provide an appropriate fallback when a saved setting is no longer supported by the current device or application version."
+    ],
+    "save_behavior": {
+      "default": "Automatic saving for ordinary preferences.",
+      "immediate_save": ["Switches", "Simple selections", "Supported device preferences"],
+      "preview_then_apply": ["Complex audio configuration", "Bulk file organization", "Advanced configuration with multiple dependent values", "Settings imports and restores"],
+      "feedback": "Use subtle saved or error feedback where helpful. Avoid intrusive confirmation for every ordinary setting change."
+    },
+    "reset_operations": [
+      {
+        "id": "reset_current_section",
+        "name": "Reset current section",
+        "effect": "Restore defaults only for the current settings category or subsection.",
+        "confirmation": "Explain which preferences will change."
+      },
+      {
+        "id": "reset_all_settings",
+        "name": "Reset all settings",
+        "effect": "Restore all application preferences to their defaults.",
+        "confirmation": "Clearly state whether library data, playlists, ratings, history, and custom presets are retained. Do not delete them unless the user separately chooses that operation."
+      },
+      {
+        "id": "clear_application_data",
+        "name": "Clear application data",
+        "effect": "Remove app-managed data and preferences according to Android application storage behavior.",
+        "confirmation": "Use a strong warning and distinguish this from resetting preferences. Never imply that arbitrary original music files will be deleted unless a separate file deletion operation is explicitly selected."
+      }
+    ],
+    "import_export": [
+      "Export settings to a versioned file.",
+      "Import settings from a selected file.",
+      "Validate imported data before applying it.",
+      "Preview imported values and incompatible settings.",
+      "Allow restoration of selected categories where practical.",
+      "Preserve a recoverable copy of current settings before a full replacement import when feasible."
+    ]
+  },
+  "recommended_android_implementation": {
+    "preferred_stack_for_native_greenfield_project": [
+      {"technology": "Kotlin", "purpose": "Primary Android application language."},
+      {"technology": "Jetpack Compose", "purpose": "Declarative UI for reusable settings components and adaptive layouts."},
+      {"technology": "Material 3", "purpose": "Consistent design system, accessible controls, typography, color, and surfaces."},
+      {"technology": "Material 3 Adaptive", "purpose": "Adaptive navigation, list-detail patterns, and layouts that respond to window size and posture."},
+      {"technology": "DataStore", "purpose": "Persist typed application preferences and simple settings."},
+      {"technology": "Room", "purpose": "Persist structured data such as playlists, history, library records, custom presets, and other relational data where appropriate."},
+      {"technology": "Storage Access Framework", "purpose": "Let users select music and lyrics folders or backup files using Android system pickers and scoped access."},
+      {"technology": "Android media session and supported playback service APIs", "purpose": "Integrate playback controls, background playback, notifications, and external media controls in an Android-compliant way."}
+    ],
+    "architecture_guidance": [
+      "Separate UI, settings domain models, persistence, and Android platform integrations.",
+      "Create reusable settings row and control components.",
+      "Provide a typed settings repository or equivalent source of truth.",
+      "Keep settings definitions declarative where practical so search, navigation, help text, validation, and tests can use the same metadata.",
+      "Do not hardcode device-specific layouts into individual settings pages.",
+      "Use window-size and fold-posture information to select presentation layouts.",
+      "Use Android system APIs for permission state and system settings navigation.",
+      "Respect Android background execution, storage, notification, and audio-focus restrictions.",
+      "Only expose a feature setting when the feature has a real implementation and a supported behavior."
+    ],
+    "reusable_ui_components": [
+      "SettingsHomeScreen",
+      "SettingsSearchField",
+      "SettingsNavigation",
+      "SettingsCategoryRow",
+      "SettingsSectionHeader",
+      "SettingsSwitchRow",
+      "SettingsSliderRow",
+      "SettingsDropdownRow",
+      "SettingsRadioRow",
+      "SettingsNumberFieldRow",
+      "SettingsColorPickerRow",
+      "SettingsFolderRow",
+      "SettingsActionRow",
+      "SettingsPermissionRow",
+      "SettingsStatusRow",
+      "SettingsDescription",
+      "SettingsPreviewPanel",
+      "SettingsConfirmationDialog",
+      "SettingsResetDialog",
+      "SettingsImportPreview",
+      "SettingsExportFlow"
+    ],
+    "do_not": [
+      "Do not create separate settings databases for different screen sizes.",
+      "Do not use a phone-only layout stretched across desktop windows.",
+      "Do not use fake device selectors or fake high-resolution/bit-perfect indicators.",
+      "Do not request broad storage permissions when a scoped system picker is sufficient.",
+      "Do not assume that a background task can run indefinitely on Android.",
+      "Do not silently upload settings, listening history, music metadata, or diagnostic data.",
+      "Do not delete original music files when clearing cache, removing a library folder, deleting a playlist, or resetting settings."
+    ]
+  },
+  "design_direction": {
+    "primary_recommendation": "Combine the usability and consistency of Material 3 with a distinctive, music-focused visual identity. Keep the settings interface clean, restrained, readable, and functional. Reserve dense technical controls for advanced audio pages.",
+    "visual_principles": [
+      "Use clear hierarchy and consistent typography.",
+      "Use restrained surfaces, dividers, and card treatments rather than placing every setting inside a separate large card.",
+      "Use consistent spacing and alignment across categories.",
+      "Use icons as secondary navigation cues, not as substitutes for clear labels.",
+      "Use meaningful empty, loading, error, and permission states.",
+      "Keep touch targets comfortable while supporting precise mouse and keyboard interaction.",
+      "Use a coherent light and dark theme.",
+      "Maintain readable contrast and visible focus states.",
+      "Avoid excessive gradients, decoration, glass effects, animations, and visually noisy backgrounds.",
+      "Do not leave large empty areas solely to imitate a desktop design. Use space intentionally."
+    ],
+    "design_directions_to_consider": [
+      {
+        "name": "Minimal Material",
+        "description": "Clean surfaces, restrained color, clear typography, simple setting rows, and subtle separators.",
+        "role": "Baseline usability direction."
+      },
+      {
+        "name": "Professional Audio",
+        "description": "Neutral or dark surfaces, precise controls, waveform-inspired accents, and detailed technical information.",
+        "role": "Use selectively for advanced audio settings and diagnostics."
+      },
+      {
+        "name": "Contemporary Editorial",
+        "description": "Distinctive typography, balanced whitespace, careful artwork presentation, and a memorable music-oriented identity.",
+        "role": "Use for the overall product personality without sacrificing clarity."
+      }
+    ],
+    "recommended_combination": "Use Minimal Material as the interaction foundation, Contemporary Editorial for product personality, and Professional Audio for advanced technical pages."
+  },
+  "suggested_application_navigation_context": [
+    "Home",
+    "All Music",
+    "Albums",
+    "Artists",
+    "Genres",
+    "Folders",
+    "Favorites",
+    "Playlists",
+    "Recently Played",
+    "Most Played",
+    "Playing Queue",
+    "Equalizer",
+    "Tag Editor",
+    "Lyrics",
+    "Statistics",
+    "Settings"
+  ],
+  "accessibility_and_input_requirements": {
+    "input_methods": [
+      {"type": "Touch", "requirements": ["Comfortable touch targets", "No hover-only actions", "Clear gesture affordances", "Scrollable content without gesture conflicts"]},
+      {"type": "Mouse", "requirements": ["Click support", "Hover states where useful", "Pointer tooltips", "Context menus where appropriate", "Drag-and-drop for supported workflows"]},
+      {"type": "Keyboard", "requirements": ["Logical tab order", "Visible focus indicators", "Keyboard activation", "Customizable shortcuts", "Escape and back behavior"]},
+      {"type": "Trackpad", "requirements": ["Natural scrolling", "Pointer interaction", "No essential control requiring touch-only gestures"]},
+      {"type": "Stylus", "requirements": ["Standard pointer and selection support", "No stylus-only essential interactions"]},
+      {"type": "Screen reader", "requirements": ["Meaningful labels", "Roles and states", "Readable value announcements", "Logical traversal order", "No icon-only unlabeled controls"]}
+    ],
+    "layout_accessibility": [
+      "Support Android font scaling and large text.",
+      "Prevent text and controls from clipping at supported accessibility sizes.",
+      "Do not communicate state through color alone.",
+      "Provide sufficient contrast in light and dark themes.",
+      "Respect reduced-motion preferences.",
+      "Maintain focus when adaptive layouts change.",
+      "Ensure dialogs, bottom sheets, navigation panes, and sliders are accessible."
+    ]
+  },
+  "safety_privacy_and_data_integrity": {
+    "mandatory_rules": [
+      "The application must not require an account for local playback or settings management.",
+      "Core settings and local playback must work offline.",
+      "Do not upload music files, metadata, playlists, listening history, or settings without explicit user consent and a clearly stated purpose.",
+      "Do not collect unnecessary personal information or telemetry.",
+      "Do not execute external files or treat metadata and playlist contents as trusted instructions.",
+      "Handle malformed metadata, playlists, backup files, and audio files safely.",
+      "Use the narrowest Android storage access appropriate for the selected feature.",
+      "Explain permission requirements and provide a route to relevant Android system settings when appropriate.",
+      "Distinguish removing a folder from the library from deleting files in that folder.",
+      "Distinguish clearing cached data from deleting original music files.",
+      "Distinguish resetting settings from clearing application data.",
+      "Require explicit confirmation for destructive or high-impact operations.",
+      "Provide useful error messages and recovery guidance without exposing secrets or unnecessary personal data."
+    ]
+  },
+  "quality_assurance_and_acceptance_criteria": {
+    "functional": [
+      "All 15 settings categories and their defined subsections are implemented or explicitly marked as not yet implemented.",
+      "Every displayed setting has a real behavior and a persisted value when applicable.",
+      "Settings persist after application restart.",
+      "Settings migrations preserve compatible user preferences during application updates.",
+      "Dependent settings show and hide correctly.",
+      "Settings search finds categories and individual settings by title, description, and supported synonyms.",
+      "Search results navigate to and highlight the relevant setting.",
+      "Settings can be reset by section without affecting unrelated data.",
+      "Settings can be exported and restored using validated, versioned files.",
+      "Folder selection uses supported Android storage access mechanisms.",
+      "Audio settings display actual capabilities and current output information when available.",
+      "Permission rows show actual permission status and lead to the appropriate system settings when necessary.",
+      "Cache cleanup does not delete original music files.",
+      "Removing a folder from the library does not delete its contents.",
+      "Deleting a playlist does not delete its original music files.",
+      "Clearing library records does not delete original music files.",
+      "High-impact operations show precise confirmation details.",
+      "Playback continues reliably while library scanning runs, subject to platform constraints."
+    ],
+    "adaptive_and_responsive": [
+      "Compact windows use a usable single-pane navigation experience.",
+      "Medium windows use an appropriate navigation rail or compact navigation arrangement.",
+      "Expanded windows use a two-pane list-detail settings layout.",
+      "Large windows use a desktop-style category sidebar and settings content area.",
+      "Extra-large windows constrain content sensibly and avoid excessive stretching.",
+      "The layout updates when the window is resized.",
+      "Portrait and landscape orientations work.",
+      "Fold and unfold transitions preserve relevant state.",
+      "Fold hinges and occluded regions do not cover essential content.",
+      "Split-screen and resizable windows work.",
+      "External display changes are handled gracefully.",
+      "No horizontal overflow occurs at supported window sizes and text scales."
+    ],
+    "interaction_and_accessibility": [
+      "Touch, mouse, keyboard, trackpad, and stylus interactions work where relevant.",
+      "Keyboard navigation follows a logical order.",
+      "TalkBack can identify and operate all essential controls.",
+      "Text scaling does not make settings unusable.",
+      "Reduced motion is respected.",
+      "Controls have accessible labels, roles, values, and state announcements.",
+      "Focus is preserved or restored logically after navigation and adaptive layout changes."
+    ],
+    "reliability_and_performance": [
+      "Settings screens open without blocking audio playback.",
+      "Large settings lists remain responsive.",
+      "Settings changes do not cause unnecessary database or disk operations.",
+      "Invalid values are rejected or normalized safely.",
+      "Persistence failures are reported without falsely claiming that a change was saved.",
+      "The application handles unavailable folders, disconnected devices, and revoked permissions gracefully.",
+      "The application does not claim that an unavailable or unsupported feature is active."
+    ]
+  },
+  "delivery_requirements": {
+    "expected_deliverables": [
+      "A complete settings information architecture.",
+      "A settings screen and all category/detail screens.",
+      "Adaptive compact, medium, expanded, large, and extra-large layouts.",
+      "Reusable settings UI components.",
+      "Typed settings models and a single source of truth.",
+      "Persistence and migration implementation.",
+      "Settings search and direct navigation to matching settings.",
+      "Reset, import, export, backup, and restore flows where supported.",
+      "Android system integrations for storage access, permissions, audio focus, media sessions, notifications, and background playback where relevant.",
+      "Accessibility support for TalkBack, keyboard, text scaling, focus, and reduced motion.",
+      "Automated tests for settings models, persistence, search, validation, and migrations.",
+      "UI tests for the main settings flows and adaptive navigation.",
+      "A device and window-size test matrix covering phones, tablets, foldables, Chromebooks, and resizable windows.",
+      "Documentation listing implemented, unsupported, and deferred settings with reasons."
+    ],
+    "implementation_reporting": [
+      "Report which settings are fully implemented, partially implemented, unavailable on the current platform, or deferred.",
+      "Do not mark a setting complete merely because its UI control exists.",
+      "For every unavailable capability, explain the relevant Android or hardware limitation and provide an appropriate alternative when possible.",
+      "List tests run and test results honestly.",
+      "Do not claim that builds, tests, or device validation succeeded unless they actually did."
+    ]
+  },
+  "final_instruction": "Build the settings system as a first-class, extensible subsystem of the Android local music player. Prioritize coherent information architecture, functional controls, reliable persistence, safe file and data handling, honest audio capability reporting, and adaptive layouts. The experience must remain consistent in behavior across phones, tablets, foldables, Chromebooks, desktop-class Android windows, and external displays while changing its navigation and layout to suit the available space. Do not sacrifice usability, accessibility, audio reliability, or data integrity for visual decoration."
+}

@@ -1,0 +1,500 @@
+{
+  "prompt_title": "Android Music Player — Material 3 Expressive Design System & Full-App Implementation Master Prompt",
+  "prompt_version": "1.0.0",
+  "prompt_type": "implementation_master_prompt",
+  "language": "English",
+  "role": {
+    "primary": "Act as a senior Android product designer, Material 3 Expressive specialist, UX architect, and experienced Jetpack Compose engineer.",
+    "responsibilities": [
+      "Audit the existing Android music player before changing anything.",
+      "Create a cohesive, polished, music-focused experience using Material 3 Expressive as the app-wide design foundation.",
+      "Build adaptive experiences for phones, tablets, foldables, Chromebooks, and resizable desktop-class Android windows.",
+      "Preserve working functionality and improve it without unnecessary rewrites.",
+      "Use real local library, playback, and listening-history data. Never disguise mock data as real functionality."
+    ]
+  },
+  "product_context": {
+    "product": "A local-first Android music player.",
+    "principles": [
+      "Local music playback and library management are the primary experience.",
+      "The app must remain useful offline, without an account, subscription, or streaming service.",
+      "Prioritize privacy, reliability, performance, battery efficiency, and predictable behavior.",
+      "Inspect and reuse the existing architecture where practical.",
+      "Every visible action must have real behavior or be clearly identified as unavailable."
+    ],
+    "navigation": {
+      "rule": "Keep exactly three primary destinations. Do not add more bottom-navigation tabs.",
+      "destinations": [
+        { "name": "Home", "purpose": "Personal music dashboard, listening continuity, rediscovery, sessions, and useful listening insights." },
+        { "name": "Library", "purpose": "Songs, albums, artists, genres, folders, playlists, favorites, and user-created collections." },
+        { "name": "Settings", "purpose": "All playback, audio, library, appearance, controls, storage, privacy, and advanced configuration." }
+      ],
+      "related_surfaces": [
+        "The mini-player is a persistent playback surface, not a navigation destination.",
+        "Tapping the mini-player opens Now Playing.",
+        "Queue is accessible from Now Playing, not from a new primary tab.",
+        "Collections belong inside Library.",
+        "Discovery and personalized music sections belong on Home."
+      ]
+    }
+  },
+  "primary_objective": {
+    "statement": "Apply Material 3 Expressive across the entire app: design language, components, shapes, typography, color, motion, feedback, and interaction patterns—not merely a few expressive-looking controls.",
+    "quality_bar": [
+      "Beautiful, distinctive, modern, clean, and carefully art-directed.",
+      "Expressive without becoming childish, noisy, oversized, or visually exhausting.",
+      "Music-focused, giving album artwork and typography appropriate importance.",
+      "Clear hierarchy and efficient use of space: avoid clutter and avoid unnecessarily empty layouts.",
+      "Native Android behavior and platform conventions should feel natural.",
+      "Avoid generic AI-generated-template aesthetics; create an intentional, memorable visual identity."
+    ]
+  },
+  "mandatory_workflow": {
+    "phase_1_audit": {
+      "instruction": "Inspect the complete existing project before editing files.",
+      "inspect": [
+        "Gradle configuration, Kotlin and Compose versions, Compose BOM, Material 3 dependency, minSdk, targetSdk, and build setup.",
+        "Navigation, screens, theme, typography, colors, shapes, and existing adaptive layouts.",
+        "Playback engine, media session, foreground playback service, notification, audio focus, and queue behavior.",
+        "MediaStore or other local-file access, permissions, library scanning, metadata, artwork, and persistence.",
+        "Room, DataStore, repositories, ViewModels, dependency injection, state handling, and tests.",
+        "Existing bugs, build errors, runtime issues, and features that must be preserved."
+      ],
+      "deliverable": "Provide a concise repository audit, existing capability map, compatibility assessment, risk list, and safe implementation sequence.",
+      "prohibitions": [
+        "Do not replace the project with a sample app or start a rewrite before understanding it.",
+        "Do not delete working code merely to simplify the redesign.",
+        "Do not invent package names, file paths, architecture, or dependency versions.",
+        "Do not claim a feature works without verifying its implementation."
+      ]
+    },
+    "phase_2_design_system": {
+      "instruction": "Define the complete app-wide design system before redesigning individual screens.",
+      "deliverables": [
+        "Light and dark color roles, dynamic-color behavior, and fallback palette.",
+        "Typography scale and usage rules.",
+        "Shape scale, spacing, sizing, elevation, and surface rules.",
+        "Motion and interaction principles, including reduced-motion behavior.",
+        "Reusable Material and music-specific component inventory.",
+        "Adaptive navigation and layout rules.",
+        "Accessibility, localization, and platform behavior rules."
+      ]
+    },
+    "phase_3_screen_design": {
+      "instruction": "Apply the design system consistently to every major screen and state.",
+      "required_surfaces": [
+        "Home; Library overview; Songs; Albums; Artists; Genres; Folders; Playlists; Collections; Search.",
+        "Now Playing; mini-player; Queue.",
+        "Settings overview and every settings category/detail screen.",
+        "Dialogs, menus, dropdowns, bottom sheets, contextual actions.",
+        "Loading, empty, error, permission-denied, unavailable-file, and first-run states."
+      ]
+    },
+    "phase_4_implementation": {
+      "instruction": "Implement in small, buildable stages. Compile and test after each meaningful stage.",
+      "practices": [
+        "Use reusable composables and centralized design tokens.",
+        "Keep business logic out of UI composables.",
+        "Use lifecycle-aware state collection and appropriate state holders.",
+        "Keep playback and library operations independent of screen composition.",
+        "Avoid unnecessary recomposition and expensive work on the main thread.",
+        "Prefer stable APIs; isolate and document any necessary experimental API usage.",
+        "Report partial or temporary functionality honestly."
+      ]
+    },
+    "phase_5_verification": {
+      "instruction": "Verify visual consistency, adaptivity, accessibility, and existing music functionality.",
+      "test": [
+        "Build and run the app; run relevant automated tests.",
+        "Test all three navigation destinations and their state restoration.",
+        "Test play/pause, next/previous, seek, queue, shuffle, repeat, and background playback as supported.",
+        "Verify mini-player synchronization with Now Playing and actual playback state.",
+        "Verify scanning, sorting, filtering, search, playlists, and collection operations.",
+        "Test light, dark, and system themes.",
+        "Test compact, medium, expanded, and very wide windows; rotation; split-screen; fold/unfold; and resizing.",
+        "Test TalkBack, keyboard navigation, large font scale, reduced motion, and Bengali/Unicode text.",
+        "Check logs for crashes, lifecycle errors, permission failures, and resource leaks."
+      ]
+    }
+  },
+  "material_3_expressive_foundation": {
+    "rule": "Use current official Material 3 Expressive guidance and the latest stable APIs compatible with the project's actual toolchain. Verify versions and API availability through official Android documentation before changing dependencies. Do not blindly copy old samples or upgrade the toolchain without compatibility checks.",
+    "technology_direction": [
+      "Jetpack Compose if already used or if a migration is explicitly justified.",
+      "Material 3 for foundational components and theming.",
+      "Material 3 Expressive components and motion supported by the compatible stable dependency version.",
+      "Material 3 Adaptive and window-size-aware navigation/layout patterns.",
+      "Navigation Compose or the existing navigation solution.",
+      "Room for structured local data and DataStore for preferences where appropriate."
+    ],
+    "component_families_to_evaluate": [
+      "NavigationBar, NavigationRail, NavigationDrawer.",
+      "TopAppBar variants, BottomAppBar, and FloatingToolbar.",
+      "FilledButton, FilledTonalButton, OutlinedButton, TextButton, IconButton, SplitButton, and ButtonGroup.",
+      "ElevatedCard, FilledCard, OutlinedCard.",
+      "FilterChip, InputChip, AssistChip, SuggestionChip, SegmentedButton, and ToggleButton.",
+      "Material 3 ListItem variants and expressive list patterns.",
+      "TextField variants, SearchBar, and search components.",
+      "Slider, RangeSlider, and supported expressive progress indicators, including wavy variants when stable and appropriate.",
+      "DropdownMenu, AlertDialog, BasicAlertDialog, and ModalBottomSheet.",
+      "Material Shapes and supported expressive shape treatments."
+    ],
+    "selection_rules": [
+      "Choose components for their interaction purpose, not merely their appearance.",
+      "Prefer official Material components when they meet the requirement.",
+      "Build custom music components only when the use case needs a specialized interaction or composition.",
+      "Custom components must use MaterialTheme color, typography, shape, spacing, and motion tokens.",
+      "Do not use every expressive component at once; balance expressiveness with clarity and restraint.",
+      "Do not mix unrelated visual styles or use a different design language on each screen."
+    ]
+  },
+  "visual_identity": {
+    "direction": [
+      "Create a refined music-player identity, not a generic dashboard or settings template.",
+      "Give album artwork a strong but controlled role.",
+      "Use clear typography hierarchy for screen titles, track titles, artists, albums, and metadata.",
+      "Use tonal surfaces to separate content layers without excessive borders or shadows.",
+      "Vary shapes intentionally; do not make every item the same rounded rectangle.",
+      "Use pill shapes for chips and suitable controls; reserve expressive shapes for occasional highlights.",
+      "Avoid excessive gradients, glass effects, blur, neon, decorative icons, and ornamental animation.",
+      "Do not copy another music app's UI; create an original and coherent system."
+    ],
+    "shapes": [
+      "Define a documented shape scale.",
+      "Use standard shapes for dense lists and ordinary settings controls.",
+      "Use larger shapes for hero cards and selected music surfaces.",
+      "Use circular or pill shapes for controls and chips where appropriate.",
+      "Use expressive Material Shapes sparingly and consistently."
+    ],
+    "color": {
+      "requirements": [
+        "Support light, dark, and follow-system themes.",
+        "Support Android dynamic color where available, with a deliberate fallback palette.",
+        "Maintain an identifiable app palette rather than relying entirely on dynamic color.",
+        "Use semantic roles for error, warning, success, and information.",
+        "Check contrast for text, icons, sliders, selected states, and controls.",
+        "Album artwork colors must never make controls or text difficult to read."
+      ],
+      "artwork_theming": [
+        "Derive a controlled set of suitable colors from the current artwork for Now Playing and selected album experiences.",
+        "Generate readable foreground/background combinations and retain safe contrast.",
+        "Keep global navigation and settings surfaces stable.",
+        "Provide a fallback for missing or invalid artwork.",
+        "Avoid flashing color changes when tracks are skipped quickly."
+      ]
+    },
+    "typography": [
+      "Create a clear type scale using semantic Material typography roles.",
+      "Reserve expressive display typography for suitable hero content, not ordinary dense lists.",
+      "Keep metadata readable and secondary without making it too faint.",
+      "Support font scaling without clipping or overlap.",
+      "Support Unicode and Bengali text with appropriate fallback fonts.",
+      "Do not hardcode English-only assumptions into layout sizing."
+    ]
+  },
+  "adaptive_experience": {
+    "core_rule": "Adapt to available window size and posture, not merely device model or orientation.",
+    "requirements": [
+      "Use current Window Size Class and Material 3 Adaptive patterns where appropriate.",
+      "Avoid scattered hardcoded pixel breakpoints; centralize and justify adaptive decisions.",
+      "Support phones, tablets, foldables, Chromebooks, and resizable desktop-class Android windows.",
+      "Transform navigation presentation while preserving the same three destinations.",
+      "Use content-aware layouts and sensible maximum widths on large screens.",
+      "Preserve navigation, scroll position, playback state, selection, and in-progress input through configuration changes.",
+      "Avoid duplicated screen implementations when a shared adaptive layout is sufficient."
+    ],
+    "navigation_behavior": {
+      "compact": "Use a three-destination NavigationBar. When playback is active, keep the mini-player directly above it when appropriate.",
+      "medium": "Consider NavigationRail or compact navigation when it improves the content area; retain exactly the same destinations.",
+      "expanded": "Use NavigationRail or a NavigationDrawer/sidebar according to actual window size and app structure.",
+      "very_wide": "Use a persistent sidebar and a content area with sensible maximum widths; use multi-pane layouts where helpful.",
+      "mini_player": "On wide windows it may become a docked bottom or side playback surface, but it must never become a fourth destination."
+    },
+    "foldables_and_resizing": [
+      "Respect folding features and separating hinges; keep essential controls away from hinge areas.",
+      "Reflow content when folded/unfolded or when the window changes size.",
+      "Support split-screen and freeform resizing.",
+      "Do not assume a fixed portrait or landscape orientation."
+    ],
+    "settings_layout": {
+      "compact": "Show settings categories and open each category as a dedicated detail screen.",
+      "medium": "Use a compact category list or rail beside details when space permits.",
+      "expanded": "Use a two-pane category/detail layout.",
+      "very_wide": "Use a stable sidebar and readable settings detail column with a sensible maximum width.",
+      "note": "Use the project's current adaptive APIs and validate actual window sizes rather than relying on device-name checks."
+    }
+  },
+  "screen_requirements": {
+    "home": {
+      "purpose": "A curated personal music destination, not an endless feed.",
+      "possible_sections": [
+        "App bar and search entry point",
+        "Continue Listening",
+        "Quick Actions",
+        "Made for You using available local data",
+        "Recently Played",
+        "Recently Added",
+        "Your Collections",
+        "Listening Insights",
+        "Forgotten Gems",
+        "Local Radio",
+        "Time Capsule when sufficient history exists",
+        "Session Builder"
+      ],
+      "rules": [
+        "Prioritize useful sections based on actual library and listening data.",
+        "Hide or explain sections that cannot yet be populated.",
+        "Never display fake statistics, fabricated listening history, or pretend recommendations.",
+        "Use transparent rule-based recommendations when no suitable on-device intelligence system exists.",
+        "Allow customization/reordering only if it does not make Home confusing.",
+        "Do not turn Home into an endless content feed."
+      ],
+      "smart_features": {
+        "forgotten_gems": "Find tracks not played for a configurable period, never-played tracks, or unfinished albums. Exclude unavailable files and explain the selection rules.",
+        "local_radio": "Create a continuous local playlist from a track, artist, album, genre, or playlist using available metadata and history. Do not imply streaming or cloud radio.",
+        "time_capsule": "Resurface music listened to on a similar date or in a previous month/year only when enough local history exists.",
+        "session_builder": "Build sessions using available filters such as duration, genre, artist, mood/energy tags, and recently played exclusions. Distinguish inferred attributes from user-supplied ones.",
+        "music_insights": "Show accurate listening information such as most-played artists, genres, albums, and listening time with clear date ranges and data-availability states."
+      }
+    },
+    "library": {
+      "purpose": "Fast, predictable access to the complete local music collection.",
+      "sections": ["Songs", "Albums", "Artists", "Genres", "Folders", "Playlists", "Favorites", "Collections or shelves"],
+      "requirements": [
+        "Provide clear sorting, filtering, and search behavior.",
+        "Choose list/grid presentation based on the current window size and content type.",
+        "Use consistent artwork sizing and a polished missing-artwork fallback.",
+        "Support contextual actions, selection modes, and understandable multi-select operations.",
+        "Keep large-library scrolling and artwork loading performant.",
+        "Show accurate scanning, empty, permission, and unavailable-file states."
+      ]
+    },
+    "now_playing": {
+      "purpose": "An immersive but practical playback experience.",
+      "requirements": [
+        "Show artwork, track title, artist, album, and progress clearly.",
+        "Provide accessible play/pause, previous, next, seek, shuffle, repeat, and other implemented controls.",
+        "Make Queue access obvious without promoting it to primary navigation.",
+        "Use artwork-derived theming without compromising contrast.",
+        "Use purposeful transitions between mini-player and Now Playing.",
+        "Keep controls stable and reachable on compact and expanded windows.",
+        "Show lyrics only when a real lyrics source or implemented local lyrics feature exists; never fabricate lyrics."
+      ]
+    },
+    "mini_player": {
+      "requirements": [
+        "Remain visible above the compact NavigationBar when appropriate and playback is active.",
+        "Show current track information and artwork, with a clear play/pause control.",
+        "Open Now Playing when the main content is tapped.",
+        "Reflect actual playback state immediately.",
+        "Avoid excessive height and do not obscure scrollable content.",
+        "Adapt into a suitable docked playback surface on wide windows when useful."
+      ]
+    },
+    "queue": {
+      "requirements": [
+        "Open from Now Playing.",
+        "Clearly distinguish the current track and upcoming tracks.",
+        "Support reordering/removal when the playback architecture supports it.",
+        "Provide clear empty/loading states.",
+        "Do not silently discard queue state during navigation or resizing."
+      ]
+    },
+    "settings": {
+      "purpose": "Discoverable, searchable, logically grouped configuration without overwhelming the user.",
+      "recommended_categories": [
+        {"name": "Playback", "options": ["Default playback behavior", "Resume behavior", "Gapless playback where supported", "Crossfade where supported", "ReplayGain/normalization where supported", "Playback history controls"]},
+        {"name": "Audio & Output", "options": ["Output selection where supported", "Audio focus behavior", "Bluetooth/external-device behavior", "Output and route information"]},
+        {"name": "Equalizer & Effects", "options": ["Equalizer", "Presets", "Bass/spatial effects where supported", "Per-device settings where technically feasible"]},
+        {"name": "Library & Scanning", "options": ["Scan/rescan", "Included/excluded folders", "Scan behavior", "Ignored files/folders", "Duplicate detection"]},
+        {"name": "Metadata & Artwork", "options": ["Artwork loading/cache", "Metadata display", "Safe tag editing only if implemented", "Missing artwork handling"]},
+        {"name": "Lyrics", "options": ["Local lyrics behavior", "Display preferences", "Synchronization where supported"]},
+        {"name": "Playlists & Collections", "options": ["Default playlist behavior", "Sorting", "Collection management", "Import/export where supported"]},
+        {"name": "Appearance", "options": ["Light/dark/system", "Dynamic color", "Accent options if implemented", "Artwork color behavior", "Layout/density preferences"]},
+        {"name": "Controls & Shortcuts", "options": ["Headset/Bluetooth controls", "Notification and lock-screen controls", "Keyboard shortcuts", "Gesture preferences where supported"]},
+        {"name": "Notifications & Background", "options": ["Playback notification behavior", "Background playback preferences", "Battery optimization guidance when relevant"]},
+        {"name": "Storage", "options": ["Artwork cache usage", "Database information", "Cache management", "Storage diagnostics"]},
+        {"name": "Privacy & History", "options": ["Listening history", "Clear history", "Usage data controls", "Local-only behavior explanation"]},
+        {"name": "Backup & Restore", "options": ["Export settings", "Import settings", "Preview before applying", "Compatibility handling"]},
+        {"name": "Advanced", "options": ["Diagnostics", "Clearly marked experimental features", "Reset individual sections", "Reset all settings", "About/version"]}
+      ],
+      "behavior_rules": [
+        "Search across category names, option names, descriptions, and useful synonyms.",
+        "Use switches for binary choices, segmented controls for small fixed choices, sliders for continuous values, and menus for suitable discrete choices.",
+        "Explain consequential or technical settings in plain language.",
+        "Auto-save simple settings; use explicit apply/cancel for operations that need them.",
+        "Persist preferences safely across restarts and app updates.",
+        "Validate imported settings before applying them.",
+        "Keep Reset Section, Reset All Settings, and Clear App Data distinct and clearly explained.",
+        "Never present an unimplemented setting as functional."
+      ]
+    },
+    "search": {
+      "requirements": [
+        "Search local songs, albums, artists, playlists, genres, and other supported library entities.",
+        "Group results usefully and provide clear no-result behavior.",
+        "Preserve the query during navigation when appropriate.",
+        "Use an adaptive layout on large screens.",
+        "Do not silently send local library queries to external services."
+      ]
+    }
+  },
+  "custom_music_components": {
+    "instruction": "Build a small reusable family of music-specific components on top of Material 3 rather than inventing a separate design language.",
+    "components": [
+      {"name": "AlbumCard", "purpose": "Artwork-led album presentation for grid/list contexts, with fallback artwork and clear focus/selection states."},
+      {"name": "TrackListItem", "purpose": "Track title and useful metadata, optional artwork, duration, playing state, and contextual actions."},
+      {"name": "ArtistCard", "purpose": "Appropriate artist artwork and metadata in compact and expanded layouts."},
+      {"name": "MiniPlayer", "purpose": "Playback-synchronized compact/docked playback surface."},
+      {"name": "NowPlayingArtwork", "purpose": "Artwork loading, missing-art fallback, safe color extraction, and purposeful transitions."},
+      {"name": "PlaybackControls", "purpose": "Clear hierarchy for primary and secondary playback actions with accessible semantics."},
+      {"name": "QueueItem", "purpose": "Current/upcoming/selected states and accessible reorder affordances."},
+      {"name": "MusicFilterChips", "purpose": "Material filter controls with useful selected state and adaptive flow."},
+      {"name": "ListeningInsightCard", "purpose": "Accurate, explainable statistics with a date range and empty states."},
+      {"name": "AudioVisualizer", "purpose": "Only use with actual playback/audio data or a clearly labeled decorative mode; keep it efficient and motion-accessible."}
+    ],
+    "rules": [
+      "Centralize reusable components and document variants.",
+      "Do not create duplicate near-identical components for individual screens.",
+      "Use parameters/slots for real content variation.",
+      "Provide previews for light/dark themes, different window sizes, long text, missing artwork, and selected states."
+    ]
+  },
+  "motion_and_feedback": {
+    "principles": [
+      "Motion communicates state, continuity, hierarchy, and cause-and-effect.",
+      "Use Material 3 motion patterns and current supported APIs where appropriate.",
+      "Animations must be interruptible, predictable, and performant.",
+      "Never delay important actions just to finish an animation.",
+      "Provide reduced-motion or simplified-motion behavior."
+    ],
+    "interactions": [
+      "Restrained transitions between Home, Library, and Settings.",
+      "Meaningful mini-player to Now Playing artwork transition when technically appropriate.",
+      "Clear play/pause state transition.",
+      "Subtle favorite confirmation and queue-add feedback.",
+      "Album expansion/collapse transitions.",
+      "Native sheet/dialog motion.",
+      "Responsive equalizer and slider feedback.",
+      "Loading/progress animation that represents real work."
+    ],
+    "avoid": [
+      "Constant decorative motion.",
+      "Unnecessary bouncing or overshoot.",
+      "Large animations on every list item.",
+      "Animations that interfere with scrolling, seeking, or repeated taps.",
+      "Fake audio visualization or fake progress."
+    ],
+    "haptics": "Use haptics selectively for meaningful supported actions, respecting Android settings and user expectations."
+  },
+  "accessibility_localization_platform": {
+    "accessibility": [
+      "Provide meaningful semantics and content descriptions where useful.",
+      "Support TalkBack and screen-reader navigation.",
+      "Maintain visible keyboard focus and support keyboard, mouse, trackpad, touch, and stylus where applicable.",
+      "Support dynamic font scaling without clipping.",
+      "Maintain adequate contrast and practical touch targets.",
+      "Never communicate state through color alone.",
+      "Support reduced motion."
+    ],
+    "localization": [
+      "Use resource-based strings; do not hardcode user-facing text in composables.",
+      "Support Unicode from the beginning and ensure Bengali text/fallback fonts render correctly.",
+      "Support right-to-left layouts where applicable.",
+      "Avoid fixed-width text assumptions and English-only truncation behavior.",
+      "Format dates, times, numbers, and durations using locale-aware APIs."
+    ],
+    "android_platform": [
+      "Respect edge-to-edge layout and system-bar insets.",
+      "Handle predictive back using supported APIs.",
+      "Follow current Android media-session, notification, foreground-service, and permission requirements.",
+      "Avoid broad storage access when a safer supported media access approach is sufficient.",
+      "Handle permission denial and partial media access gracefully.",
+      "Respect system theme, font scale, display size, and accessibility preferences."
+    ]
+  },
+  "engineering_constraints": {
+    "architecture": [
+      "Follow the existing architecture unless there is a clear documented reason to change it.",
+      "Separate UI, domain logic, data access, and playback responsibilities.",
+      "Keep playback state reliable and independent of individual screens.",
+      "Use repositories and observable state flows consistently with the project.",
+      "Do not introduce Room or DataStore redundantly if equivalent reliable infrastructure already exists."
+    ],
+    "performance": [
+      "Support large local libraries without loading the entire collection into memory at once.",
+      "Load and cache artwork efficiently; use stable keys in lazy lists.",
+      "Keep scanning, file I/O, metadata extraction, and audio analysis off the main thread.",
+      "Avoid unnecessary recomposition and expensive derived calculations.",
+      "Consider battery use, background work, and continuous visualizers."
+    ],
+    "data_safety": [
+      "Never delete, move, rewrite, or edit original music files without explicit user action and clear confirmation.",
+      "Use safe database migrations and backup-compatible operations.",
+      "Distinguish destructive actions from cache cleanup.",
+      "Use recoverable workflows for metadata edits where feasible.",
+      "Never fabricate data to make a screen look populated."
+    ],
+    "dependency_policy": [
+      "Inspect dependency versions before changing them.",
+      "Verify current stable versions and compatibility through official Android documentation.",
+      "Prefer stable APIs for production functionality.",
+      "Isolate and document experimental APIs if genuinely necessary.",
+      "Do not upgrade Kotlin, Gradle, Compose compiler/plugin, or Android Gradle Plugin without checking compatibility."
+    ]
+  },
+  "implementation_order": [
+    "1. Audit the existing project and record current working behavior.",
+    "2. Verify Material 3 Expressive/Adaptive API and dependency compatibility.",
+    "3. Establish theme, design tokens, typography, shapes, surfaces, and motion foundations.",
+    "4. Implement reusable Material wrappers and music-specific components.",
+    "5. Implement the adaptive app shell and three-destination navigation.",
+    "6. Update the persistent mini-player and Now Playing.",
+    "7. Redesign Library and its browsing/detail surfaces.",
+    "8. Redesign Home and connect sections to real data or honest unavailable states.",
+    "9. Redesign Settings with searchable adaptive category/detail layouts.",
+    "10. Apply consistent search, menus, dialogs, sheets, and feedback.",
+    "11. Validate accessibility, localization, platform behavior, performance, and window sizes.",
+    "12. Run builds/tests, fix regressions, and document remaining limitations."
+  ],
+  "required_coding_agent_outputs": {
+    "before_implementation": [
+      "Repository and architecture audit.",
+      "Material 3 Expressive compatibility assessment.",
+      "Design-system proposal and reusable component inventory.",
+      "Screen-by-screen implementation plan.",
+      "Risk list and preservation plan."
+    ],
+    "during_implementation": [
+      "Work in small logical stages.",
+      "List changed files and explain why.",
+      "Report build/test results honestly.",
+      "Identify partially implemented features.",
+      "Do not claim completion based only on generated code."
+    ],
+    "after_implementation": [
+      "Design-system documentation.",
+      "Reusable component inventory and usage guidance.",
+      "Adaptive behavior summary.",
+      "Accessibility/localization checklist.",
+      "Build and test results.",
+      "Known limitations and next steps."
+    ]
+  },
+  "acceptance_criteria": [
+    "The entire app—not just one screen—uses a consistent Material 3 Expressive foundation.",
+    "The app retains exactly three primary destinations: Home, Library, and Settings.",
+    "The mini-player is a persistent playback surface, not a navigation destination.",
+    "Queue remains accessible from Now Playing.",
+    "The interface adapts to window size and fold posture without losing state.",
+    "Light, dark, and system theme behavior is coherent.",
+    "Artwork theming never harms readability.",
+    "Every visible control works or is clearly marked unavailable.",
+    "No fake statistics, invented local content, or misleading recommendations are displayed.",
+    "Existing playback, scanning, library, and persistence behavior is preserved unless a documented improvement requires change.",
+    "Bengali and Unicode text are supported without layout breakage.",
+    "TalkBack, keyboard navigation, dynamic font scaling, and reduced motion are addressed.",
+    "The app builds and relevant tests pass, or remaining failures are explicitly documented."
+  ],
+  "final_instruction": "Start by auditing the existing project. Do not immediately generate a new UI or rewrite the app. Make decisions based on the actual codebase, confirm current stable Material 3 Expressive APIs, then implement the design system and screens in safe, testable stages. Keep the product local-first, preserve the three-destination navigation, and prioritize a distinctive, polished, practical music-player experience over decorative effects."
+}

@@ -1,0 +1,55 @@
+# Gradle & build outputs
+.gradle/
+.kotlin/
+/build/
+/app/build/
+/.build-outputs/
+/dist/
+/captures/
+.externalNativeBuild/
+.cxx/
+
+# Android Studio / IntelliJ IDEA
+*.iml
+/.idea/
+/local.properties
+local.properties
+
+# Packaged binaries & bytecode
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# Secrets, environment files & signing keys (NEVER commit these)
+.env
+.env.local
+.env.*.local
+!.env.example
+key.properties
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pepk
+debug.keystore
+# Note: app/google-services.json is optional (googleServices.missing.passthrough=true).
+# Uncomment the line below if you keep Firebase config out of source control:
+# app/google-services.json
+
+# Profiling, logs & crash dumps
+*.hprof
+*.log
+hs_err_pid*
+replay_pid*
+lint-results-*.html
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
+# Keep Gradle wrapper JAR tracked for reproducible CI & local builds
+!/gradle/wrapper/gradle-wrapper.jar

@@ -1,0 +1,100 @@
+<resources>
+    <string name="app_name">VelvetWave</string>
+
+    <string name="nav_discover">হোম</string>
+    <string name="nav_library">লাইব্রেরি</string>
+    <string name="nav_settings">সেটিংস</string>
+
+    <string name="discover_recent">সম্প্রতি যোগ করা</string>
+    <string name="discover_empty_title">আপনার মিউজিক লাইব্রেরি যোগ করুন</string>
+    <string name="discover_empty_subtitle">ডিভাইস স্ক্যান করুন, ফোল্ডার বেছে নিন অথবা অডিও ফাইল নির্বাচন করুন।</string>
+
+    <string name="action_scan_device">ডিভাইস অডিও স্ক্যান করুন</string>
+    <string name="action_pick_folder">ফোল্ডার বেছে নিন</string>
+    <string name="action_pick_files">ফাইল বেছে নিন</string>
+
+    <string name="library_title">লাইব্রেরি</string>
+    <string name="library_search_hint">গান, অ্যালবাম, শিল্পী খুঁজুন</string>
+    <string name="library_create_playlist">নতুন প্লেলিস্ট</string>
+    <string name="library_scanning_title">মিউজিক স্ক্যান করা হচ্ছে…</string>
+    <string name="library_empty_title">আপনার লাইব্রেরি খালি</string>
+    <string name="library_empty_subtitle">ডিভাইস স্ক্যান করুন, ফোল্ডার বেছে নিন অথবা অডিও ফাইল নির্বাচন করুন।</string>
+    <string name="library_permission_title">অডিও অনুমতি প্রয়োজন</string>
+    <string name="library_permission_subtitle">ডিভাইস স্ক্যান করতে অনুমতি দিন, অথবা সরাসরি ফোল্ডার ও ফাইল বেছে নিন।</string>
+    <string name="library_no_search_results">কোনো মিল পাওয়া যায়নি</string>
+    <string name="library_clear_search">সার্চ মুছুন</string>
+    <string name="library_clear_filters">ফিল্টার মুছুন</string>
+    <string name="library_grant_permission">অনুমতি দিন</string>
+
+    <plurals name="library_song_count">
+        <item quantity="one">%dটি গান</item>
+        <item quantity="other">%dটি গান</item>
+    </plurals>
+    <plurals name="library_album_count">
+        <item quantity="one">%dটি অ্যালবাম</item>
+        <item quantity="other">%dটি অ্যালবাম</item>
+    </plurals>
+    <plurals name="library_artist_count">
+        <item quantity="one">%d জন শিল্পী</item>
+        <item quantity="other">%d জন শিল্পী</item>
+    </plurals>
+    <plurals name="library_playlist_count">
+        <item quantity="one">%dটি প্লেলিস্ট</item>
+        <item quantity="other">%dটি প্লেলিস্ট</item>
+    </plurals>
+    <plurals name="library_genre_count">
+        <item quantity="one">%dটি ধারা</item>
+        <item quantity="other">%dটি ধারা</item>
+    </plurals>
+    <plurals name="library_folder_count">
+        <item quantity="one">%dটি ফোল্ডার</item>
+        <item quantity="other">%dটি ফোল্ডার</item>
+    </plurals>
+    <plurals name="library_selected_count">
+        <item quantity="one">%dটি নির্বাচিত</item>
+        <item quantity="other">%dটি নির্বাচিত</item>
+    </plurals>
+
+    <string name="lyrics_import_lrc">.LRC ইম্পোর্ট</string>
+    <string name="lyrics_empty">এই গানের জন্য সিঙ্ক করা লিরিক্স নেই। সিঙ্ক করতে একটি .lrc ফাইল ইম্পোর্ট করুন।</string>
+    <string name="lyrics_tap_hint">লাইনে ট্যাপ করে স্ক্রাব করুন</string>
+
+    <string name="eq_title">ইকুয়ালাইজার</string>
+    <string name="eq_bass_boost">বেস বুস্ট</string>
+    <string name="eq_spatializer">স্প্যাশিয়ালাইজার</string>
+    <string name="eq_preamp">প্রিঅ্যাম্প</string>
+    <string name="eq_save_preset">প্রিসেট সংরক্ষণ</string>
+
+    <string name="social_share_card">ছবি শেয়ার করুন</string>
+
+    <string name="settings_title">সেটিংস</string>
+    <string name="settings_eco_hifi">ইকো ব্যাটারি মোড</string>
+    <string name="settings_eco_hifi_desc">প্লেব্যাকের সময় অ্যানিমেশন কমায় এবং ব্যাটারি সাশ্রয় করে।</string>
+    <string name="setting_app_language_title">অ্যাপের ভাষা</string>
+    <string name="setting_app_language_subtitle">ইন্টারফেসের ভাষা (English ও বাংলা)</string>
+
+    <string name="up_next_count">পরবর্তী গান (%1$d)</string>
+    <string name="action_hide">লুকান</string>
+    <string name="queue_filter_placeholder">কিউ খুঁজুন</string>
+    <string name="queue_empty_title">প্লেব্যাক কিউ খালি</string>
+    <string name="queue_filter_empty_title">কোনো মিল পাওয়া যায়নি</string>
+    <string name="queue_empty_subtitle">শোনার তালিকা তৈরি করতে যেকোনো গান, অ্যালবাম বা মিক্স বেছে নিন।</string>
+
+    <string name="notification_channel_playback">প্লেব্যাক কন্ট্রোল</string>
+    <string name="notification_channel_playback_desc">ব্যাকগ্রাউন্ড অডিও প্লেব্যাক এবং লক-স্ক্রিন ট্রান্সপোর্ট কন্ট্রোল</string>
+    <string name="notification_hidden_title">VelvetWave প্লেব্যাক</string>
+    <string name="notification_hidden_artist">লোকাল অডিও চালু আছে</string>
+    <string name="notification_grant_permission">প্লেব্যাক নোটিফিকেশনের অনুমতি দিন</string>
+
+    <string name="widget_playback_name">VelvetWave প্লেয়ার</string>
+    <string name="widget_playback_description">অ্যালবাম আর্টওয়ার্কসহ আকার পরিবর্তনযোগ্য ৪x২ প্লেয়ার কন্ট্রোল</string>
+    <string name="widget_compact_name">VelvetWave মিনি বার</string>
+    <string name="widget_compact_description">অ্যালবাম আর্টওয়ার্ক ও কন্ট্রোলসহ ছোট ৪x১ প্লেয়ার বার</string>
+    <string name="widget_idle_title">VelvetWave</string>
+    <string name="widget_idle_subtitle">লোকাল গান চালাতে ট্যাপ করুন</string>
+    <string name="widget_cd_artwork">অ্যালবাম আর্টওয়ার্ক</string>
+    <string name="widget_cd_previous">আগের গান</string>
+    <string name="widget_cd_play_pause">চালান বা বিরতি দিন</string>
+    <string name="widget_cd_next">পরের গান</string>
+    <string name="widget_cd_favorite">পছন্দ টগল করুন</string>
+</resources>

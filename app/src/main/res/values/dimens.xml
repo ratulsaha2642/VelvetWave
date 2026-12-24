@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="widget_full_padding_h">10dp</dimen>
+    <dimen name="widget_full_padding_v">6dp</dimen>
+    <dimen name="widget_full_artwork_size">48dp</dimen>
+    <dimen name="widget_full_progress_margin_v">4dp</dimen>
+    <dimen name="widget_full_title_size">14sp</dimen>
+    <dimen name="widget_full_subtitle_size">12sp</dimen>
+    <dimen name="widget_badge_text_size">11sp</dimen>
+
+    <dimen name="widget_compact_padding_h">8dp</dimen>
+    <dimen name="widget_compact_padding_v">4dp</dimen>
+    <dimen name="widget_compact_artwork_size">44dp</dimen>
+    <dimen name="widget_compact_title_size">13sp</dimen>
+    <dimen name="widget_compact_subtitle_size">11sp</dimen>
+</resources>
