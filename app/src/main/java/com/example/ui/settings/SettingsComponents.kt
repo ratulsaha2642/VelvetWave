@@ -1,7 +1,6 @@
 package com.example.ui.settings
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Check
@@ -63,13 +63,16 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -105,11 +108,14 @@ import com.example.settings.SettingsCategoryId
 import com.example.settings.SettingsExportBundle
 import com.example.settings.UserSettings
 import com.example.ui.components.FormatBadgePill
+import com.example.ui.theme.VelvetShapes
+import com.example.ui.theme.velvetSearchFieldColors
+import com.example.ui.theme.velvetSliderColors
 import com.example.ui.theme.velvetSwitchColors
+import com.example.ui.theme.velvetTextFieldColors
 import com.example.ui.theme.LocalVelvetMotion
 import com.example.ui.theme.LocalVelvetSemanticColors
 import com.example.ui.theme.VelvetAccentPresets
-import com.example.ui.theme.VelvetShapes
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -148,41 +154,57 @@ fun SettingsSearchField(
             placeholder = {
                 Text(
                     text = "Search settings",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             },
-            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Filled.Search,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            },
             trailingIcon = {
                 if (query.isNotBlank()) {
                     IconButton(onClick = { onQueryChange("") }) {
-                        Icon(Icons.Filled.Close, contentDescription = "Clear search")
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "Clear search",
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
                 }
             },
             singleLine = true,
             shape = VelvetShapes.searchField,
+            colors = velvetSearchFieldColors(),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("settings_search_input")
         )
         if (query.isBlank() && recentSearches.isNotEmpty()) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
             ) {
                 Text(
-                    text = "Recent:",
+                    text = "Recent",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp)
                 )
                 recentSearches.forEach { term ->
                     FilterChip(
                         selected = false,
+                        shape = VelvetShapes.chip,
                         onClick = { onSelectRecent(term) },
                         label = { Text(term, style = MaterialTheme.typography.labelSmall) }
                     )
@@ -200,72 +222,93 @@ fun SettingsCategoryRow(
     categoryId: SettingsCategoryId,
     selected: Boolean,
     compactRail: Boolean = false,
+    showChevron: Boolean = !compactRail,
+    position: SettingsItemPosition = SettingsItemPosition.ONLY,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val motion = LocalVelvetMotion.current
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
-    val bgColor = when {
-        selected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-        isHovered -> MaterialTheme.colorScheme.surfaceContainerHigh
-        else -> MaterialTheme.colorScheme.surfaceContainerLow
+
+    val targetBg = when {
+        selected -> MaterialTheme.colorScheme.primaryContainer
+        isHovered -> MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f)
+        else -> Color.Transparent
     }
-    val borderColor = if (selected) {
-        MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+    val bgColor = if (motion.isLowEndDevice || motion.isReduced || motion.disableAnimations) {
+        targetBg
     } else {
-        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+        animateColorAsState(targetValue = targetBg, label = "settingsCatBg").value
     }
 
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = bgColor,
-        border = BorderStroke(1.dp, borderColor),
+    val titleColor = if (selected) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    val subtitleColor = if (selected) {
+        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f)
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val rowShape = if (selected || isHovered) CircleShape else RoundedCornerShape(0.dp)
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
             .minimumInteractiveComponentSize()
-            .clip(MaterialTheme.shapes.medium)
+            .clip(rowShape)
+            .background(bgColor)
             .focusable()
             .hoverable(interactionSource = interactionSource)
-            .clickable(interactionSource = interactionSource, indication = androidx.compose.material3.ripple(), onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onClick
+            )
+            .padding(
+                horizontal = if (selected || compactRail) 16.dp else 16.dp,
+                vertical = if (compactRail) 12.dp else 14.dp
+            )
             .testTag("settings_cat_${categoryId.name.lowercase()}")
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
-        ) {
-            Icon(
-                imageVector = categoryIcon(categoryId),
-                contentDescription = null,
-                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
+        Icon(
+            imageVector = categoryIcon(categoryId),
+            contentDescription = null,
+            tint = settingsIconTint(selected = selected),
+            modifier = Modifier.size(if (compactRail) 20.dp else 22.dp)
+        )
+        Spacer(Modifier.width(16.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = categoryId.title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                color = titleColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
+            if (!compactRail) {
+                Spacer(Modifier.height(1.dp))
                 Text(
-                    text = categoryId.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                    maxLines = 1,
+                    text = categoryId.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = subtitleColor,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (!compactRail) {
-                    Text(
-                        text = categoryId.description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
             }
-            if (!compactRail) {
-                Icon(
-                    imageVector = Icons.Filled.ChevronRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
+        }
+        if (showChevron) {
+            Spacer(Modifier.width(8.dp))
+            Icon(
+                imageVector = Icons.Filled.ChevronRight,
+                contentDescription = null,
+                tint = subtitleColor.copy(alpha = 0.62f),
+                modifier = Modifier.size(18.dp)
+            )
         }
     }
 }
@@ -278,45 +321,53 @@ fun SettingsSectionCard(
     onResetSection: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val verticalPad = if (density == InterfaceDensity.COMPACT) 12.dp else 16.dp
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(vertical = verticalPad, horizontal = 16.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.weight(1f).semantics { heading() }) {
+    val verticalPad = if (density == InterfaceDensity.COMPACT) 2.dp else 4.dp
+    val containerShape = settingsSectionContainerShape()
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 4.dp, bottom = 6.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f).semantics { heading() }) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Spacer(Modifier.height(2.dp))
                     Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    if (!subtitle.isNullOrBlank()) {
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                if (onResetSection != null) {
-                    TextButton(onClick = onResetSection) {
-                        Icon(Icons.Filled.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Reset", style = MaterialTheme.typography.labelSmall)
-                    }
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-            Spacer(Modifier.height(8.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(if (density == InterfaceDensity.COMPACT) 8.dp else 12.dp)) {
+            if (onResetSection != null) {
+                TextButton(
+                    onClick = onResetSection,
+                    shape = CircleShape
+                ) {
+                    Icon(Icons.Filled.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Reset", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+        Surface(
+            shape = containerShape,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            tonalElevation = 0.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(vertical = verticalPad)
+            ) {
                 content()
             }
         }
@@ -329,28 +380,20 @@ fun SettingsHighlightBox(
     highlightedSettingId: String?,
     content: @Composable () -> Unit
 ) {
-    val motion = LocalVelvetMotion.current
     val isHighlighted = highlightedSettingId == settingId
-    val targetBg = if (isHighlighted) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else Color.Transparent
-    val bg = if (motion.isLowEndDevice || motion.isReduced || motion.disableAnimations) {
-        targetBg
-    } else {
-        animateColorAsState(
-            targetValue = targetBg,
-            label = "settingHighlightBg"
-        ).value
-    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.small)
-            .background(bg)
             .then(
                 if (isHighlighted) {
                     Modifier
-                        .border(1.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small)
-                        .padding(6.dp)
-                } else Modifier
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.36f))
+                        .padding(horizontal = 10.dp)
+                } else {
+                    Modifier.padding(horizontal = 16.dp)
+                }
             )
             .testTag("setting_row_$settingId")
     ) {
@@ -376,18 +419,20 @@ fun SettingsSwitchRow(
                 .fillMaxWidth()
                 .minimumInteractiveComponentSize()
                 .clickable(enabled = enabled) { onCheckedChange(!checked) }
-                .padding(vertical = 2.dp)
+                .padding(vertical = 12.dp)
         ) {
-            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Normal,
                     color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
                 )
+                Spacer(Modifier.height(2.dp))
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
                 )
             }
             Switch(
@@ -395,6 +440,15 @@ fun SettingsSwitchRow(
                 onCheckedChange = onCheckedChange,
                 enabled = enabled,
                 colors = velvetSwitchColors(),
+                thumbContent = if (checked) {
+                    {
+                        Icon(
+                            imageVector = Icons.Filled.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(SwitchDefaults.IconSize)
+                        )
+                    }
+                } else null,
                 modifier = Modifier.testTag("switch_$settingId")
             )
         }
@@ -414,33 +468,39 @@ fun SettingsSliderRow(
     steps: Int = 0
 ) {
     SettingsHighlightBox(settingId, highlightedSettingId) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(title, style = MaterialTheme.typography.bodyLarge)
-                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh
-                ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                     Text(
-                        text = valueLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        text = title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Normal
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                Text(
+                    text = valueLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
+            Spacer(Modifier.height(2.dp))
             Slider(
                 value = value.coerceIn(valueRange.start, valueRange.endInclusive),
                 onValueChange = onValueChange,
                 valueRange = valueRange,
                 steps = steps,
+                colors = velvetSliderColors(),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("slider_$settingId")
@@ -468,36 +528,63 @@ fun <T> SettingsDropdownRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .minimumInteractiveComponentSize()
-                    .clip(MaterialTheme.shapes.small)
                     .clickable { expanded = true }
-                    .padding(vertical = 4.dp)
+                    .padding(vertical = 12.dp)
                     .testTag("dropdown_$settingId")
             ) {
                 Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                    Text(title, style = MaterialTheme.typography.bodyLarge)
-                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Normal
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = selectedLabel,
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Icon(
+                        imageVector = Icons.Filled.ArrowDropDown,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
             DropdownMenu(
                 expanded = expanded,
-                onDismissRequest = { expanded = false }
+                onDismissRequest = { expanded = false },
+                shape = RoundedCornerShape(18.dp)
             ) {
                 options.forEach { (item, label) ->
                     DropdownMenuItem(
-                        text = { Text(label) },
+                        text = {
+                            Text(
+                                text = label,
+                                fontWeight = if (label == selectedLabel) FontWeight.SemiBold else FontWeight.Normal
+                            )
+                        },
                         trailingIcon = {
-                            if (label == selectedLabel) Icon(Icons.Filled.Check, contentDescription = null)
+                            if (label == selectedLabel) {
+                                Icon(
+                                    imageVector = Icons.Filled.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
                         },
                         onClick = {
                             onSelect(item)
@@ -521,10 +608,22 @@ fun <T> SettingsSegmentedRow(
     highlightedSettingId: String? = null
 ) {
     SettingsHighlightBox(settingId, highlightedSettingId) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp)
+        ) {
             Column {
-                Text(title, style = MaterialTheme.typography.bodyLarge)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Normal
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 options.forEachIndexed { idx, (value, label) ->
@@ -533,14 +632,22 @@ fun <T> SettingsSegmentedRow(
                         onClick = { onSelect(value) },
                         shape = SegmentedButtonDefaults.itemShape(idx, options.size),
                         colors = SegmentedButtonDefaults.colors(
-                            activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            activeBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
+                            activeContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            activeContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            activeBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                             inactiveContainerColor = Color.Transparent,
                             inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            inactiveBorderColor = MaterialTheme.colorScheme.outlineVariant
+                            inactiveBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
                         ),
-                        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        label = {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (value == selected) FontWeight.SemiBold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
                         modifier = Modifier.testTag("seg_${settingId}_$idx")
                     )
                 }
@@ -566,42 +673,49 @@ fun SettingsActionRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .minimumInteractiveComponentSize()
-                .clip(MaterialTheme.shapes.small)
                 .clickable(onClick = onClick)
-                .padding(vertical = 6.dp)
+                .padding(vertical = 12.dp)
                 .testTag("action_$settingId")
         ) {
             if (icon != null) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
+                    tint = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp)
                 )
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(16.dp))
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Normal,
                     color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
                 )
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             if (!badge.isNullOrBlank()) {
                 Spacer(Modifier.width(8.dp))
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh
-                ) {
-                    Text(
-                        text = badge,
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
+                Text(
+                    text = badge,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(4.dp))
+            Icon(
+                imageVector = Icons.Filled.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                modifier = Modifier.size(18.dp)
+            )
         }
     }
 }
@@ -617,10 +731,11 @@ fun SettingsStatusRow(
     highlightedSettingId: String? = null
 ) {
     val semantic = LocalVelvetSemanticColors.current
+    val hasSemanticPill = isWarning || isPositive
     val badgeBg = when {
         isWarning -> semantic.warningContainer
         isPositive -> semantic.successContainer
-        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+        else -> Color.Transparent
     }
     val badgeFg = when {
         isWarning -> semantic.onWarningContainer
@@ -634,18 +749,37 @@ fun SettingsStatusRow(
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 4.dp)
+                .padding(vertical = 12.dp)
         ) {
-            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Normal
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            Surface(shape = MaterialTheme.shapes.small, color = badgeBg) {
+            if (hasSemanticPill) {
+                Surface(shape = CircleShape, color = badgeBg) {
+                    Text(
+                        text = statusLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = badgeFg,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            } else {
                 Text(
                     text = statusLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = badgeFg,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = badgeFg
                 )
             }
         }
@@ -664,21 +798,26 @@ fun SettingsColorAccentPickerRow(
         addAll(VelvetAccentPresets)
     }
     SettingsHighlightBox(settingId, highlightedSettingId) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Accent Palette", style = MaterialTheme.typography.bodyLarge)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 2.dp)) {
+            Text(
+                text = "Accent Palette",
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium
+            )
             Text(
                 "Use neutral Studio ink/platinum or lock a custom accent color",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.horizontalScroll(rememberScrollState())
             ) {
                 swatches.forEach { (argb, label) ->
                     val isSelected = selectedAccentArgb == argb
                     FilterChip(
                         selected = isSelected,
+                        shape = CircleShape,
                         onClick = { onSelectAccent(argb) },
                         leadingIcon = {
                             if (argb != null) {
@@ -688,9 +827,21 @@ fun SettingsColorAccentPickerRow(
                                         .clip(CircleShape)
                                         .background(Color(argb.toInt()))
                                 )
+                            } else if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Filled.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp)
+                                )
                             }
                         },
-                        label = { Text(label) }
+                        label = {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                            )
+                        }
                     )
                 }
             }
@@ -703,67 +854,71 @@ fun SettingsPreviewPanel(
     settings: UserSettings,
     modifier: Modifier = Modifier
 ) {
+    val outerShape = settingsSectionContainerShape()
     Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shape = outerShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier
             .fillMaxWidth()
             .testTag("appearance_live_preview_panel")
     ) {
         Column(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(16.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Live Interface Preview", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Text(
+                    text = "Live Preview",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary
+                )
                 Text(
                     "${settings.themeMode.label} • ${settings.interfaceDensity.label} • ${settings.cardShapeStyle.label}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surface,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(if (settings.interfaceDensity == InterfaceDensity.COMPACT) 8.dp else 12.dp)
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(settings.albumArtworkSizeDp.dp.coerceIn(42.dp, 60.dp))
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.primaryContainer)
                 ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(settings.albumArtworkSizeDp.dp.coerceIn(40.dp, 64.dp))
-                            .clip(MaterialTheme.shapes.small)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
-                    ) {
-                        Icon(Icons.Filled.Audiotrack, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Midnight Nocturne", style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                        Text(
-                            if (settings.showMetadataLabels) "Acoustic Sessions • FLAC 24-bit / 96 kHz" else "Acoustic Sessions",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
-                        )
-                    }
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary)
-                    ) {
-                        Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary)
-                    }
+                    Icon(
+                        Icons.Filled.Audiotrack,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Midnight Nocturne", style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                    Text(
+                        if (settings.showMetadataLabels) "Acoustic Sessions • FLAC 24-bit / 96 kHz" else "Acoustic Sessions",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary)
+                ) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary)
                 }
             }
         }
@@ -782,6 +937,7 @@ fun SettingsResetConfirmDialog(
     val semantic = LocalVelvetSemanticColors.current
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = VelvetShapes.dialog,
         icon = { Icon(Icons.Filled.WarningAmber, contentDescription = null, tint = if (destructive) MaterialTheme.colorScheme.error else semantic.warning) },
         title = { Text(title) },
         text = { Text(body, style = MaterialTheme.typography.bodyMedium) },
@@ -814,6 +970,7 @@ fun SettingsImportPreviewDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = VelvetShapes.dialog,
         title = { Text("Preview Settings Import") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -866,6 +1023,7 @@ fun BackupPreviewDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = VelvetShapes.dialog,
         title = { Text("Inspect & Restore Backup") },
         text = {
             Column(
@@ -873,13 +1031,13 @@ fun BackupPreviewDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState())
             ) {
                 Text("Format: ${backup.format} • $dateStr", style = MaterialTheme.typography.bodySmall)
-                Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.padding(10.dp).fillMaxWidth()) {
-                        Text("Tracks: ${backup.tracks.size} • Lyrics lines: ${backup.lyrics.size}", style = MaterialTheme.typography.labelSmall)
-                        Text("Playlists: ${backup.playlists.size} • Smart Rules: ${backup.smartPlaylists.size}", style = MaterialTheme.typography.labelSmall)
-                        Text("EQ Presets: ${backup.eqPresets.size}", style = MaterialTheme.typography.labelSmall)
-                    }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.fillMaxWidth()) {
+                    Text("Tracks: ${backup.tracks.size} • Lyrics lines: ${backup.lyrics.size}", style = MaterialTheme.typography.labelSmall)
+                    Text("Playlists: ${backup.playlists.size} • Smart Rules: ${backup.smartPlaylists.size}", style = MaterialTheme.typography.labelSmall)
+                    Text("EQ Presets: ${backup.eqPresets.size}", style = MaterialTheme.typography.labelSmall)
                 }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 Text("Restore Strategy", style = MaterialTheme.typography.titleSmall)
                 RestoreStrategy.entries.forEach { st ->
                     Row(
@@ -937,6 +1095,7 @@ fun ShortcutEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = VelvetShapes.dialog,
         title = { Text("Customize Keyboard Shortcuts") },
         text = {
             Column(
@@ -981,6 +1140,8 @@ private fun ShortcutField(label: String, value: String, onValueChange: (String) 
         onValueChange = onValueChange,
         label = { Text(label) },
         singleLine = true,
+        shape = VelvetShapes.inputField,
+        colors = velvetTextFieldColors(),
         modifier = Modifier.fillMaxWidth()
     )
 }
@@ -995,6 +1156,7 @@ fun DeviceProfilesDialog(
     var draft by remember(profiles) { mutableStateOf(profiles) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = VelvetShapes.dialog,
         title = { Text("Output Device EQ Profiles") },
         text = {
             Column(
@@ -1009,39 +1171,34 @@ fun DeviceProfilesDialog(
                 draft.forEachIndexed { idx, profile ->
                     var menuOpen by remember { mutableStateOf(false) }
                     val presetName = eqPresets.firstOrNull { it.id == profile.eqPresetId }?.name ?: "Custom"
-                    Surface(
-                        shape = MaterialTheme.shapes.small,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier.fillMaxWidth()
+                    if (idx > 0) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
                     ) {
-                        Column(modifier = Modifier.padding(10.dp)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(profile.routeLabel, style = MaterialTheme.typography.titleSmall)
-                                Box {
-                                    OutlinedButton(onClick = { menuOpen = true }) {
-                                        Text(presetName, style = MaterialTheme.typography.labelSmall)
-                                    }
-                                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                                        eqPresets.forEach { preset ->
-                                            DropdownMenuItem(
-                                                text = { Text(preset.name) },
-                                                onClick = {
-                                                    val copy = draft.toMutableList()
-                                                    copy[idx] = profile.copy(
-                                                        eqPresetId = preset.id,
-                                                        bassBoostStrength = preset.bassBoostStrength,
-                                                        preampDb = preset.preampDb
-                                                    )
-                                                    draft = copy
-                                                    menuOpen = false
-                                                }
+                        Text(profile.routeLabel, style = MaterialTheme.typography.titleSmall)
+                        Box {
+                            OutlinedButton(onClick = { menuOpen = true }) {
+                                Text(presetName, style = MaterialTheme.typography.labelSmall)
+                            }
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                eqPresets.forEach { preset ->
+                                    DropdownMenuItem(
+                                        text = { Text(preset.name) },
+                                        onClick = {
+                                            val copy = draft.toMutableList()
+                                            copy[idx] = profile.copy(
+                                                eqPresetId = preset.id,
+                                                bassBoostStrength = preset.bassBoostStrength,
+                                                preampDb = preset.preampDb
                                             )
+                                            draft = copy
+                                            menuOpen = false
                                         }
-                                    }
+                                    )
                                 }
                             }
                         }
@@ -1070,6 +1227,7 @@ fun AudioDiagnosticsDialog(
     val semantic = LocalVelvetSemanticColors.current
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = VelvetShapes.dialog,
         title = { Text("Audio Diagnostics") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
@@ -1166,6 +1324,7 @@ private fun DiagLine(label: String, value: String) {
 fun CapabilitiesMatrixDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = VelvetShapes.dialog,
         title = { Text("Feature Support") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
@@ -1191,6 +1350,7 @@ private fun MatrixItem(heading: String, body: String) {
 fun OpenSourceLicensesDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = VelvetShapes.dialog,
         title = { Text("Open-Source Licenses") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {

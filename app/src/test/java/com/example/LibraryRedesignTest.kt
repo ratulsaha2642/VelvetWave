@@ -4,10 +4,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import com.example.data.local.PlaylistEntity
@@ -286,5 +289,81 @@ class LibraryRedesignTest {
         }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("library_category_rail").assertIsDisplayed()
+    }
+
+    @Test
+    fun `library scrolls as one continuous list while bottom bar stays fixed`() {
+        val tracks = (1..25).map { idx ->
+            sampleTrack(
+                id = "t_$idx",
+                title = "Track %02d".format(idx),
+                artist = "Artist ${(idx % 5) + 1}",
+                album = "Album ${(idx % 4) + 1}",
+                trackNo = idx
+            )
+        }
+
+        composeRule.setContent {
+            VelvetWaveTheme {
+                VelvetWaveNavChromeScaffold(
+                    selectedRouteKey = "library",
+                    playbackState = PlayerPlaybackState()
+                ) { _, floatingBarPadding ->
+                    LibraryScreen(
+                        tracks = tracks,
+                        albums = LibraryGroupingEngine.buildAlbums(tracks),
+                        artists = LibraryGroupingEngine.buildArtists(tracks),
+                        genres = LibraryGroupingEngine.buildGenres(tracks),
+                        folders = LibraryGroupingEngine.buildFolders(tracks),
+                        playlists = emptyList(),
+                        smartPlaylists = emptyList(),
+                        playbackState = PlayerPlaybackState(),
+                        sortOption = com.example.data.model.LibrarySortOption.TITLE_ASC,
+                        sortAscending = true,
+                        hasAudioPermission = true,
+                        onRequestAudioPermission = {},
+                        onScanDeviceAudio = {},
+                        onImportSafFolder = {},
+                        onPlayQueue = { _, _ -> },
+                        onPlayOrToggleTrack = { _, _ -> },
+                        onToggleFavorite = {},
+                        onToggleOfflineReady = {},
+                        onAddToQueue = {},
+                        onImportAudioUris = {},
+                        onImportPlaylistUri = {},
+                        onExportPlaylistM3u = { _, _ -> },
+                        onCreatePlaylist = { _, _ -> },
+                        onAddTrackToPlaylist = { _, _ -> },
+                        onDeletePlaylist = {},
+                        onOpenLyricCardStudio = {},
+                        onShareMixtape = {},
+                        extraBottomPadding = floatingBarPadding
+                    )
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("primary_bottom_bar").assertIsDisplayed()
+        composeRule.onNodeWithTag("library_search_input").assertIsDisplayed()
+        val initialBottomBarBounds = composeRule.onNodeWithTag("primary_bottom_bar").fetchSemanticsNode().boundsInRoot
+
+        composeRule.onNodeWithTag("library_main_list")
+            .performScrollToNode(hasTestTag("song_row_t_25"))
+        composeRule.waitForIdle()
+
+        // Search field moved off-screen with the rest of the Library content
+        composeRule.onNodeWithTag("library_search_input").assertIsNotDisplayed()
+        // Last song is fully visible above the fixed bottom navigation bar
+        val lastSongNode = composeRule.onNodeWithTag("song_row_t_25")
+        lastSongNode.assertIsDisplayed()
+        val lastSongBounds = lastSongNode.fetchSemanticsNode().boundsInRoot
+        val afterScrollBottomBarBounds = composeRule.onNodeWithTag("primary_bottom_bar").fetchSemanticsNode().boundsInRoot
+
+        assertEquals(initialBottomBarBounds, afterScrollBottomBarBounds)
+        assertTrue(
+            "Expected last song bottom (${lastSongBounds.bottom}) <= bottom bar top (${afterScrollBottomBarBounds.top})",
+            lastSongBounds.bottom <= afterScrollBottomBarBounds.top + 1f
+        )
     }
 }

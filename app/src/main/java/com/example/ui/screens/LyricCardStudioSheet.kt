@@ -52,6 +52,7 @@ import com.example.ui.theme.LyricObsidianBottom
 import com.example.ui.theme.LyricObsidianTop
 import com.example.ui.theme.TextDarkPrimary
 import com.example.ui.theme.VelvetShapes
+import com.example.ui.theme.velvetTextFieldColors
 
 @Composable
 fun LyricCardStudioSheet(
@@ -164,7 +165,8 @@ fun LyricCardStudioSheet(
             label = { Text("Lyric Excerpt") },
             minLines = 2,
             maxLines = 4,
-            shape = MaterialTheme.shapes.medium,
+            shape = VelvetShapes.inputField,
+            colors = velvetTextFieldColors(),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("studio_excerpt_input")
@@ -177,7 +179,8 @@ fun LyricCardStudioSheet(
             onValueChange = { txt -> onUpdateDraft { it.copy(note = txt) } },
             label = { Text("Note (Optional)") },
             singleLine = true,
-            shape = MaterialTheme.shapes.medium,
+            shape = VelvetShapes.inputField,
+            colors = velvetTextFieldColors(),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("studio_note_input")

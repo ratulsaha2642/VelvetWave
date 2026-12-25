@@ -300,6 +300,12 @@ data class UserSettings(
     val lyricsAlignment: LyricsTextAlignment = LyricsTextAlignment.START,
     val lyricsLineSpacingDp: Int = 10,
     val lyricOffsetMs: Long = 0L,
+    val onlineLyricsEnabled: Boolean = true,
+    val lyricsAutoFetchOnPlay: Boolean = true,
+    val lyricsWordByWordEnabled: Boolean = true,
+    val lyricsShowTranslation: Boolean = true,
+    val lyricsPlainModeDefault: Boolean = false,
+    val disabledLyricsProviderIdsCsv: String = "",
 
     // Playlists
     val defaultPlaylistSort: LibrarySortOption = LibrarySortOption.ADDED_DESC,
@@ -419,6 +425,9 @@ data class UserSettings(
 
     fun settingsRecentSearches(): List<String> =
         settingsRecentSearchesCsv.split("|").map { it.trim() }.filter { it.isNotEmpty() }
+
+    fun disabledLyricsProviderIds(): Set<String> =
+        disabledLyricsProviderIdsCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
 
     fun sanitized(): UserSettings = copy(
         schemaVersion = 2,
@@ -588,7 +597,8 @@ object SettingsRegistry {
         SettingSearchEntry("file_organization_template", SettingsCategoryId.METADATA_ARTWORK, "File organization", "Filename & folder template preview", "Preview organized filenames without altering files", listOf("rename", "template", "organize")),
 
         // Lyrics
-        SettingSearchEntry("embedded_lyrics", SettingsCategoryId.LYRICS, "Lyrics sources", "Local LRC & plain-text lyrics", "Load .lrc files and embedded lyrics", listOf("lrc", "lyrics", "folder")),
+        SettingSearchEntry("embedded_lyrics", SettingsCategoryId.LYRICS, "Lyrics sources", "Local LRC & embedded lyrics", "Load .lrc files and embedded lyrics", listOf("lrc", "lyrics", "folder")),
+        SettingSearchEntry("online_lyrics_enabled", SettingsCategoryId.LYRICS, "Online providers", "Online lyrics providers", "Search LRCLIB and Lyrics.ovh with offline caching", listOf("online", "lrclib", "provider", "fetch", "cache")),
         SettingSearchEntry("lyrics_font_size", SettingsCategoryId.LYRICS, "Lyrics display", "Lyrics typography & alignment", "Adjust lyric text size, spacing, and alignment", listOf("lyrics", "font", "alignment", "scroll")),
         SettingSearchEntry("global_lyrics_offset", SettingsCategoryId.LYRICS, "Synchronization", "Global synchronization offset", "Shift synced lyric timing earlier or later", listOf("sync", "offset", "delay", "timing"), SettingControlKind.SLIDER, "ms"),
 

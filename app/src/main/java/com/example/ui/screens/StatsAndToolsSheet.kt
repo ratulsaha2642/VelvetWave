@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -167,56 +168,45 @@ fun ListeningStatsSheet(
         )
 
         // KPI Grid
-        Surface(
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(16.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                    StatCell("Songs", "${stats.totalTracks}", Modifier.weight(1f))
-                    StatCell("Albums", "${stats.totalAlbums}", Modifier.weight(1f))
-                    StatCell("Artists", "${stats.totalArtists}", Modifier.weight(1f))
-                    StatCell("Genres", "${stats.totalGenres}", Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                    StatCell("Lossless", "${stats.losslessCount}", Modifier.weight(1f), highlight = true)
-                    StatCell("Total Plays", "${stats.totalPlays}", Modifier.weight(1f))
-                    StatCell(
-                        "Runtime",
-                        "${(stats.totalDurationMs / 60_000L)} min",
-                        Modifier.weight(1f)
-                    )
-                    StatCell(
-                        "Size",
-                        String.format(Locale.getDefault(), "%.1f MB", stats.totalSizeBytes / 1_048_576.0),
-                        Modifier.weight(1f)
-                    )
-                }
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                StatCell("Songs", "${stats.totalTracks}", Modifier.weight(1f))
+                StatCell("Albums", "${stats.totalAlbums}", Modifier.weight(1f))
+                StatCell("Artists", "${stats.totalArtists}", Modifier.weight(1f))
+                StatCell("Genres", "${stats.totalGenres}", Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                StatCell("Lossless", "${stats.losslessCount}", Modifier.weight(1f), highlight = true)
+                StatCell("Total Plays", "${stats.totalPlays}", Modifier.weight(1f))
+                StatCell(
+                    "Runtime",
+                    "${(stats.totalDurationMs / 60_000L)} min",
+                    Modifier.weight(1f)
+                )
+                StatCell(
+                    "Size",
+                    String.format(Locale.getDefault(), "%.1f MB", stats.totalSizeBytes / 1_048_576.0),
+                    Modifier.weight(1f)
+                )
             }
         }
 
         // Top Artists Breakdown
         if (stats.topArtists.isNotEmpty()) {
-            Surface(
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(16.dp)) {
-                    Text("Top Artists", style = MaterialTheme.typography.titleMedium)
-                    val maxScore = stats.topArtists.maxOf { it.second }.coerceAtLeast(1)
-                    stats.topArtists.forEach { (artist, score) ->
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                                Text(artist, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("$score", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                            }
-                            LinearProgressIndicator(
-                                progress = { score.toFloat() / maxScore.toFloat() },
-                                modifier = Modifier.fillMaxWidth().height(5.dp).clip(VelvetShapes.pill)
-                            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Text("Top Artists", style = MaterialTheme.typography.titleMedium)
+                val maxScore = stats.topArtists.maxOf { it.second }.coerceAtLeast(1)
+                stats.topArtists.forEach { (artist, score) ->
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                            Text(artist, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("$score", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         }
+                        LinearProgressIndicator(
+                            progress = { score.toFloat() / maxScore.toFloat() },
+                            modifier = Modifier.fillMaxWidth().height(5.dp).clip(VelvetShapes.pill)
+                        )
                     }
                 }
             }
@@ -224,50 +214,45 @@ fun ListeningStatsSheet(
 
         // Most Played Tracks
         if (stats.topTracks.isNotEmpty()) {
-            Surface(
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(16.dp)) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Most Played", style = MaterialTheme.typography.titleMedium)
+                    TextButton(
+                        onClick = { onPlayTracks(stats.topTracks) },
+                        modifier = Modifier.minimumInteractiveComponentSize()
+                    ) { Text("Play Top") }
+                }
+                stats.topTracks.take(5).forEachIndexed { idx, track ->
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val isHovered by interactionSource.collectIsHoveredAsState()
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("Most Played", style = MaterialTheme.typography.titleMedium)
-                        TextButton(
-                            onClick = { onPlayTracks(stats.topTracks) },
-                            modifier = Modifier.minimumInteractiveComponentSize()
-                        ) { Text("Play Top") }
-                    }
-                    stats.topTracks.take(5).forEachIndexed { idx, track ->
-                        val interactionSource = remember { MutableInteractionSource() }
-                        val isHovered by interactionSource.collectIsHoveredAsState()
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(MaterialTheme.shapes.small)
-                                .background(
-                                    if (isHovered) MaterialTheme.colorScheme.surfaceContainerHigh
-                                    else androidx.compose.ui.graphics.Color.Transparent
-                                )
-                                .hoverable(interactionSource)
-                                .clickable(interactionSource = interactionSource, indication = null) {
-                                    onPlayTracks(listOf(track))
-                                }
-                                .minimumInteractiveComponentSize()
-                                .padding(horizontal = spacing.xs, vertical = spacing.xs)
-                        ) {
-                            Text("${idx + 1}.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Spacer(Modifier.width(spacing.sm))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(track.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(track.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.small)
+                            .background(
+                                if (isHovered) MaterialTheme.colorScheme.surfaceContainerHigh
+                                else androidx.compose.ui.graphics.Color.Transparent
+                            )
+                            .hoverable(interactionSource)
+                            .clickable(interactionSource = interactionSource, indication = null) {
+                                onPlayTracks(listOf(track))
                             }
-                            Text("${track.playCount} plays", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            .minimumInteractiveComponentSize()
+                            .padding(horizontal = spacing.xs, vertical = spacing.xs)
+                    ) {
+                        Text("${idx + 1}.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.width(spacing.sm))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(track.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(track.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         }
+                        Text("${track.playCount} plays", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
@@ -319,6 +304,7 @@ fun ListeningStatsSheet(
     if (showClearConfirm) {
         AlertDialog(
             onDismissRequest = { showClearConfirm = false },
+            shape = VelvetShapes.dialog,
             title = { Text("Clear Listening History?") },
             text = { Text("Resets play counts, skip counts, and listening timeline events. Your songs, playlists, and ratings are kept.") },
             confirmButton = {

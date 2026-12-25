@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
@@ -91,6 +93,7 @@ import com.example.data.model.RepeatModeState
 import com.example.ui.theme.LocalVelvetMotion
 import com.example.ui.theme.LocalVelvetSpacing
 import com.example.ui.theme.VelvetShapes
+import com.example.ui.theme.velvetSearchFieldColors
 
 data class VelvetFilterChipOption(
     val id: String,
@@ -168,7 +171,7 @@ fun VelvetBottomSheetHeader(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.semantics { heading() }
@@ -235,6 +238,7 @@ fun VelvetSearchField(
         },
         singleLine = true,
         shape = VelvetShapes.searchField,
+        colors = velvetSearchFieldColors(),
         modifier = modifier.fillMaxWidth()
     )
 }
@@ -303,8 +307,6 @@ fun AlbumCard(
         Surface(
             shape = MaterialTheme.shapes.large,
             color = if (isHovered) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer,
-            tonalElevation = if (isHovered) 3.dp else 1.dp,
-            border = if (isHovered) BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant) else null,
             modifier = modifier
                 .clip(MaterialTheme.shapes.large)
                 .then(if (motion.isLowEndDevice) Modifier else Modifier.hoverable(interactionSource = interactionSource))
@@ -473,7 +475,7 @@ fun PlaybackControls(
     modifier: Modifier = Modifier
 ) {
     val motion = LocalVelvetMotion.current
-    val targetPlayCorner = if (isPlaying) 20.dp else 36.dp
+    val targetPlayCorner = if (isPlaying) 24.dp else 40.dp
     val playCorner = if (motion.isReduced || motion.isExtremeLowEnd) {
         targetPlayCorner
     } else {
@@ -481,6 +483,44 @@ fun PlaybackControls(
             targetValue = targetPlayCorner,
             animationSpec = motion.expressiveSpring(),
             label = "playCornerMorph"
+        ).value
+    }
+    val playWidth = if (isPlaying) 80.dp else 76.dp
+    val animatedPlayWidth = if (motion.isReduced || motion.isExtremeLowEnd) {
+        playWidth
+    } else {
+        animateDpAsState(
+            targetValue = playWidth,
+            animationSpec = motion.expressiveSpring(),
+            label = "playWidthMorph"
+        ).value
+    }
+    val targetPlayBg = if (isPlaying) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.primaryContainer
+    }
+    val targetPlayFg = if (isPlaying) {
+        MaterialTheme.colorScheme.onPrimary
+    } else {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    }
+    val playBg = if (motion.isReduced || motion.isExtremeLowEnd || motion.disableAnimations) {
+        targetPlayBg
+    } else {
+        animateColorAsState(
+            targetValue = targetPlayBg,
+            animationSpec = motion.fastTween(180),
+            label = "playBgMorph"
+        ).value
+    }
+    val playFg = if (motion.isReduced || motion.isExtremeLowEnd || motion.disableAnimations) {
+        targetPlayFg
+    } else {
+        animateColorAsState(
+            targetValue = targetPlayFg,
+            animationSpec = motion.fastTween(180),
+            label = "playFgMorph"
         ).value
     }
 
@@ -493,55 +533,96 @@ fun PlaybackControls(
             onClick = onToggleShuffle,
             modifier = Modifier
                 .minimumInteractiveComponentSize()
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(
+                    if (shuffleEnabled) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
+                    else Color.Transparent
+                )
                 .semantics { selected = shuffleEnabled }
                 .testTag("np_shuffle_button")
         ) {
             Icon(
                 imageVector = Icons.Filled.Shuffle,
                 contentDescription = if (shuffleEnabled) "Shuffle on" else "Shuffle off",
-                tint = if (shuffleEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                tint = if (shuffleEnabled) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp)
             )
         }
 
         IconButton(
             onClick = onSkipPrevious,
             modifier = Modifier
-                .size(54.dp)
+                .size(56.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.62f))
                 .testTag("np_prev_button")
         ) {
-            Icon(Icons.Filled.SkipPrevious, contentDescription = "Previous track", modifier = Modifier.size(34.dp))
+            Icon(
+                imageVector = Icons.Filled.SkipPrevious,
+                contentDescription = "Previous track",
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(32.dp)
+            )
         }
 
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(72.dp)
+                .size(width = animatedPlayWidth, height = 76.dp)
                 .clip(RoundedCornerShape(playCorner))
-                .background(MaterialTheme.colorScheme.primary)
+                .background(playBg)
                 .clickable(role = Role.Button, onClick = onTogglePlayPause)
                 .testTag("np_play_pause_button")
         ) {
-            Icon(
-                imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                contentDescription = if (isPlaying) "Pause" else "Play",
-                tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(34.dp)
-            )
+            if (motion.isReduced || motion.isLowEndDevice || motion.disableAnimations) {
+                Icon(
+                    imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = if (isPlaying) "Pause" else "Play",
+                    tint = playFg,
+                    modifier = Modifier.size(36.dp)
+                )
+            } else {
+                AnimatedContent(
+                    targetState = isPlaying,
+                    label = "playPauseIconMorph"
+                ) { playing ->
+                    Icon(
+                        imageVector = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                        contentDescription = if (playing) "Pause" else "Play",
+                        tint = playFg,
+                        modifier = Modifier.size(36.dp)
+                    )
+                }
+            }
         }
 
         IconButton(
             onClick = onSkipNext,
             modifier = Modifier
-                .size(54.dp)
+                .size(56.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.62f))
                 .testTag("np_next_button")
         ) {
-            Icon(Icons.Filled.SkipNext, contentDescription = "Next track", modifier = Modifier.size(34.dp))
+            Icon(
+                imageVector = Icons.Filled.SkipNext,
+                contentDescription = "Next track",
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(32.dp)
+            )
         }
 
         IconButton(
             onClick = onCycleRepeat,
             modifier = Modifier
                 .minimumInteractiveComponentSize()
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(
+                    if (repeatMode != RepeatModeState.OFF) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
+                    else Color.Transparent
+                )
                 .semantics { selected = repeatMode != RepeatModeState.OFF }
                 .testTag("np_repeat_button")
         ) {
@@ -552,7 +633,8 @@ fun PlaybackControls(
                     RepeatModeState.ALL -> "Repeat all"
                     RepeatModeState.ONE -> "Repeat one"
                 },
-                tint = if (repeatMode != RepeatModeState.OFF) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                tint = if (repeatMode != RepeatModeState.OFF) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp)
             )
         }
     }
@@ -826,26 +908,18 @@ fun VelvetStateCard(
     Surface(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(spacing.sm),
             modifier = Modifier.padding(spacing.xl)
         ) {
-            Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.size(44.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
-            }
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(30.dp)
+            )
             Text(text = title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(
                 text = subtitle,

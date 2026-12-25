@@ -93,6 +93,7 @@ import com.example.ui.components.AlbumArtwork
 import com.example.ui.components.VelvetBottomSheetHeader
 import com.example.ui.components.VelvetSearchField
 import com.example.ui.components.formatDuration
+import com.example.ui.theme.velvetSliderColors
 import com.example.ui.theme.velvetSwitchColors
 import com.example.ui.theme.LocalVelvetSpacing
 import com.example.ui.theme.VelvetShapes
@@ -107,6 +108,7 @@ fun QueueSafetyDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = VelvetShapes.dialog,
         title = { Text("Playback queue is active") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -612,9 +614,9 @@ fun LocalRadioSheet(
         }
         Spacer(Modifier.height(6.dp))
         Text("Variety (${(variety * 100).toInt()}%)", style = MaterialTheme.typography.labelMedium)
-        Slider(value = variety, onValueChange = { variety = it })
+        Slider(value = variety, onValueChange = { variety = it }, colors = velvetSliderColors())
         Text("Familiar <-> Discovery (${(discovery * 100).toInt()}%)", style = MaterialTheme.typography.labelMedium)
-        Slider(value = discovery, onValueChange = { discovery = it })
+        Slider(value = discovery, onValueChange = { discovery = it }, colors = velvetSliderColors())
 
         Text(result.summaryExplanation, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
@@ -817,20 +819,18 @@ fun MusicDnaDetailSheet(
         )
         Spacer(Modifier.height(spacing.lg))
 
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.weight(1f)) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Text("Listening Time", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(formatMinutesCompact(dna.listeningMsThisWeek), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                }
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Listening Time", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(formatMinutesCompact(dna.listeningMsThisWeek), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             }
-            Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.weight(1f)) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Text("Total Plays", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("${dna.tracksPlayedTotal} (${dna.distinctTracksPlayed} unique)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                }
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Total Plays", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${dna.tracksPlayedTotal} (${dna.distinctTracksPlayed} unique)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             }
         }
+        Spacer(Modifier.height(12.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
         Spacer(Modifier.height(12.dp))
 
         dna.topArtistThisMonth?.let { (artist, plays) ->
@@ -868,11 +868,13 @@ fun MusicDnaDetailSheet(
         if (dna.topGenres.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
             Text("Top Genres", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 6.dp)) {
                 items(dna.topGenres) { (genre, count) ->
-                    Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainer) {
-                        Text("$genre ($count)", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
-                    }
+                    Text(
+                        text = "$genre ($count)",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                 }
             }
         }
@@ -905,6 +907,7 @@ fun MusicDnaDetailSheet(
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
+            shape = VelvetShapes.dialog,
             title = { Text("Clear listening history?") },
             text = { Text("Resets play counts and timestamps on this device. Your audio files stay untouched.") },
             confirmButton = {
@@ -928,6 +931,7 @@ fun WhyThisDialog(
     val leadArtist = card.tracks.firstOrNull()?.artist?.takeIf { it.isNotBlank() && it != "Unknown Artist" }
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = VelvetShapes.dialog,
         title = { Text(card.title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

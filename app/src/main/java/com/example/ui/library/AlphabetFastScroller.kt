@@ -88,6 +88,27 @@ fun buildAlphabetIndex(
     )
 }
 
+fun buildAlphabetGridRowIndex(
+    labels: List<String>,
+    columnCount: Int,
+    itemIndexOffset: Int = 0
+): AlphabetIndexData {
+    if (labels.isEmpty()) return AlphabetIndexData(emptyList(), emptyMap(), itemIndexOffset)
+    val safeCols = columnCount.coerceAtLeast(1)
+    val map = LinkedHashMap<String, Int>(28)
+    for (i in labels.indices) {
+        val bucket = sectionBucketFor(labels[i])
+        if (bucket !in map) {
+            map[bucket] = (i / safeCols) + itemIndexOffset
+        }
+    }
+    return AlphabetIndexData(
+        sections = map.keys.toList(),
+        sectionToItemIndex = map,
+        itemIndexOffset = itemIndexOffset
+    )
+}
+
 @Composable
 fun AlphabetFastScroller(
     indexData: AlphabetIndexData,

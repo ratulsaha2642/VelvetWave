@@ -128,6 +128,9 @@ class VelvetWaveViewModel(application: Application) : AndroidViewModel(applicati
     private val playback = app.playbackController
     private val effects = app.audioEffectsManager
     private val deviceMonitor = app.audioDeviceMonitor
+    private val lyricsEngine = app.lyricsDiscoveryEngine
+    val lyricsProviders: List<com.example.lyrics.LyricsProviderDescriptor> =
+        lyricsEngine.providerRegistry.allDescriptors()
     val haptics = app.hapticEngine
 
     private val _snackbarEvents = Channel<String>(Channel.BUFFERED)
@@ -328,6 +331,17 @@ class VelvetWaveViewModel(application: Application) : AndroidViewModel(applicati
             else repository.observeLyricsForTrack(trackId)
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val _lyricsState = MutableStateFlow<com.example.lyrics.LyricsLoadState>(com.example.lyrics.LyricsLoadState.Idle)
+    val lyricsState: StateFlow<com.example.lyrics.LyricsLoadState> = _lyricsState.asStateFlow()
+
+    private val _lyricsSearchResults = MutableStateFlow<List<com.example.lyrics.LyricsCandidate>>(emptyList())
+    val lyricsSearchResults: StateFlow<List<com.example.lyrics.LyricsCandidate>> = _lyricsSearchResults.asStateFlow()
+
+    private val _isSearchingLyrics = MutableStateFlow(false)
+    val isSearchingLyrics: StateFlow<Boolean> = _isSearchingLyrics.asStateFlow()
+
+    private var lyricsDiscoveryJob: Job? = null
 
     private data class SignalPathPlaybackKey(
         val track: TrackEntity?,
@@ -672,6 +686,31 @@ class VelvetWaveViewModel(application: Application) : AndroidViewModel(applicati
                             .getOrDefault(AlbumAccentPalette())
                     } else {
                         AlbumAccentPalette()
+                    }
+                }
+        }
+
+        launchSafe {
+            playbackState
+                .map { it.currentTrack?.id }
+                .distinctUntilChanged()
+                .collect { trackId ->
+                    val currentTrack = playbackState.value.currentTrack
+                    if (trackId == null || currentTrack == null) {
+                        lyricsDiscoveryJob?.cancel()
+                        _lyricsState.value = com.example.lyrics.LyricsLoadState.Idle
+                        return@collect
+                    }
+                    val curSettings = settings.value
+                    if (curSettings.lyricsAutoFetchOnPlay) {
+                        discoverLyricsForTrack(currentTrack, forceRefreshOnline = false)
+                    } else {
+                        val cached = withContext(Dispatchers.IO) { lyricsEngine.cacheStore.getCached(trackId) }
+                        if (cached != null) {
+                            _lyricsState.value = com.example.lyrics.LyricsLoadState.Ready(cached)
+                        } else {
+                            _lyricsState.value = com.example.lyrics.LyricsLoadState.Idle
+                        }
                     }
                 }
         }
@@ -1435,27 +1474,189 @@ class VelvetWaveViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    fun discoverLyricsForTrack(
+        track: TrackEntity,
+        forceRefreshOnline: Boolean = false
+    ) {
+        lyricsDiscoveryJob?.cancel()
+        lyricsDiscoveryJob = launchSafe {
+            val curSettings = runCatching { prefs.settingsFlow.first() }.getOrDefault(settings.value)
+            val existingLines = withContext(Dispatchers.IO) {
+                runCatching { repository.getLyricsOnce(track.id) }.getOrDefault(emptyList())
+            }
+            if (!forceRefreshOnline) {
+                val quickCache = withContext(Dispatchers.IO) { lyricsEngine.cacheStore.getCached(track.id) }
+                if (quickCache != null) {
+                    _lyricsState.value = com.example.lyrics.LyricsLoadState.Ready(quickCache)
+                    return@launchSafe
+                }
+            }
+            _lyricsState.value = com.example.lyrics.LyricsLoadState.Loading("Checking lyrics sources…")
+            val options = buildLyricsDiscoveryOptions(curSettings, forceRefreshOnline)
+            val resolved = lyricsEngine.discover(
+                track = track,
+                existingDbLines = existingLines,
+                options = options,
+                savedFolderUris = curSettings.savedFolderUris(),
+                onStatus = { status ->
+                    if (playbackState.value.currentTrack?.id == track.id) {
+                        _lyricsState.value = com.example.lyrics.LyricsLoadState.Loading(status)
+                    }
+                }
+            )
+            // Ignore stale results if user already switched tracks
+            if (playbackState.value.currentTrack?.id != track.id) return@launchSafe
+            _lyricsState.value = resolved
+            if (resolved is com.example.lyrics.LyricsLoadState.Ready && resolved.document.lines.isNotEmpty() && !resolved.document.isInstrumental) {
+                val entities = com.example.lyrics.LyricsParser.toEntities(track.id, resolved.document.lines)
+                withContext(Dispatchers.IO) {
+                    runCatching { repository.replaceLyricsForTrack(track.id, entities) }
+                }
+                refreshStorageStats()
+            }
+        }
+    }
+
+    fun searchLyricsAlternatives(title: String, artist: String, album: String) {
+        val track = playbackState.value.currentTrack ?: return
+        launchSafe {
+            _isSearchingLyrics.value = true
+            try {
+                val curSettings = settings.value
+                val query = lyricsEngine.buildQuery(track).copy(
+                    title = title.trim().ifBlank { track.title },
+                    artist = artist.trim().ifBlank { track.artist },
+                    album = album.trim()
+                )
+                val options = buildLyricsDiscoveryOptions(curSettings, forceRefreshOnline = true)
+                    .copy(onlineLyricsEnabled = true)
+                _lyricsSearchResults.value = lyricsEngine.searchAlternatives(query, options)
+            } finally {
+                _isSearchingLyrics.value = false
+            }
+        }
+    }
+
+    fun clearLyricsSearchResults() {
+        _lyricsSearchResults.value = emptyList()
+    }
+
+    fun applyLyricsCandidate(candidate: com.example.lyrics.LyricsCandidate) {
+        val track = playbackState.value.currentTrack ?: return
+        launchSafe {
+            val curSettings = settings.value
+            val options = buildLyricsDiscoveryOptions(curSettings, forceRefreshOnline = false)
+            val doc = withContext(Dispatchers.IO) {
+                lyricsEngine.candidateToDocument(track, candidate, options)?.also {
+                    lyricsEngine.cacheStore.put(it)
+                    if (!it.isInstrumental && it.lines.isNotEmpty()) {
+                        repository.replaceLyricsForTrack(
+                            track.id,
+                            com.example.lyrics.LyricsParser.toEntities(track.id, it.lines)
+                        )
+                    }
+                }
+            }
+            if (doc != null) {
+                _lyricsState.value = com.example.lyrics.LyricsLoadState.Ready(doc)
+                refreshStorageStats()
+                emitMessage("Applied lyrics from ${candidate.providerName}")
+            } else {
+                emitMessage("Could not parse selected lyrics")
+            }
+        }
+    }
+
     fun importLrcUri(trackId: String, uri: Uri, trackDurationMs: Long = 180_000L) {
         viewModelScope.launch {
-            val count = withContext(Dispatchers.IO) {
+            val savedDoc = withContext(Dispatchers.IO) {
                 runCatching {
-                    val raw = app.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                        ?: return@runCatching 0
-                    val parsed = PlaylistCodec.parsePlainLyricsOrLrc(trackId, raw, trackDurationMs)
-                    if (parsed.isNotEmpty()) repository.replaceLyricsForTrack(trackId, parsed)
-                    parsed.size
-                }.getOrDefault(0)
+                    val raw = lyricsEngine.localRepository.readLyricsText(uri) ?: return@runCatching null
+                    val track = playbackState.value.currentTrack?.takeIf { it.id == trackId }
+                        ?: TrackEntity(
+                            id = trackId,
+                            title = "",
+                            artist = "",
+                            album = "",
+                            durationMs = trackDurationMs,
+                            audioUri = "",
+                            artworkKey = "",
+                            codec = "",
+                            sampleRateHz = 0,
+                            bitDepth = 0,
+                            bitrateKbps = 0,
+                            genre = "",
+                            mood = "",
+                            bpm = 0
+                        )
+                    val doc = lyricsEngine.saveManualLyrics(
+                        track = track,
+                        rawText = raw,
+                        sourceLabel = "Imported File",
+                        distributePlainEvenly = settings.value.loadPlainTextLyrics
+                    ) ?: return@runCatching null
+                    repository.replaceLyricsForTrack(
+                        trackId,
+                        com.example.lyrics.LyricsParser.toEntities(trackId, doc.lines)
+                    )
+                    doc
+                }.getOrNull()
             }
-            if (count > 0) emitMessage("Synced $count lyric lines")
-            else emitMessage("No lyrics found in selected file")
+            if (savedDoc != null) {
+                if (playbackState.value.currentTrack?.id == trackId) {
+                    _lyricsState.value = com.example.lyrics.LyricsLoadState.Ready(savedDoc)
+                }
+                refreshStorageStats()
+                emitMessage("Imported ${savedDoc.lines.size} lyric lines (${savedDoc.format.displayLabel})")
+            } else {
+                emitMessage("No lyrics found in selected file")
+            }
         }
     }
 
     fun saveEditedLyrics(trackId: String, rawText: String, trackDurationMs: Long) {
         viewModelScope.launch {
-            val parsed = PlaylistCodec.parsePlainLyricsOrLrc(trackId, rawText, trackDurationMs)
-            repository.replaceLyricsForTrack(trackId, parsed)
-            emitMessage(if (parsed.isEmpty()) "Lyrics cleared" else "Saved ${parsed.size} lyric lines")
+            val track = playbackState.value.currentTrack?.takeIf { it.id == trackId }
+                ?: TrackEntity(
+                    id = trackId,
+                    title = "",
+                    artist = "",
+                    album = "",
+                    durationMs = trackDurationMs,
+                    audioUri = "",
+                    artworkKey = "",
+                    codec = "",
+                    sampleRateHz = 0,
+                    bitDepth = 0,
+                    bitrateKbps = 0,
+                    genre = "",
+                    mood = "",
+                    bpm = 0
+                )
+            val savedDoc = withContext(Dispatchers.IO) {
+                val doc = lyricsEngine.saveManualLyrics(
+                    track = track,
+                    rawText = rawText,
+                    sourceLabel = "Manual Editor",
+                    distributePlainEvenly = settings.value.loadPlainTextLyrics
+                )
+                val entities = if (doc != null) {
+                    com.example.lyrics.LyricsParser.toEntities(trackId, doc.lines)
+                } else {
+                    emptyList()
+                }
+                repository.replaceLyricsForTrack(trackId, entities)
+                doc
+            }
+            if (playbackState.value.currentTrack?.id == trackId) {
+                _lyricsState.value = if (savedDoc != null) {
+                    com.example.lyrics.LyricsLoadState.Ready(savedDoc)
+                } else {
+                    com.example.lyrics.LyricsLoadState.NotFound("No lyrics saved for this song.")
+                }
+            }
+            refreshStorageStats()
+            emitMessage(if (savedDoc == null) "Lyrics cleared" else "Saved ${savedDoc.lines.size} lyric lines")
         }
     }
 
@@ -1463,13 +1664,34 @@ class VelvetWaveViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             val ok = withContext(Dispatchers.IO) {
                 runCatching {
-                    val lrc = PlaylistCodec.exportLrc(lines)
+                    val activeDoc = (_lyricsState.value as? com.example.lyrics.LyricsLoadState.Ready)?.document
+                    val track = playbackState.value.currentTrack
+                    val lrc = if (activeDoc != null && activeDoc.trackId == track?.id && activeDoc.lines.isNotEmpty()) {
+                        com.example.lyrics.LyricsParser.exportLrc(
+                            lines = activeDoc.lines,
+                            title = track.title,
+                            artist = track.artist,
+                            album = track.album
+                        )
+                    } else {
+                        PlaylistCodec.exportLrc(lines)
+                    }
                     val out = app.contentResolver.openOutputStream(uri) ?: return@runCatching false
                     out.bufferedWriter().use { it.write(lrc) }
                     true
                 }.getOrDefault(false)
             }
             emitMessage(if (ok) "Exported .lrc lyrics" else "Failed to export .lrc")
+        }
+    }
+
+    fun clearOnlineLyricsCache() {
+        launchSafe {
+            val removed = withContext(Dispatchers.IO) {
+                lyricsEngine.cacheStore.clearOnlineCache()
+            }
+            refreshStorageStats()
+            emitMessage(if (removed > 0) "Cleared $removed cached lyrics entries" else "Lyrics cache is already empty")
         }
     }
 
@@ -1480,6 +1702,21 @@ class VelvetWaveViewModel(application: Application) : AndroidViewModel(applicati
     fun setLyricOffsetMs(offsetMs: Long) {
         viewModelScope.launch { prefs.setLyricOffsetMs(offsetMs) }
     }
+
+    private fun buildLyricsDiscoveryOptions(
+        s: UserSettings,
+        forceRefreshOnline: Boolean
+    ): com.example.lyrics.LyricsDiscoveryOptions = com.example.lyrics.LyricsDiscoveryOptions(
+        useEmbeddedLyrics = s.useEmbeddedLyrics,
+        loadExternalLrcFiles = s.loadExternalLrcFiles,
+        loadPlainTextLyrics = s.loadPlainTextLyrics,
+        searchMusicFolderForLyrics = s.searchMusicFolderForLyrics,
+        customLyricsFolderUri = s.customLyricsFolderUri,
+        onlineLyricsEnabled = s.onlineLyricsEnabled,
+        offlineFirstMode = s.offlineFirstMode,
+        disabledProviderIds = s.disabledLyricsProviderIds(),
+        forceRefreshOnline = forceRefreshOnline
+    )
 
     fun exportPlaylistM3u(playlist: PlaylistWithItems, uri: Uri) {
         viewModelScope.launch {

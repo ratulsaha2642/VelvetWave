@@ -93,6 +93,7 @@ import com.example.ui.home.MadeForYouSection
 import com.example.ui.home.MusicDnaDetailSheet
 import com.example.ui.home.QuickActionsSection
 import com.example.ui.home.RecentlyAddedTrackRow
+import com.example.ui.theme.VelvetShapes
 import com.example.ui.home.RecentlyPlayedSection
 import com.example.ui.home.SessionBuilderAndQuickMixSheet
 import com.example.ui.home.StageAEmptyCard
@@ -625,6 +626,7 @@ fun DiscoverScreen(
         ModalBottomSheet(
             onDismissRequest = { showSearchSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = VelvetShapes.sheet,
             containerColor = MaterialTheme.colorScheme.surface
         ) {
             GlobalLocalSearchSheet(
@@ -642,6 +644,7 @@ fun DiscoverScreen(
         ModalBottomSheet(
             onDismissRequest = { showCustomizeSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = VelvetShapes.sheet,
             containerColor = MaterialTheme.colorScheme.surface
         ) {
             CustomizeHomeSheet(
@@ -662,6 +665,7 @@ fun DiscoverScreen(
         ModalBottomSheet(
             onDismissRequest = { showForgottenGemsSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = VelvetShapes.sheet,
             containerColor = MaterialTheme.colorScheme.surface
         ) {
             ForgottenGemsSheet(
@@ -681,6 +685,7 @@ fun DiscoverScreen(
         ModalBottomSheet(
             onDismissRequest = { showLocalRadioSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = VelvetShapes.sheet,
             containerColor = MaterialTheme.colorScheme.surface
         ) {
             LocalRadioSheet(
@@ -704,6 +709,7 @@ fun DiscoverScreen(
         ModalBottomSheet(
             onDismissRequest = { showSessionQuickMixSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = VelvetShapes.sheet,
             containerColor = MaterialTheme.colorScheme.surface
         ) {
             SessionBuilderAndQuickMixSheet(
@@ -725,6 +731,7 @@ fun DiscoverScreen(
         ModalBottomSheet(
             onDismissRequest = { showMusicDnaSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = VelvetShapes.sheet,
             containerColor = MaterialTheme.colorScheme.surface
         ) {
             MusicDnaDetailSheet(

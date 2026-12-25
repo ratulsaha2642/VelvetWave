@@ -22,10 +22,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.BatterySaver
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material3.HorizontalDivider
@@ -38,6 +39,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,7 +47,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -96,6 +97,11 @@ import com.example.ui.settings.SettingsSearchField
 import com.example.ui.settings.ShortcutEditorDialog
 import com.example.ui.settings.StorageCacheCategoryPage
 import com.example.ui.settings.categoryIcon
+import com.example.ui.settings.settingsDividerColor
+import com.example.ui.settings.settingsIconTint
+import com.example.ui.settings.settingsSectionContainerShape
+import com.example.ui.settings.settingsVerticalScrollbar
+import com.example.ui.theme.LocalVelvetSemanticColors
 
 @Composable
 fun SettingsScreen(
@@ -129,6 +135,8 @@ fun SettingsScreen(
     onSetThemeMode: (ThemeMode) -> Unit = {},
     onToggleExcludedFolder: (String) -> Unit = {},
     onClearArtworkCache: () -> Unit = {},
+    onClearLyricsCache: () -> Unit = {},
+    lyricsProviders: List<com.example.lyrics.LyricsProviderDescriptor> = emptyList(),
     onClearTempCache: () -> Unit = {},
     onRebuildLibraryDatabase: () -> Unit = {},
     onClearLibraryRecordsOnly: () -> Unit = {},
@@ -163,6 +171,13 @@ fun SettingsScreen(
 
     val navListState = rememberLazyListState()
     val detailListState = rememberLazyListState()
+    val semanticColors = LocalVelvetSemanticColors.current
+
+    LaunchedEffect(selectedCategory) {
+        if (highlightedSettingId == null) {
+            detailListState.scrollToItem(0)
+        }
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -203,29 +218,103 @@ fun SettingsScreen(
         searchQuery = ""
     }
 
-    val renderDetailBody: @Composable (Modifier) -> Unit = { colModifier ->
+    val renderDetailBody: @Composable (Modifier, Boolean, Dp) -> Unit = { colModifier, showInlineBackBar, horizontalPad ->
         LazyColumn(
             state = detailListState,
             contentPadding = PaddingValues(
-                start = 20.dp,
-                end = 20.dp,
-                top = 12.dp,
-                bottom = 24.dp + extraBottomPadding
+                start = horizontalPad,
+                end = horizontalPad,
+                top = if (showInlineBackBar) 8.dp else 24.dp,
+                bottom = 32.dp + extraBottomPadding
             ),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = colModifier.testTag("settings_detail_list")
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+            modifier = colModifier
+                .settingsVerticalScrollbar(detailListState)
+                .testTag("settings_detail_list")
         ) {
-            item {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = selectedCategory.title,
-                        style = MaterialTheme.typography.headlineMedium,
-                        modifier = Modifier.testTag("settings_detail_title")
-                    )
+            if (showInlineBackBar) {
+                item(key = "detail_inline_topbar") {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_detail_topbar")
+                    ) {
+                        IconButton(
+                            onClick = {
+                                compactShowingDetail = false
+                                highlightedSettingId = null
+                            },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("settings_back_button")
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to Settings")
+                        }
+                        if (selectedCategory != SettingsCategoryId.BACKUP_RESTORE && selectedCategory != SettingsCategoryId.ABOUT_SUPPORT) {
+                            TextButton(
+                                onClick = { pendingResetSection = selectedCategory },
+                                shape = CircleShape
+                            ) {
+                                Icon(Icons.Filled.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Reset")
+                            }
+                        }
+                    }
+                }
+            }
+
+            item(key = "detail_hero_header") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp, vertical = 4.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = categoryIcon(selectedCategory),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(26.dp)
+                            )
+                            Spacer(Modifier.width(14.dp))
+                            Text(
+                                text = selectedCategory.title,
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Normal,
+                                modifier = Modifier.testTag("settings_detail_title")
+                            )
+                        }
+                        if (!showInlineBackBar &&
+                            selectedCategory != SettingsCategoryId.BACKUP_RESTORE &&
+                            selectedCategory != SettingsCategoryId.ABOUT_SUPPORT
+                        ) {
+                            TextButton(
+                                onClick = { pendingResetSection = selectedCategory },
+                                shape = CircleShape
+                            ) {
+                                Icon(Icons.Filled.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Reset")
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         text = selectedCategory.description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 40.dp)
                     )
                 }
             }
@@ -291,6 +380,9 @@ fun SettingsScreen(
                     SettingsCategoryId.LYRICS -> LyricsCategoryPage(
                         settings = settings,
                         highlightedSettingId = highlightedSettingId,
+                        lyricsProviders = lyricsProviders,
+                        lyricsCacheBytes = storageBreakdown.lyricsCacheBytes,
+                        onClearLyricsCache = onClearLyricsCache,
                         onUpdate = onUpdateSettings,
                         onRequestResetSection = { pendingResetSection = it }
                     )
@@ -385,124 +477,199 @@ fun SettingsScreen(
         val widthBand = SettingsWidthBand.fromWidthDp(maxWidth.value.toInt())
 
         when (widthBand) {
-            SettingsWidthBand.COMPACT -> {
-                if (compactShowingDetail) {
-                    BackHandler {
-                        compactShowingDetail = false
-                        highlightedSettingId = null
-                    }
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .testTag("settings_band_compact_detail")
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
+            SettingsWidthBand.COMPACT,
+            SettingsWidthBand.MEDIUM -> {
+                val isLargeMobile = widthBand == SettingsWidthBand.MEDIUM
+                val singleHorizontalPad = if (isLargeMobile) 28.dp else 16.dp
+                val singleMaxWidth = if (isLargeMobile) 720.dp else Dp.Unspecified
+
+                val wrapperModifier = Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (isLargeMobile) Modifier.testTag("settings_band_medium")
+                        else Modifier
+                    )
+
+                Box(modifier = wrapperModifier) {
+                    if (compactShowingDetail) {
+                        BackHandler {
+                            compactShowingDetail = false
+                            highlightedSettingId = null
+                        }
+                        renderDetailBody(
+                            Modifier
+                                .then(
+                                    if (isLargeMobile) {
+                                        Modifier
+                                            .widthIn(max = singleMaxWidth)
+                                            .align(Alignment.TopCenter)
+                                            .fillMaxSize()
+                                    } else {
+                                        Modifier.fillMaxSize()
+                                    }
+                                )
+                                .testTag(
+                                    if (isLargeMobile) "settings_band_medium_detail"
+                                    else "settings_band_compact_detail"
+                                ),
+                            true,
+                            singleHorizontalPad
+                        )
+                    } else {
+                        val dividerColor = settingsDividerColor()
+                        LazyColumn(
+                            state = navListState,
+                            contentPadding = PaddingValues(
+                                start = singleHorizontalPad,
+                                end = singleHorizontalPad,
+                                top = if (isLargeMobile) 28.dp else 20.dp,
+                                bottom = 32.dp + extraBottomPadding
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 8.dp, vertical = 6.dp)
+                                .then(
+                                    if (isLargeMobile) {
+                                        Modifier
+                                            .widthIn(max = singleMaxWidth)
+                                            .align(Alignment.TopCenter)
+                                            .fillMaxSize()
+                                    } else {
+                                        Modifier.fillMaxSize()
+                                    }
+                                )
+                                .settingsVerticalScrollbar(navListState)
+                                .testTag(
+                                    if (isLargeMobile) "settings_band_medium_home"
+                                    else "settings_band_compact_home"
+                                )
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(
-                                    onClick = {
-                                        compactShowingDetail = false
-                                        highlightedSettingId = null
-                                    },
+                            item(key = "settings_home_topbar") {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
                                     modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .testTag("settings_back_button")
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 4.dp, vertical = 4.dp)
+                                        .testTag("settings_home_topbar")
                                 ) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to Settings")
-                                }
-                                Text(
-                                    text = selectedCategory.title,
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                            if (selectedCategory != SettingsCategoryId.BACKUP_RESTORE && selectedCategory != SettingsCategoryId.ABOUT_SUPPORT) {
-                                TextButton(onClick = { pendingResetSection = selectedCategory }) {
-                                    Icon(Icons.Filled.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Reset")
-                                }
-                            }
-                        }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-                        renderDetailBody(Modifier.weight(1f).fillMaxWidth())
-                    }
-                } else {
-                    LazyColumn(
-                        state = navListState,
-                        contentPadding = PaddingValues(
-                            start = 20.dp,
-                            end = 20.dp,
-                            top = 16.dp,
-                            bottom = 24.dp + extraBottomPadding
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .testTag("settings_band_compact_home")
-                    ) {
-                        item {
-                            Text(
-                                text = stringResource(R.string.settings_title),
-                                style = MaterialTheme.typography.headlineLarge
-                            )
-                            if (systemPowerSaver) {
-                                Text(
-                                    text = "System Battery Saver active",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-                        item {
-                            SettingsSearchField(
-                                query = searchQuery,
-                                onQueryChange = { searchQuery = it },
-                                recentSearches = settings.settingsRecentSearches(),
-                                onSelectRecent = { searchQuery = it },
-                                onClearRecent = onClearSettingsSearchHistory
-                            )
-                        }
-                        if (searchQuery.isNotBlank()) {
-                            if (searchResults.isEmpty()) {
-                                item {
                                     Text(
-                                        text = "No settings match \"$searchQuery\".",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(vertical = 12.dp)
+                                        text = stringResource(R.string.settings_title),
+                                        style = MaterialTheme.typography.headlineLarge,
+                                        fontWeight = FontWeight.Normal
                                     )
+                                    if (systemPowerSaver) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = semanticColors.warningContainer
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.BatterySaver,
+                                                    contentDescription = null,
+                                                    tint = semanticColors.onWarningContainer,
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                                Spacer(Modifier.width(4.dp))
+                                                Text(
+                                                    text = "Battery Saver",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = semanticColors.onWarningContainer
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            item(key = "settings_search_field") {
+                                SettingsSearchField(
+                                    query = searchQuery,
+                                    onQueryChange = { searchQuery = it },
+                                    recentSearches = settings.settingsRecentSearches(),
+                                    onSelectRecent = { searchQuery = it },
+                                    onClearRecent = onClearSettingsSearchHistory
+                                )
+                            }
+
+                            if (searchQuery.isNotBlank()) {
+                                if (searchResults.isEmpty()) {
+                                    item(key = "settings_search_empty") {
+                                        Text(
+                                            text = "No settings match \"$searchQuery\".",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp)
+                                        )
+                                    }
+                                } else {
+                                    item(key = "settings_search_results_group") {
+                                        Surface(
+                                            shape = settingsSectionContainerShape(),
+                                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                            tonalElevation = 0.dp,
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                                                searchResults.forEachIndexed { idx, entry ->
+                                                    if (idx > 0) {
+                                                        HorizontalDivider(
+                                                            modifier = Modifier.padding(start = 54.dp, end = 16.dp),
+                                                            color = dividerColor
+                                                        )
+                                                    }
+                                                    SearchResultRow(
+                                                        entry = entry,
+                                                        onClick = { navigateToSearchResult(entry) }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             } else {
-                                items(searchResults, key = { it.id }) { entry ->
-                                    SearchResultRow(entry = entry, onClick = { navigateToSearchResult(entry) })
-                                }
-                            }
-                        } else {
-                            SettingsRegistry.navigationGroups.forEach { (groupTitle, cats) ->
-                                item(key = "hdr_$groupTitle") {
-                                    Text(
-                                        text = groupTitle,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
-                                    )
-                                }
-                                items(cats, key = { it.name }) { cat ->
-                                    SettingsCategoryRow(
-                                        categoryId = cat,
-                                        selected = false,
-                                        onClick = {
-                                            selectedCategory = cat
-                                            highlightedSettingId = null
-                                            compactShowingDetail = true
+                                SettingsRegistry.navigationGroups.forEach { (groupTitle, cats) ->
+                                    item(key = "grp_$groupTitle") {
+                                        Column(modifier = Modifier.fillMaxWidth()) {
+                                            Text(
+                                                text = groupTitle,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.Medium,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 8.dp)
+                                            )
+                                            Surface(
+                                                shape = settingsSectionContainerShape(),
+                                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                                tonalElevation = 0.dp,
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                                                    cats.forEachIndexed { idx, cat ->
+                                                        if (idx > 0) {
+                                                            HorizontalDivider(
+                                                                modifier = Modifier.padding(start = 54.dp, end = 16.dp),
+                                                                color = dividerColor
+                                                            )
+                                                        }
+                                                        SettingsCategoryRow(
+                                                            categoryId = cat,
+                                                            selected = false,
+                                                            showChevron = true,
+                                                            onClick = {
+                                                                selectedCategory = cat
+                                                                highlightedSettingId = null
+                                                                compactShowingDetail = true
+                                                            }
+                                                        )
+                                                    }
+                                                }
+                                            }
                                         }
-                                    )
+                                    }
                                 }
                             }
                         }
@@ -510,104 +677,142 @@ fun SettingsScreen(
                 }
             }
 
-            SettingsWidthBand.MEDIUM,
             SettingsWidthBand.EXPANDED,
             SettingsWidthBand.LARGE,
             SettingsWidthBand.EXTRA_LARGE -> {
                 val sidebarWidth = when (widthBand) {
-                    SettingsWidthBand.MEDIUM -> 236.dp
-                    SettingsWidthBand.EXPANDED -> 300.dp
-                    SettingsWidthBand.LARGE -> 288.dp
-                    SettingsWidthBand.EXTRA_LARGE -> 310.dp
-                    SettingsWidthBand.COMPACT -> 240.dp
+                    SettingsWidthBand.EXPANDED -> 296.dp
+                    SettingsWidthBand.LARGE -> 320.dp
+                    SettingsWidthBand.EXTRA_LARGE -> 340.dp
+                    else -> 296.dp
                 }
                 val contentMaxWidth = when (widthBand) {
-                    SettingsWidthBand.EXTRA_LARGE -> 1040.dp
+                    SettingsWidthBand.EXPANDED -> 780.dp
+                    SettingsWidthBand.LARGE -> 860.dp
+                    SettingsWidthBand.EXTRA_LARGE -> 880.dp
                     else -> 780.dp
                 }
+                val detailHorizontalPad = when (widthBand) {
+                    SettingsWidthBand.EXPANDED -> 28.dp
+                    SettingsWidthBand.LARGE -> 36.dp
+                    else -> 40.dp
+                }
                 val bandTag = "settings_band_${widthBand.name.lowercase()}"
+                val dividerColor = settingsDividerColor()
 
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
                         .testTag(bandTag)
                 ) {
-                    Column(
+                    LazyColumn(
+                        state = navListState,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 24.dp,
+                            bottom = 28.dp + extraBottomPadding
+                        ),
                         modifier = Modifier
                             .width(sidebarWidth)
                             .fillMaxHeight()
-                            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-                            .padding(horizontal = 12.dp, vertical = 14.dp)
+                            .settingsVerticalScrollbar(navListState)
                     ) {
-                        Text(
-                            text = stringResource(R.string.settings_title),
-                            style = MaterialTheme.typography.headlineSmall,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        SettingsSearchField(
-                            query = searchQuery,
-                            onQueryChange = { searchQuery = it },
-                            recentSearches = settings.settingsRecentSearches(),
-                            onSelectRecent = { searchQuery = it },
-                            onClearRecent = onClearSettingsSearchHistory
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        LazyColumn(
-                            state = navListState,
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                            contentPadding = PaddingValues(bottom = 16.dp + extraBottomPadding),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            if (searchQuery.isNotBlank()) {
-                                if (searchResults.isEmpty()) {
-                                    item {
-                                        Text(
-                                            text = "No matching settings.",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.padding(8.dp)
+                        item(key = "wide_sidebar_header") {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(14.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 8.dp)
+                                        .testTag("settings_home_topbar")
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.settings_title),
+                                        style = MaterialTheme.typography.headlineMedium,
+                                        fontWeight = FontWeight.Normal
+                                    )
+                                    if (systemPowerSaver) {
+                                        Icon(
+                                            imageVector = Icons.Filled.BatterySaver,
+                                            contentDescription = "System Battery Saver active",
+                                            tint = semanticColors.warning,
+                                            modifier = Modifier.size(18.dp)
                                         )
                                     }
-                                } else {
-                                    items(searchResults, key = { it.id }) { entry ->
-                                        SearchResultRow(entry = entry, onClick = { navigateToSearchResult(entry) })
-                                    }
+                                }
+                                SettingsSearchField(
+                                    query = searchQuery,
+                                    onQueryChange = { searchQuery = it },
+                                    recentSearches = settings.settingsRecentSearches(),
+                                    onSelectRecent = { searchQuery = it },
+                                    onClearRecent = onClearSettingsSearchHistory
+                                )
+                            }
+                        }
+
+                        if (searchQuery.isNotBlank()) {
+                            if (searchResults.isEmpty()) {
+                                item(key = "wide_search_empty") {
+                                    Text(
+                                        text = "No matching settings.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(12.dp)
+                                    )
                                 }
                             } else {
-                                SettingsRegistry.navigationGroups.forEach { (groupTitle, cats) ->
-                                    item(key = "hdr_$groupTitle") {
+                                item(key = "wide_search_results") {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        searchResults.forEachIndexed { idx, entry ->
+                                            if (idx > 0) {
+                                                HorizontalDivider(
+                                                    modifier = Modifier.padding(start = 52.dp, end = 12.dp),
+                                                    color = dividerColor
+                                                )
+                                            }
+                                            SearchResultRow(
+                                                entry = entry,
+                                                onClick = { navigateToSearchResult(entry) }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            SettingsRegistry.navigationGroups.forEach { (groupTitle, cats) ->
+                                item(key = "wide_grp_$groupTitle") {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
                                         Text(
                                             text = groupTitle,
                                             style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Medium,
                                             color = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 2.dp)
+                                            modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp)
                                         )
-                                    }
-                                    items(cats, key = { it.name }) { cat ->
-                                        SettingsCategoryRow(
-                                            categoryId = cat,
-                                            selected = selectedCategory == cat,
-                                            compactRail = widthBand == SettingsWidthBand.MEDIUM,
-                                            onClick = {
-                                                selectedCategory = cat
-                                                highlightedSettingId = null
-                                            }
-                                        )
+                                        cats.forEach { cat ->
+                                            SettingsCategoryRow(
+                                                categoryId = cat,
+                                                selected = selectedCategory == cat,
+                                                showChevron = false,
+                                                onClick = {
+                                                    selectedCategory = cat
+                                                    highlightedSettingId = null
+                                                }
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                     }
 
-                    if (widthBand == SettingsWidthBand.EXPANDED) {
-                        // Hinge-safe separation between list & detail panes
-                        Spacer(Modifier.width(12.dp))
-                        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                        Spacer(Modifier.width(12.dp))
-                    } else {
-                        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                    }
+                    VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
 
                     Box(
                         modifier = Modifier
@@ -618,7 +823,9 @@ fun SettingsScreen(
                             Modifier
                                 .widthIn(max = contentMaxWidth)
                                 .align(Alignment.TopCenter)
-                                .fillMaxSize()
+                                .fillMaxSize(),
+                            false,
+                            detailHorizontalPad
                         )
                     }
                 }
@@ -719,41 +926,46 @@ private fun SearchResultRow(
     entry: SettingSearchEntry,
     onClick: () -> Unit
 ) {
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .minimumInteractiveComponentSize()
-            .clip(MaterialTheme.shapes.medium)
             .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
             .testTag("search_result_${entry.id}")
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(12.dp)
-        ) {
-            Icon(
-                imageVector = categoryIcon(entry.categoryId),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp)
+        Icon(
+            imageVector = categoryIcon(entry.categoryId),
+            contentDescription = null,
+            tint = settingsIconTint(selected = false),
+            modifier = Modifier.size(22.dp)
+        )
+        Spacer(Modifier.width(16.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = entry.title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Normal
             )
-            Spacer(Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(entry.title, style = MaterialTheme.typography.titleSmall)
-                Text(
-                    "${entry.categoryId.title} • ${entry.subsection}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    entry.description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                text = "${entry.categoryId.title} • ${entry.subsection}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.height(1.dp))
+            Text(
+                text = entry.description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
+        Spacer(Modifier.width(8.dp))
+        Icon(
+            imageVector = Icons.Filled.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f),
+            modifier = Modifier.size(18.dp)
+        )
     }
 }

@@ -262,7 +262,7 @@ fun FormatBadgePill(
     Surface(
         shape = RoundedCornerShape(8.dp),
         color = container,
-        border = BorderStroke(0.75.dp, accent.copy(alpha = borderAlpha)),
+        border = BorderStroke(0.5.dp, accent.copy(alpha = borderAlpha)),
         modifier = modifier
     ) {
         Row(
@@ -511,12 +511,12 @@ fun MiniPlayerBar(
 
     Surface(
         shape = MaterialTheme.shapes.large,
-        tonalElevation = if (motion.isLowEndDevice) 2.dp else if (isHovered) 6.dp else 4.dp,
-        shadowElevation = if (motion.isLowEndDevice || motion.disableAnimations) 0.dp else if (isHovered) 6.dp else 4.dp,
+        tonalElevation = if (motion.isLowEndDevice) 1.dp else if (isHovered) 3.dp else 2.dp,
+        shadowElevation = if (motion.isLowEndDevice || motion.disableAnimations) 0.dp else if (isHovered) 3.dp else 2.dp,
         color = surfaceContainer,
         border = BorderStroke(
-            0.75.dp,
-            lerp(MaterialTheme.colorScheme.outlineVariant, accentTint, 0.25f).copy(alpha = 0.72f)
+            0.5.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f)
         ),
         modifier = modifier
             .fillMaxWidth()

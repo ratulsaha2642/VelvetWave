@@ -61,6 +61,8 @@ import com.example.settings.StorageAndDiagnosticsManager
 import com.example.settings.StorageUsageBreakdown
 import com.example.settings.ThumbnailQuality
 import com.example.settings.UserSettings
+import com.example.ui.theme.VelvetShapes
+import com.example.ui.theme.velvetTextFieldColors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -84,7 +86,7 @@ fun LibraryScanningCategoryPage(
     var showExcludedDialog by remember { mutableStateOf(false) }
     var showExtDialog by remember { mutableStateOf(false) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.fillMaxWidth()) {
         SettingsSectionCard(
             title = "Music Folders & Sources",
             density = settings.interfaceDensity,
@@ -220,6 +222,7 @@ fun LibraryScanningCategoryPage(
         val allFolders = (folders.map { it.path } + excluded).distinct()
         AlertDialog(
             onDismissRequest = { showExcludedDialog = false },
+            shape = VelvetShapes.dialog,
             title = { Text("Excluded Folders") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -246,6 +249,7 @@ fun LibraryScanningCategoryPage(
         var csv by remember { mutableStateOf(settings.excludedExtensionsCsv) }
         AlertDialog(
             onDismissRequest = { showExtDialog = false },
+            shape = VelvetShapes.dialog,
             title = { Text("Excluded Extensions") },
             text = {
                 OutlinedTextField(
@@ -253,6 +257,8 @@ fun LibraryScanningCategoryPage(
                     onValueChange = { csv = it },
                     label = { Text("Pipe-separated (e.g. wma|amr|mid)") },
                     singleLine = true,
+                    shape = VelvetShapes.inputField,
+                    colors = velvetTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
             },
@@ -277,7 +283,7 @@ fun MetadataArtworkCategoryPage(
 ) {
     var showTemplateDialog by remember { mutableStateOf(false) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.fillMaxWidth()) {
         SettingsSectionCard(
             title = "Metadata & Artwork Policy",
             density = settings.interfaceDensity,
@@ -345,6 +351,7 @@ fun MetadataArtworkCategoryPage(
         var draft by remember { mutableStateOf(settings.fileOrganizationTemplate) }
         AlertDialog(
             onDismissRequest = { showTemplateDialog = false },
+            shape = VelvetShapes.dialog,
             title = { Text("Organization Template") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -352,6 +359,8 @@ fun MetadataArtworkCategoryPage(
                         value = draft,
                         onValueChange = { draft = it },
                         label = { Text("Template ({Artist}, {Album}, {Year}, {TrackNumber}, {Title}, {Extension})") },
+                        shape = VelvetShapes.inputField,
+                        colors = velvetTextFieldColors(),
                         modifier = Modifier.fillMaxWidth()
                     )
                     Text(
@@ -376,10 +385,16 @@ fun MetadataArtworkCategoryPage(
 fun LyricsCategoryPage(
     settings: UserSettings,
     highlightedSettingId: String?,
+    lyricsProviders: List<com.example.lyrics.LyricsProviderDescriptor> = emptyList(),
+    lyricsCacheBytes: Long = 0L,
+    onClearLyricsCache: () -> Unit = {},
     onUpdate: ((UserSettings) -> UserSettings) -> Unit,
     onRequestResetSection: (SettingsCategoryId) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
+    val disabledIds = remember(settings.disabledLyricsProviderIdsCsv) {
+        settings.disabledLyricsProviderIds()
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.fillMaxWidth()) {
         SettingsSectionCard(
             title = "Local Lyrics Sources",
             density = settings.interfaceDensity,
@@ -388,7 +403,7 @@ fun LyricsCategoryPage(
             SettingsSwitchRow(
                 settingId = "embedded_lyrics",
                 title = "Load local .lrc & embedded lyrics",
-                subtitle = "Index companion .lrc files when scanning SAF music folders",
+                subtitle = "Read ID3/FLAC/MP4 embedded tags and companion .lrc files",
                 checked = settings.loadExternalLrcFiles,
                 onCheckedChange = { v -> onUpdate { it.copy(loadExternalLrcFiles = v, useEmbeddedLyrics = v) } },
                 highlightedSettingId = highlightedSettingId
@@ -396,9 +411,62 @@ fun LyricsCategoryPage(
             SettingsSwitchRow(
                 settingId = "plain_text_lyrics",
                 title = "Distribute plain-text lyrics evenly",
-                subtitle = "Convert untimed lyric text into paced lines automatically",
+                subtitle = "Load companion .txt lyrics and pace untimed lines across track duration",
                 checked = settings.loadPlainTextLyrics,
                 onCheckedChange = { v -> onUpdate { it.copy(loadPlainTextLyrics = v) } },
+                highlightedSettingId = highlightedSettingId
+            )
+        }
+
+        SettingsSectionCard(
+            title = "Online Lyrics Providers & Cache",
+            density = settings.interfaceDensity
+        ) {
+            SettingsSwitchRow(
+                settingId = "online_lyrics_enabled",
+                title = "Enable online lyrics lookup",
+                subtitle = "Fetch missing lyrics from public APIs and cache them for offline use",
+                checked = settings.onlineLyricsEnabled,
+                onCheckedChange = { v -> onUpdate { it.copy(onlineLyricsEnabled = v) } },
+                highlightedSettingId = highlightedSettingId
+            )
+            SettingsSwitchRow(
+                settingId = "lyrics_auto_fetch",
+                title = "Auto-discover lyrics on playback",
+                subtitle = "Check cache, embedded tags, local files, and enabled providers automatically",
+                checked = settings.lyricsAutoFetchOnPlay,
+                enabled = settings.onlineLyricsEnabled || settings.loadExternalLrcFiles || settings.useEmbeddedLyrics,
+                onCheckedChange = { v -> onUpdate { it.copy(lyricsAutoFetchOnPlay = v) } },
+                highlightedSettingId = highlightedSettingId
+            )
+            lyricsProviders.forEach { provider ->
+                val enabled = provider.id !in disabledIds
+                SettingsSwitchRow(
+                    settingId = "lyrics_provider_${provider.id}",
+                    title = provider.displayName,
+                    subtitle = "${provider.description} • ${if (provider.supportsSync) "Synced & Plain" else "Plain text"}",
+                    checked = enabled,
+                    enabled = settings.onlineLyricsEnabled,
+                    onCheckedChange = { checked ->
+                        val next = disabledIds.toMutableSet()
+                        if (checked) next.remove(provider.id) else next.add(provider.id)
+                        onUpdate { it.copy(disabledLyricsProviderIdsCsv = next.sorted().joinToString(",")) }
+                    },
+                    highlightedSettingId = highlightedSettingId
+                )
+            }
+            val cacheKb = lyricsCacheBytes / 1024L
+            val cacheLabel = if (cacheKb >= 1024L) {
+                String.format(Locale.getDefault(), "%.1f MB", lyricsCacheBytes / 1_048_576.0)
+            } else {
+                "$cacheKb KB"
+            }
+            SettingsActionRow(
+                settingId = "clear_lyrics_cache",
+                title = "Clear cached online lyrics",
+                subtitle = "Manual and imported lyrics are kept intact",
+                badge = cacheLabel,
+                onClick = onClearLyricsCache,
                 highlightedSettingId = highlightedSettingId
             )
         }
@@ -410,6 +478,30 @@ fun LyricsCategoryPage(
                 subtitle = "Scale and emphasize the currently sung line",
                 checked = settings.highlightCurrentLyric,
                 onCheckedChange = { v -> onUpdate { it.copy(highlightCurrentLyric = v) } },
+                highlightedSettingId = highlightedSettingId
+            )
+            SettingsSwitchRow(
+                settingId = "word_by_word_lyrics",
+                title = "Word-by-word sync",
+                subtitle = "Highlight individual words when Enhanced LRC timing is available",
+                checked = settings.lyricsWordByWordEnabled,
+                onCheckedChange = { v -> onUpdate { it.copy(lyricsWordByWordEnabled = v) } },
+                highlightedSettingId = highlightedSettingId
+            )
+            SettingsSwitchRow(
+                settingId = "show_lyrics_translation",
+                title = "Show translations by default",
+                subtitle = "Display bilingual lyric lines when provided",
+                checked = settings.lyricsShowTranslation,
+                onCheckedChange = { v -> onUpdate { it.copy(lyricsShowTranslation = v) } },
+                highlightedSettingId = highlightedSettingId
+            )
+            SettingsSwitchRow(
+                settingId = "lyrics_plain_mode_default",
+                title = "Default to plain reading mode",
+                subtitle = "Show lyrics without auto-scrolling until switched to Synced",
+                checked = settings.lyricsPlainModeDefault,
+                onCheckedChange = { v -> onUpdate { it.copy(lyricsPlainModeDefault = v) } },
                 highlightedSettingId = highlightedSettingId
             )
             SettingsSwitchRow(
@@ -470,7 +562,7 @@ fun PlaylistsCategoryPage(
     onUpdate: ((UserSettings) -> UserSettings) -> Unit,
     onRequestResetSection: (SettingsCategoryId) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.fillMaxWidth()) {
         SettingsSectionCard(
             title = "Import, Export & Smart Rules",
             density = settings.interfaceDensity,
@@ -538,7 +630,7 @@ fun StorageCacheCategoryPage(
 ) {
     var confirmClearRecords by remember { mutableStateOf(false) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.fillMaxWidth()) {
         SettingsSectionCard(
             title = "Measured Storage Breakdown",
             subtitle = "Real filesystem usage; original audio files are never touched by cache cleanup.",
@@ -639,7 +731,7 @@ fun BackupRestoreCategoryPage(
     onExportSettingsOnly: () -> Unit,
     onPreviewImportSettings: () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.fillMaxWidth()) {
         SettingsSectionCard(
             title = "Full Library & App Backup",
             subtitle = "Exports settings, indexed catalog metadata, lyrics, playlists, smart rules & EQ presets to a local JSON file.",
@@ -705,7 +797,7 @@ fun PrivacyAccessibilityAdvancedCategoryPage(
     val am = remember { context.getSystemService(AccessibilityManager::class.java) }
     val talkBackOn = am?.isEnabled == true && am.isTouchExplorationEnabled
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.fillMaxWidth()) {
         SettingsSectionCard(
             title = "Privacy",
             density = settings.interfaceDensity,
@@ -809,7 +901,7 @@ fun AboutSupportCategoryPage(
     onRequestResetAll: () -> Unit
 ) {
     val context = LocalContext.current
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.fillMaxWidth()) {
         AppUpdateSection(
             settings = settings,
             highlightedSettingId = highlightedSettingId,

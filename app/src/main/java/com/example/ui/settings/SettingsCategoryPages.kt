@@ -7,6 +7,11 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -51,8 +56,28 @@ import com.example.settings.PlaylistStartBehavior
 import com.example.settings.ReplayGainMode
 import com.example.settings.SettingsCategoryId
 import com.example.settings.UserSettings
+import com.example.ui.theme.LocalVelvetMotion
 import java.util.Locale
 import kotlin.math.roundToInt
+
+@Composable
+private fun SettingsConditionalBlock(
+    visible: Boolean,
+    content: @Composable () -> Unit
+) {
+    val motion = LocalVelvetMotion.current
+    if (motion.isLowEndDevice || motion.isReduced || motion.disableAnimations) {
+        if (visible) content()
+    } else {
+        AnimatedVisibility(
+            visible = visible,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
+        ) {
+            content()
+        }
+    }
+}
 
 @Composable
 fun GeneralCategoryPage(
@@ -61,7 +86,7 @@ fun GeneralCategoryPage(
     onUpdate: ((UserSettings) -> UserSettings) -> Unit,
     onRequestResetSection: (SettingsCategoryId) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.fillMaxWidth()) {
         SettingsSectionCard(
             title = "Language & Startup",
             density = settings.interfaceDensity,
@@ -143,7 +168,7 @@ fun PlaybackCategoryPage(
     onUpdate: ((UserSettings) -> UserSettings) -> Unit,
     onRequestResetSection: (SettingsCategoryId) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.fillMaxWidth()) {
         SettingsSectionCard(
             title = "General Playback & Queue",
             density = settings.interfaceDensity,
@@ -233,7 +258,7 @@ fun PlaybackCategoryPage(
                 },
                 highlightedSettingId = highlightedSettingId
             )
-            if (settings.crossfadeEnabled) {
+            SettingsConditionalBlock(visible = settings.crossfadeEnabled) {
                 SettingsSliderRow(
                     settingId = "crossfade_duration",
                     title = "Crossfade duration",
@@ -254,7 +279,7 @@ fun PlaybackCategoryPage(
                 onCheckedChange = { v -> onUpdate { it.copy(fadeInEnabled = v) } },
                 highlightedSettingId = highlightedSettingId
             )
-            if (settings.fadeInEnabled || settings.fadeOutEnabled) {
+            SettingsConditionalBlock(visible = settings.fadeInEnabled || settings.fadeOutEnabled) {
                 SettingsSliderRow(
                     settingId = "fade_duration",
                     title = "Fade duration",
@@ -355,7 +380,7 @@ fun AudioOutputCategoryPage(
     val activeDevice = outputDevices.firstOrNull { it.isUsbOrWired } ?: outputDevices.firstOrNull { it.isWireless } ?: outputDevices.firstOrNull()
     val hasUsbDac = outputDevices.any { it.typeLabel.contains("USB", ignoreCase = true) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.fillMaxWidth()) {
         SettingsSectionCard(
             title = "Audio Device & Hardware Status",
             density = settings.interfaceDensity,
@@ -440,7 +465,7 @@ fun EqualizerCategoryPage(
     onRequestResetSection: (SettingsCategoryId) -> Unit
 ) {
     val activePresetName = eqPresets.firstOrNull { it.id == eqState.activePresetId }?.name ?: "Custom"
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.fillMaxWidth()) {
         SettingsSectionCard(
             title = "Equalizer & Effects",
             density = settings.interfaceDensity,
@@ -503,7 +528,7 @@ fun AppearanceCategoryPage(
     onUpdate: ((UserSettings) -> UserSettings) -> Unit,
     onRequestResetSection: (SettingsCategoryId) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.fillMaxWidth()) {
         SettingsPreviewPanel(settings = settings)
 
         SettingsSectionCard(
@@ -626,7 +651,7 @@ fun AppearanceCategoryPage(
                 onCheckedChange = { v -> onUpdate { it.copy(followSystemFontScale = v) } },
                 highlightedSettingId = highlightedSettingId
             )
-            if (!settings.followSystemFontScale) {
+            SettingsConditionalBlock(visible = !settings.followSystemFontScale) {
                 SettingsSliderRow(
                     settingId = "custom_text_scale",
                     title = "In-app text scale",
@@ -675,7 +700,7 @@ fun ControlsShortcutsCategoryPage(
     onOpenShortcutEditor: () -> Unit,
     onRequestResetSection: (SettingsCategoryId) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.fillMaxWidth()) {
         SettingsSectionCard(
             title = "Touch, Gestures & Haptics",
             density = settings.interfaceDensity,
@@ -689,19 +714,21 @@ fun ControlsShortcutsCategoryPage(
                 onCheckedChange = { v -> onUpdate { it.copy(hapticsEnabled = v) } },
                 highlightedSettingId = highlightedSettingId
             )
-            if (settings.hapticsEnabled) {
-                SettingsSliderRow(
-                    settingId = "haptic_intensity",
-                    title = "Haptic feedback intensity",
-                    subtitle = "Scale pulse strength",
-                    value = settings.hapticIntensity,
-                    valueRange = 0.25f..1.0f,
-                    valueLabel = "${(settings.hapticIntensity * 100).roundToInt()}%",
-                    onValueChange = { v -> onUpdate { it.copy(hapticIntensity = v) } },
-                    highlightedSettingId = highlightedSettingId
-                )
-                TextButton(onClick = onPreviewHaptics) {
-                    Text("Test Haptic Pulse")
+            SettingsConditionalBlock(visible = settings.hapticsEnabled) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SettingsSliderRow(
+                        settingId = "haptic_intensity",
+                        title = "Haptic feedback intensity",
+                        subtitle = "Scale pulse strength",
+                        value = settings.hapticIntensity,
+                        valueRange = 0.25f..1.0f,
+                        valueLabel = "${(settings.hapticIntensity * 100).roundToInt()}%",
+                        onValueChange = { v -> onUpdate { it.copy(hapticIntensity = v) } },
+                        highlightedSettingId = highlightedSettingId
+                    )
+                    TextButton(onClick = onPreviewHaptics) {
+                        Text("Test Haptic Pulse")
+                    }
                 }
             }
             SettingsSwitchRow(
@@ -785,7 +812,7 @@ fun NotificationsBackgroundCategoryPage(
         onResult = { granted -> notifGranted = granted || MediaNotificationManager.hasNotificationPermission(context) }
     )
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp), modifier = Modifier.fillMaxWidth()) {
         SettingsSectionCard(
             title = "Media Notification & System Permissions",
             density = settings.interfaceDensity,

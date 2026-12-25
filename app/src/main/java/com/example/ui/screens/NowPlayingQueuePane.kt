@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
@@ -62,6 +64,8 @@ import com.example.ui.components.QueueItem
 import com.example.ui.components.VelvetSearchField
 import com.example.ui.components.VelvetStateCard
 import com.example.ui.theme.LocalVelvetMotion
+import com.example.ui.theme.VelvetShapes
+import com.example.ui.theme.velvetTextFieldColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Calendar
@@ -156,11 +160,18 @@ internal fun QueuePane(
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(
-                text = "${playbackState.queue.size} in queue",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f)
+            ) {
+                Text(
+                    text = "${playbackState.queue.size} in queue",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+            }
             Row {
                 IconButton(
                     onClick = {
@@ -213,7 +224,7 @@ internal fun QueuePane(
         val removed = recentlyRemoved
         if (removed != null) {
             Surface(
-                shape = MaterialTheme.shapes.medium,
+                shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.inverseSurface,
                 contentColor = MaterialTheme.colorScheme.inverseOnSurface,
                 modifier = Modifier
@@ -253,7 +264,7 @@ internal fun QueuePane(
             }
         } else if (savedBannerText != null) {
             Surface(
-                shape = MaterialTheme.shapes.medium,
+                shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier
@@ -428,6 +439,7 @@ internal fun QueuePane(
     if (showClearConfirmDialog) {
         AlertDialog(
             onDismissRequest = { showClearConfirmDialog = false },
+            shape = VelvetShapes.dialog,
             title = { Text("Clear playback queue?") },
             text = {
                 val count = playbackState.queue.size
@@ -467,6 +479,7 @@ internal fun QueuePane(
 
         AlertDialog(
             onDismissRequest = { showSaveDialog = false },
+            shape = VelvetShapes.dialog,
             title = { Text("Save Queue as Playlist") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -475,7 +488,8 @@ internal fun QueuePane(
                         onValueChange = { name = it },
                         label = { Text("Playlist Name") },
                         singleLine = true,
-                        shape = MaterialTheme.shapes.medium,
+                        shape = VelvetShapes.inputField,
+                        colors = velvetTextFieldColors(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("save_queue_name_input")
@@ -485,12 +499,14 @@ internal fun QueuePane(
                             FilterChip(
                                 selected = !saveUpNextOnly,
                                 onClick = { saveUpNextOnly = false },
+                                shape = CircleShape,
                                 label = { Text("All (${playbackState.queue.size})") },
                                 modifier = Modifier.minimumInteractiveComponentSize()
                             )
                             FilterChip(
                                 selected = saveUpNextOnly,
                                 onClick = { saveUpNextOnly = true },
+                                shape = CircleShape,
                                 label = { Text("Up next (${upNextTracks.size})") },
                                 modifier = Modifier.minimumInteractiveComponentSize()
                             )

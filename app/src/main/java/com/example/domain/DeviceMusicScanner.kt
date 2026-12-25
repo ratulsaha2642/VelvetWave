@@ -629,7 +629,13 @@ object DeviceMusicScanner {
                                     return@runCatching
                                 }
                                 when {
-                                    ext == "lrc" -> lrcMap[name.substringBeforeLast(".").lowercase()] = docUri
+                                    ext == "lrc" || ext == "txt" -> {
+                                        val key = name.substringBeforeLast(".").lowercase()
+                                        // Always prefer .lrc over .txt when both exist
+                                        if (ext == "lrc" || key !in lrcMap) {
+                                            lrcMap[key] = docUri
+                                        }
+                                    }
                                     AudioCodecCatalog.isSupportedAudioFile(name, mime) -> {
                                         audioDocs.add(Triple(name, docUri, folderLabel))
                                     }
@@ -656,8 +662,14 @@ object DeviceMusicScanner {
                 runCatching {
                     val raw = context.contentResolver.openInputStream(lrcUri)?.bufferedReader()?.use { it.readText() }
                     if (!raw.isNullOrBlank()) {
-                        val parsed = PlaylistCodec.parseLrc(track.id, raw)
-                        if (parsed.isNotEmpty()) lyricsByTrackId[track.id] = parsed
+                        val parsed = com.example.lyrics.LyricsParser.parse(
+                            rawText = raw,
+                            trackDurationMs = track.durationMs,
+                            distributePlainEvenly = true
+                        )
+                        if (parsed.lines.isNotEmpty()) {
+                            lyricsByTrackId[track.id] = com.example.lyrics.LyricsParser.toEntities(track.id, parsed.lines)
+                        }
                     }
                 }
             }

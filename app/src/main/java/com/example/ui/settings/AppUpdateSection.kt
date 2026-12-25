@@ -44,6 +44,7 @@ import com.example.settings.AppReleaseInfo
 import com.example.settings.AppUpdateChecker
 import com.example.settings.UpdateCheckResult
 import com.example.settings.UserSettings
+import com.example.ui.theme.VelvetShapes
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -173,6 +174,7 @@ private fun UpdateAvailableDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = VelvetShapes.dialog,
         icon = {
             Icon(
                 imageVector = Icons.Filled.CloudDownload,

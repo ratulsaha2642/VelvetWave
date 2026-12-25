@@ -105,7 +105,9 @@ object VelvetShapes {
     val squircleArtwork: Shape = RoundedCornerShape(14.dp)
     val heroArtwork: Shape = RoundedCornerShape(24.dp)
     val chip: Shape = RoundedCornerShape(50)
-    val searchField: Shape = RoundedCornerShape(20.dp)
+    val searchField: Shape = CircleShape
+    val inputField: Shape = RoundedCornerShape(16.dp)
+    val dialog: Shape = RoundedCornerShape(28.dp)
     val sheet: Shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 }
 

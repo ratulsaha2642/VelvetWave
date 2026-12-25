@@ -12,6 +12,7 @@ import com.example.data.local.VelvetWaveDatabase
 import com.example.domain.AlbumPaletteExtractor
 import com.example.domain.DevicePerformanceManager
 import com.example.domain.DevicePerformanceProfile
+import com.example.lyrics.LyricsDiscoveryEngine
 import com.example.player.AudioDeviceMonitor
 import com.example.player.AudioEffectsManager
 import com.example.player.HapticEngine
@@ -30,6 +31,7 @@ class VelvetWaveApp : Application(), ImageLoaderFactory {
     val audioEffectsManager by lazy { AudioEffectsManager() }
     val audioDeviceMonitor by lazy { AudioDeviceMonitor(this) }
     val hapticEngine by lazy { HapticEngine(this) }
+    val lyricsDiscoveryEngine by lazy { LyricsDiscoveryEngine(this) }
     @Volatile
     private var playbackControllerInitialized = false
 

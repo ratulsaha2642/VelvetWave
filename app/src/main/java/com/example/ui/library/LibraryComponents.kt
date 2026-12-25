@@ -93,6 +93,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import com.example.ui.theme.VelvetShapes
+import com.example.ui.theme.velvetSearchFieldColors
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.TrackEntity
@@ -372,7 +374,8 @@ fun LibraryUnifiedSearchField(
                 }
             },
             singleLine = true,
-            shape = MaterialTheme.shapes.large,
+            shape = VelvetShapes.searchField,
+            colors = velvetSearchFieldColors(),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("library_search_input")
@@ -387,6 +390,7 @@ fun LibraryUnifiedSearchField(
                 items(recentSearches) { recent ->
                     FilterChip(
                         selected = false,
+                        shape = VelvetShapes.chip,
                         onClick = { onSelectRecent(recent) },
                         label = { Text(recent, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     )
@@ -878,81 +882,76 @@ fun LibraryEmptyLibraryState(
     onPickFiles: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Box(
-        contentAlignment = Alignment.Center,
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier
-            .fillMaxSize()
-            .padding(24.dp)
+            .fillMaxWidth()
+            .padding(vertical = 12.dp)
             .testTag("library_empty_state")
     ) {
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier.fillMaxWidth()
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(20.dp)
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.padding(24.dp)
+            Icon(
+                imageVector = Icons.Filled.LibraryMusic,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(44.dp)
+            )
+            Text(
+                text = stringResource(
+                    if (hasAudioPermission) R.string.library_empty_title
+                    else R.string.library_permission_title
+                ),
+                style = MaterialTheme.typography.titleLarge,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = stringResource(
+                    if (hasAudioPermission) R.string.library_empty_subtitle
+                    else R.string.library_permission_subtitle
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(4.dp))
+            Button(
+                onClick = onGrantOrScan,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .minimumInteractiveComponentSize()
+                    .testTag("library_empty_primary_action")
             ) {
-                Icon(
-                    imageVector = Icons.Filled.LibraryMusic,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(44.dp)
-                )
                 Text(
                     text = stringResource(
-                        if (hasAudioPermission) R.string.library_empty_title
-                        else R.string.library_permission_title
-                    ),
-                    style = MaterialTheme.typography.titleLarge,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = stringResource(
-                        if (hasAudioPermission) R.string.library_empty_subtitle
-                        else R.string.library_permission_subtitle
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(4.dp))
-                Button(
-                    onClick = onGrantOrScan,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
-                        .testTag("library_empty_primary_action")
-                ) {
-                    Text(
-                        text = stringResource(
-                            if (hasAudioPermission) R.string.action_scan_device
-                            else R.string.library_grant_permission
-                        )
+                        if (hasAudioPermission) R.string.action_scan_device
+                        else R.string.library_grant_permission
                     )
-                }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                FilledTonalButton(
+                    onClick = onPickFolder,
+                    modifier = Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
                 ) {
-                    FilledTonalButton(
-                        onClick = onPickFolder,
-                        modifier = Modifier
-                            .weight(1f)
-                            .minimumInteractiveComponentSize()
-                    ) {
-                        Text(stringResource(R.string.action_pick_folder), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    OutlinedButton(
-                        onClick = onPickFiles,
-                        modifier = Modifier
-                            .weight(1f)
-                            .minimumInteractiveComponentSize()
-                    ) {
-                        Text(stringResource(R.string.action_pick_files), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+                    Text(stringResource(R.string.action_pick_folder), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                OutlinedButton(
+                    onClick = onPickFiles,
+                    modifier = Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                ) {
+                    Text(stringResource(R.string.action_pick_files), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -970,8 +969,8 @@ fun LibraryEmptySectionState(
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
-            .fillMaxSize()
-            .padding(24.dp)
+            .fillMaxWidth()
+            .padding(vertical = 32.dp, horizontal = 24.dp)
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,

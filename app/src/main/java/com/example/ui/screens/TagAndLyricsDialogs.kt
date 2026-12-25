@@ -58,6 +58,7 @@ import com.example.ui.theme.LocalVelvetSemanticColors
 import com.example.ui.theme.LocalVelvetSpacing
 import com.example.ui.theme.VelvetShapes
 import com.example.ui.theme.velvetSwitchColors
+import com.example.ui.theme.velvetTextFieldColors
 
 @Composable
 fun TrackTagEditorSheet(
@@ -203,7 +204,8 @@ fun TrackTagEditorSheet(
             onValueChange = { title = it },
             label = { Text("Title") },
             singleLine = true,
-            shape = MaterialTheme.shapes.medium,
+            shape = VelvetShapes.inputField,
+            colors = velvetTextFieldColors(),
             modifier = Modifier.fillMaxWidth().testTag("tag_title_input")
         )
         OutlinedTextField(
@@ -211,7 +213,8 @@ fun TrackTagEditorSheet(
             onValueChange = { artist = it },
             label = { Text("Artist") },
             singleLine = true,
-            shape = MaterialTheme.shapes.medium,
+            shape = VelvetShapes.inputField,
+            colors = velvetTextFieldColors(),
             modifier = Modifier.fillMaxWidth()
         )
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm), modifier = Modifier.fillMaxWidth()) {
@@ -220,7 +223,8 @@ fun TrackTagEditorSheet(
                 onValueChange = { album = it },
                 label = { Text("Album") },
                 singleLine = true,
-                shape = MaterialTheme.shapes.medium,
+                shape = VelvetShapes.inputField,
+                colors = velvetTextFieldColors(),
                 modifier = Modifier.weight(1f)
             )
             OutlinedTextField(
@@ -228,7 +232,8 @@ fun TrackTagEditorSheet(
                 onValueChange = { albumArtist = it },
                 label = { Text("Album Artist") },
                 singleLine = true,
-                shape = MaterialTheme.shapes.medium,
+                shape = VelvetShapes.inputField,
+                colors = velvetTextFieldColors(),
                 modifier = Modifier.weight(1f)
             )
         }
@@ -238,7 +243,8 @@ fun TrackTagEditorSheet(
                 onValueChange = { genre = it },
                 label = { Text("Genre") },
                 singleLine = true,
-                shape = MaterialTheme.shapes.medium,
+                shape = VelvetShapes.inputField,
+                colors = velvetTextFieldColors(),
                 modifier = Modifier.weight(1f)
             )
             OutlinedTextField(
@@ -246,7 +252,8 @@ fun TrackTagEditorSheet(
                 onValueChange = { composer = it },
                 label = { Text("Composer") },
                 singleLine = true,
-                shape = MaterialTheme.shapes.medium,
+                shape = VelvetShapes.inputField,
+                colors = velvetTextFieldColors(),
                 modifier = Modifier.weight(1f)
             )
         }
@@ -256,7 +263,8 @@ fun TrackTagEditorSheet(
                 onValueChange = { yearStr = it.filter(Char::isDigit).take(4) },
                 label = { Text("Year") },
                 singleLine = true,
-                shape = MaterialTheme.shapes.medium,
+                shape = VelvetShapes.inputField,
+                colors = velvetTextFieldColors(),
                 modifier = Modifier.weight(1f)
             )
             OutlinedTextField(
@@ -264,7 +272,8 @@ fun TrackTagEditorSheet(
                 onValueChange = { trackNumStr = it.filter(Char::isDigit).take(3) },
                 label = { Text("Track #") },
                 singleLine = true,
-                shape = MaterialTheme.shapes.medium,
+                shape = VelvetShapes.inputField,
+                colors = velvetTextFieldColors(),
                 modifier = Modifier.weight(1f)
             )
             OutlinedTextField(
@@ -272,7 +281,8 @@ fun TrackTagEditorSheet(
                 onValueChange = { discNumStr = it.filter(Char::isDigit).take(2) },
                 label = { Text("Disc") },
                 singleLine = true,
-                shape = MaterialTheme.shapes.medium,
+                shape = VelvetShapes.inputField,
+                colors = velvetTextFieldColors(),
                 modifier = Modifier.weight(1f)
             )
             OutlinedTextField(
@@ -280,7 +290,8 @@ fun TrackTagEditorSheet(
                 onValueChange = { bpmStr = it.filter(Char::isDigit).take(3) },
                 label = { Text("BPM") },
                 singleLine = true,
-                shape = MaterialTheme.shapes.medium,
+                shape = VelvetShapes.inputField,
+                colors = velvetTextFieldColors(),
                 modifier = Modifier.weight(1f)
             )
         }
@@ -289,7 +300,8 @@ fun TrackTagEditorSheet(
             onValueChange = { comment = it },
             label = { Text("Notes / Comment") },
             maxLines = 2,
-            shape = MaterialTheme.shapes.medium,
+            shape = VelvetShapes.inputField,
+            colors = velvetTextFieldColors(),
             modifier = Modifier.fillMaxWidth()
         )
         Text(
@@ -340,6 +352,7 @@ fun TrackTagEditorSheet(
     if (showRemoveConfirm) {
         AlertDialog(
             onDismissRequest = { showRemoveConfirm = false },
+            shape = VelvetShapes.dialog,
             title = { Text("Remove from Library?") },
             text = { Text("Removes \"${track.title}\" from VelvetWave's database without deleting the audio file on your device.") },
             confirmButton = {
@@ -369,6 +382,7 @@ fun EditLyricsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = VelvetShapes.dialog,
         title = { Text("Edit Lyrics • $trackTitle") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -382,7 +396,8 @@ fun EditLyricsDialog(
                     onValueChange = { rawText = it },
                     minLines = 6,
                     maxLines = 12,
-                    shape = MaterialTheme.shapes.medium,
+                    shape = VelvetShapes.inputField,
+                    colors = velvetTextFieldColors(),
                     modifier = Modifier.fillMaxWidth().testTag("lyrics_editor_input")
                 )
             }
@@ -425,6 +440,7 @@ fun SmartPlaylistBuilderDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = VelvetShapes.dialog,
         title = { Text("New Smart Playlist") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -433,7 +449,8 @@ fun SmartPlaylistBuilderDialog(
                     onValueChange = { name = it },
                     label = { Text("Smart Playlist Name") },
                     singleLine = true,
-                    shape = MaterialTheme.shapes.medium,
+                    shape = VelvetShapes.inputField,
+                    colors = velvetTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -461,7 +478,8 @@ fun SmartPlaylistBuilderDialog(
                             )
                         },
                         singleLine = true,
-                        shape = MaterialTheme.shapes.medium,
+                        shape = VelvetShapes.inputField,
+                        colors = velvetTextFieldColors(),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }

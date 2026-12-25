@@ -14,9 +14,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.SliderColors
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SwitchColors
 import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -588,6 +592,70 @@ fun velvetSwitchColors(): SwitchColors {
         disabledUncheckedThumbColor = scheme.onSurface.copy(alpha = 0.34f),
         disabledUncheckedTrackColor = scheme.onSurface.copy(alpha = 0.08f),
         disabledUncheckedBorderColor = scheme.onSurface.copy(alpha = 0.22f)
+    )
+}
+
+/**
+ * Consistent Material 3 Expressive slider styling across Settings, Equalizer,
+ * Audio tuning sheets, and playback controls.
+ */
+@Composable
+fun velvetSliderColors(): SliderColors {
+    val scheme = MaterialTheme.colorScheme
+    return SliderDefaults.colors(
+        thumbColor = scheme.primary,
+        activeTrackColor = scheme.primary,
+        inactiveTrackColor = scheme.surfaceContainerHighest,
+        activeTickColor = scheme.onPrimary.copy(alpha = 0.55f),
+        inactiveTickColor = scheme.onSurfaceVariant.copy(alpha = 0.45f),
+        disabledThumbColor = scheme.onSurface.copy(alpha = 0.38f),
+        disabledActiveTrackColor = scheme.onSurface.copy(alpha = 0.24f),
+        disabledInactiveTrackColor = scheme.onSurface.copy(alpha = 0.12f)
+    )
+}
+
+/**
+ * Borderless tonal pill search field colors matching Android 16–17 Settings
+ * across Home, Library, and Settings search bars.
+ */
+@Composable
+fun velvetSearchFieldColors(): TextFieldColors {
+    val scheme = MaterialTheme.colorScheme
+    return OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = scheme.surfaceContainerHigh,
+        unfocusedContainerColor = scheme.surfaceContainerHigh,
+        disabledContainerColor = scheme.surfaceContainerHigh.copy(alpha = 0.6f),
+        focusedBorderColor = Color.Transparent,
+        unfocusedBorderColor = Color.Transparent,
+        disabledBorderColor = Color.Transparent,
+        focusedTextColor = scheme.onSurface,
+        unfocusedTextColor = scheme.onSurface,
+        cursorColor = scheme.primary,
+        focusedLeadingIconColor = scheme.onSurfaceVariant,
+        unfocusedLeadingIconColor = scheme.onSurfaceVariant,
+        focusedTrailingIconColor = scheme.onSurfaceVariant,
+        unfocusedTrailingIconColor = scheme.onSurfaceVariant,
+        focusedPlaceholderColor = scheme.onSurfaceVariant,
+        unfocusedPlaceholderColor = scheme.onSurfaceVariant
+    )
+}
+
+/**
+ * Consistent Material 3 Expressive outlined text field colors for dialogs and forms.
+ */
+@Composable
+fun velvetTextFieldColors(): TextFieldColors {
+    val scheme = MaterialTheme.colorScheme
+    return OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = scheme.primary,
+        unfocusedBorderColor = scheme.outlineVariant,
+        focusedLabelColor = scheme.primary,
+        unfocusedLabelColor = scheme.onSurfaceVariant,
+        cursorColor = scheme.primary,
+        focusedTextColor = scheme.onSurface,
+        unfocusedTextColor = scheme.onSurface,
+        focusedContainerColor = scheme.surfaceContainerLow,
+        unfocusedContainerColor = scheme.surfaceContainerLow
     )
 }
 

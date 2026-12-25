@@ -39,6 +39,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -79,7 +80,9 @@ import com.example.settings.DeviceAudioProfile
 import com.example.ui.components.VelvetBottomSheetHeader
 import com.example.ui.theme.LocalVelvetSpacing
 import com.example.ui.theme.VelvetShapes
+import com.example.ui.theme.velvetSliderColors
 import com.example.ui.theme.velvetSwitchColors
+import com.example.ui.theme.velvetTextFieldColors
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -353,6 +356,7 @@ fun EqualizerSheet(
         var presetName by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showSaveDialog = false },
+            shape = VelvetShapes.dialog,
             title = { Text("Save Equalizer Preset") },
             text = {
                 OutlinedTextField(
@@ -360,7 +364,8 @@ fun EqualizerSheet(
                     onValueChange = { presetName = it },
                     label = { Text("Preset Name") },
                     singleLine = true,
-                    shape = MaterialTheme.shapes.medium,
+                    shape = VelvetShapes.inputField,
+                    colors = velvetTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
             },
@@ -384,6 +389,7 @@ fun EqualizerSheet(
         var nextName by remember(pendingRename.id) { mutableStateOf(pendingRename.name) }
         AlertDialog(
             onDismissRequest = { renamingPreset = null },
+            shape = VelvetShapes.dialog,
             title = { Text("Rename Preset") },
             text = {
                 OutlinedTextField(
@@ -391,7 +397,8 @@ fun EqualizerSheet(
                     onValueChange = { nextName = it },
                     label = { Text("Preset Name") },
                     singleLine = true,
-                    shape = MaterialTheme.shapes.medium,
+                    shape = VelvetShapes.inputField,
+                    colors = velvetTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
             },
@@ -595,6 +602,7 @@ private fun EffectSliderRow(
             onValueChange = onValueChange,
             valueRange = valueRange,
             enabled = enabled,
+            colors = velvetSliderColors(),
             modifier = Modifier.testTag(testTag)
         )
     }
@@ -635,69 +643,68 @@ private fun DeviceEqProfileCard(
         else -> "No profile saved for this output yet"
     }
 
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
             .fillMaxWidth()
+            .padding(vertical = 4.dp)
             .testTag("eq_device_profile_card")
     ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(14.dp)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(
-                    imageVector = deviceIcon,
-                    contentDescription = activeDeviceLabel,
-                    tint = MaterialTheme.colorScheme.primary
+            Icon(
+                imageVector = deviceIcon,
+                contentDescription = activeDeviceLabel,
+                tint = MaterialTheme.colorScheme.primary
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = activeDeviceLabel,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = activeDeviceLabel,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = statusText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (ecoMode) {
-                            MaterialTheme.colorScheme.tertiary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        }
-                    )
-                }
-            }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                FilledTonalButton(
-                    onClick = onSaveDeviceProfile,
-                    shape = VelvetShapes.pill,
-                    modifier = Modifier
-                        .weight(1f)
-                        .minimumInteractiveComponentSize()
-                        .testTag("eq_save_device_profile_button")
-                ) {
-                    Text(if (matchedSpecifically) "Update Device EQ" else "Save for This Device")
-                }
-                if (matchedSpecifically) {
-                    TextButton(
-                        onClick = onRemoveDeviceProfile,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("eq_remove_device_profile_button")
-                    ) {
-                        Text("Reset")
+                Text(
+                    text = statusText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (ecoMode) {
+                        MaterialTheme.colorScheme.tertiary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
                     }
+                )
+            }
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            FilledTonalButton(
+                onClick = onSaveDeviceProfile,
+                shape = VelvetShapes.pill,
+                modifier = Modifier
+                    .weight(1f)
+                    .minimumInteractiveComponentSize()
+                    .testTag("eq_save_device_profile_button")
+            ) {
+                Text(if (matchedSpecifically) "Update Device EQ" else "Save for This Device")
+            }
+            if (matchedSpecifically) {
+                TextButton(
+                    onClick = onRemoveDeviceProfile,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("eq_remove_device_profile_button")
+                ) {
+                    Text("Reset")
                 }
             }
         }
+        HorizontalDivider(
+            modifier = Modifier.padding(top = 4.dp),
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+        )
     }
 }

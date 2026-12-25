@@ -1,9 +1,13 @@
 package com.example
 
 import android.content.Context
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
@@ -214,6 +218,7 @@ class SettingsSystemTest {
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("slider_crossfade_duration"))
         composeRule.onNodeWithTag("slider_crossfade_duration").assertIsDisplayed()
 
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasTestTag("settings_back_button"))
         composeRule.onNodeWithTag("settings_back_button").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("settings_band_compact_home").assertIsDisplayed()
@@ -250,8 +255,35 @@ class SettingsSystemTest {
 
     @Test
     @Config(qualifiers = "w700dp-h900dp")
-    fun `medium width band renders side-by-side compact rail and detail`() {
-        renderAdaptiveScreenAndAssertBand("settings_band_medium")
+    fun `medium width band renders single column layout with subpage navigation`() {
+        composeRule.setContent {
+            VelvetWaveTheme {
+                SettingsScreen(
+                    settings = UserSettings(),
+                    tracks = TestFixtures.sampleTracks(),
+                    eqState = EqualizerState(),
+                    signalPath = null,
+                    systemPowerSaver = false,
+                    hasAudioPermission = false,
+                    onRequestAudioPermission = {},
+                    onScanDeviceAudio = {},
+                    onOpenEqualizer = {}
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_band_medium").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_band_medium_home").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_detail_list").assertDoesNotExist()
+        composeRule.onNodeWithTag("settings_search_input").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("settings_cat_playback").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_band_medium_detail").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_detail_title").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_back_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_band_medium_home").assertIsDisplayed()
     }
 
     @Test
@@ -293,5 +325,92 @@ class SettingsSystemTest {
         composeRule.onNodeWithTag("settings_search_input").assertIsDisplayed()
         composeRule.onNodeWithTag("settings_detail_list").assertIsDisplayed()
         composeRule.onNodeWithTag("settings_detail_title").assertIsDisplayed()
+    }
+
+    @Test
+    fun `compact home keeps sticky top app bar fixed while scrolling categories above bottom bar`() {
+        composeRule.setContent {
+            VelvetWaveTheme {
+                VelvetWaveNavChromeScaffold(
+                    selectedRouteKey = "settings",
+                    playbackState = com.example.data.model.PlayerPlaybackState()
+                ) { _, floatingBarPadding ->
+                    SettingsScreen(
+                        settings = UserSettings(),
+                        tracks = TestFixtures.sampleTracks(),
+                        eqState = EqualizerState(),
+                        signalPath = null,
+                        systemPowerSaver = true,
+                        hasAudioPermission = false,
+                        onRequestAudioPermission = {},
+                        onScanDeviceAudio = {},
+                        onOpenEqualizer = {},
+                        extraBottomPadding = floatingBarPadding
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        val initialBottomBarBounds = composeRule.onNodeWithTag("primary_bottom_bar").fetchSemanticsNode().boundsInRoot
+        composeRule.onNodeWithTag("settings_home_topbar").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("settings_band_compact_home")
+            .performScrollToNode(hasTestTag("settings_cat_about_support"))
+        composeRule.waitForIdle()
+
+        val afterBottomBarBounds = composeRule.onNodeWithTag("primary_bottom_bar").fetchSemanticsNode().boundsInRoot
+        val lastItemNode = composeRule.onNodeWithTag("settings_cat_about_support")
+        lastItemNode.assertIsDisplayed()
+        val lastItemBounds = lastItemNode.fetchSemanticsNode().boundsInRoot
+
+        val topBarStillVisible = composeRule.onAllNodes(hasTestTag("settings_home_topbar"))
+            .fetchSemanticsNodes()
+            .isNotEmpty()
+        assertTrue(
+            "Expected Settings top header to scroll away above the viewport",
+            !topBarStillVisible
+        )
+        assertEquals(initialBottomBarBounds, afterBottomBarBounds)
+        assertTrue(
+            "Expected last category bottom (${lastItemBounds.bottom}) <= bottom bar top (${afterBottomBarBounds.top})",
+            lastItemBounds.bottom <= afterBottomBarBounds.top + 1f
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w1200dp-h900dp")
+    fun `resizing from single column to two pane preserves selected category`() {
+        var boxWidth by mutableStateOf(700.dp)
+        composeRule.setContent {
+            VelvetWaveTheme {
+                Box(modifier = Modifier.requiredWidth(boxWidth)) {
+                    SettingsScreen(
+                        settings = UserSettings(),
+                        tracks = TestFixtures.sampleTracks(),
+                        eqState = EqualizerState(),
+                        signalPath = null,
+                        systemPowerSaver = false,
+                        hasAudioPermission = false,
+                        onRequestAudioPermission = {},
+                        onScanDeviceAudio = {},
+                        onOpenEqualizer = {}
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_band_medium_home").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_cat_playback").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_band_medium_detail").assertIsDisplayed()
+        composeRule.onNodeWithText("Playback").assertIsDisplayed()
+
+        boxWidth = 1000.dp
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_band_expanded").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_detail_title").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_detail_list")
+            .performScrollToNode(hasTestTag("switch_crossfade_enabled"))
+        composeRule.onNodeWithTag("switch_crossfade_enabled").assertIsDisplayed()
     }
 }

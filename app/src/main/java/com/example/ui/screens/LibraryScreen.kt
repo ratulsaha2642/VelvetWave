@@ -10,18 +10,17 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.ActivityCompat
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -40,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -68,13 +68,11 @@ import com.example.library.PlaylistSortOption
 import com.example.library.SongFilterState
 import com.example.library.SongsLayoutMode
 import com.example.settings.UserSettings
-import com.example.ui.library.AlbumsCategoryPane
-import com.example.ui.library.ArtistsCategoryPane
+import com.example.ui.library.AlphabetFastScroller
+import com.example.ui.library.AlphabetIndexData
 import com.example.ui.library.BatchPlaylistPickerDialog
 import com.example.ui.library.ConfirmDeletePlaylistDialog
 import com.example.ui.library.ConfirmRemoveTracksDialog
-import com.example.ui.library.FoldersCategoryPane
-import com.example.ui.library.GenresCategoryPane
 import com.example.ui.library.LibraryCategoryRail
 import com.example.ui.library.LibraryCategoryTabBar
 import com.example.ui.library.LibraryContentHeader
@@ -85,11 +83,19 @@ import com.example.ui.library.LibraryScanningBanner
 import com.example.ui.library.LibrarySortSheetContent
 import com.example.ui.library.LibraryTopAppHeader
 import com.example.ui.library.LibraryUnifiedSearchField
-import com.example.ui.library.PlaylistsCategoryPane
-import com.example.ui.library.SongsCategoryPane
 import com.example.ui.library.SongsFilterSheetContent
 import com.example.ui.library.TrackTechnicalDetailsSheet
-import com.example.ui.library.UnifiedSearchResultsPane
+import com.example.ui.library.albumsCategoryItems
+import com.example.ui.library.artistsCategoryItems
+import com.example.ui.library.buildAlphabetGridRowIndex
+import com.example.ui.library.buildAlphabetIndex
+import com.example.ui.library.foldersCategoryItems
+import com.example.ui.library.genresCategoryItems
+import com.example.ui.library.playlistsCategoryItems
+import com.example.ui.library.songsCategoryItems
+import com.example.ui.library.unifiedSearchResultItems
+import com.example.ui.theme.VelvetShapes
+import com.example.ui.theme.velvetTextFieldColors
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -326,6 +332,11 @@ fun LibraryScreen(
         filteredSongs.filter { it.id in selectedTrackIds }
     }
 
+    val mainListState = rememberLazyListState()
+    val visibleSmartPlaylists = remember(smartPlaylists) {
+        LibraryGroupingEngine.visibleSmartPlaylists(smartPlaylists)
+    }
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
@@ -333,6 +344,82 @@ fun LibraryScreen(
     ) {
         val widthBand = LibraryWidthBand.fromWidthDp(maxWidth.value.toInt())
         val showRail = widthBand >= LibraryWidthBand.EXPANDED
+        val availableContentWidthDp = (maxWidth.value - (if (showRail) 80f else 0f) - 40f).coerceIn(152f, 920f)
+        val albumGridColumns = ((availableContentWidthDp + 12f) / (152f + 12f)).toInt().coerceAtLeast(1)
+        val genreGridColumns = ((availableContentWidthDp + 10f) / (152f + 10f)).toInt().coerceAtLeast(1)
+        val albumRows = remember(albums, albumGridColumns) { albums.chunked(albumGridColumns) }
+        val genreRows = remember(genres, genreGridColumns) { genres.chunked(genreGridColumns) }
+
+        val isSearching = debouncedQuery.isNotBlank()
+        val isEmptyLibrary = tracks.isEmpty() && activeTab != LibraryFilterTab.PLAYLISTS
+        val showTabBar = !showRail && !isSearching
+        val baseHeaderCount = 2 + (if (isScanning) 1 else 0) + (if (showTabBar) 1 else 0)
+        val contentHeaderIndexOffset = baseHeaderCount + 1
+
+        val alphaIndex = remember(
+            isSearching,
+            isEmptyLibrary,
+            activeTab,
+            filteredSongs,
+            sortOption,
+            selectionMode,
+            albums,
+            albumSort,
+            albumsLayoutMode,
+            albumGridColumns,
+            artists,
+            artistSort,
+            contentHeaderIndexOffset
+        ) {
+            if (isSearching || isEmptyLibrary) {
+                AlphabetIndexData(emptyList(), emptyMap())
+            } else {
+                when (activeTab) {
+                    LibraryFilterTab.TRACKS -> {
+                        val isAlphaSorted = sortOption == LibrarySortOption.TITLE_ASC ||
+                            sortOption == LibrarySortOption.ARTIST_ASC ||
+                            sortOption == LibrarySortOption.ALBUM_ASC
+                        if (!isAlphaSorted || filteredSongs.size < 8) {
+                            AlphabetIndexData(emptyList(), emptyMap())
+                        } else {
+                            val labels = when (sortOption) {
+                                LibrarySortOption.ARTIST_ASC -> filteredSongs.map { it.artist }
+                                LibrarySortOption.ALBUM_ASC -> filteredSongs.map { it.album }
+                                else -> filteredSongs.map { it.title }
+                            }
+                            val songsStartOffset = contentHeaderIndexOffset + 1 + (if (!selectionMode) 1 else 0)
+                            buildAlphabetIndex(labels, itemIndexOffset = songsStartOffset)
+                        }
+                    }
+
+                    LibraryFilterTab.ALBUMS -> {
+                        val isAlphaSorted = albumSort == AlbumSortOption.TITLE_ASC || albumSort == AlbumSortOption.ARTIST_ASC
+                        if (!isAlphaSorted || albums.size < 8) {
+                            AlphabetIndexData(emptyList(), emptyMap())
+                        } else {
+                            val labels = if (albumSort == AlbumSortOption.ARTIST_ASC) albums.map { it.artist } else albums.map { it.name }
+                            if (albumsLayoutMode == CollectionLayoutMode.GRID) {
+                                buildAlphabetGridRowIndex(labels, columnCount = albumGridColumns, itemIndexOffset = contentHeaderIndexOffset)
+                            } else {
+                                buildAlphabetIndex(labels, itemIndexOffset = contentHeaderIndexOffset)
+                            }
+                        }
+                    }
+
+                    LibraryFilterTab.ARTISTS -> {
+                        if (artistSort != ArtistSortOption.NAME_ASC || artists.size < 8) {
+                            AlphabetIndexData(emptyList(), emptyMap())
+                        } else {
+                            buildAlphabetIndex(artists.map { it.name }, itemIndexOffset = contentHeaderIndexOffset)
+                        }
+                    }
+
+                    else -> AlphabetIndexData(emptyList(), emptyMap())
+                }
+            }
+        }
+        val showScroller = alphaIndex.sections.size >= 2
+        val scrollerEndPadding = if (showScroller) 30.dp else 0.dp
 
         Row(modifier = Modifier.fillMaxSize()) {
             if (showRail) {
@@ -344,114 +431,132 @@ fun LibraryScreen(
             }
 
             Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                Column(
+                val listTestTag = if (isSearching && unifiedSearchResults.totalMatches > 0) {
+                    "library_unified_search_results"
+                } else {
+                    "library_main_list"
+                }
+
+                LazyColumn(
+                    state = mainListState,
+                    contentPadding = PaddingValues(
+                        start = 20.dp,
+                        end = 20.dp,
+                        top = 16.dp,
+                        bottom = 24.dp + extraBottomPadding
+                    ),
                     modifier = Modifier
                         .widthIn(max = 960.dp)
                         .align(Alignment.TopCenter)
                         .fillMaxSize()
-                        .padding(horizontal = 20.dp)
+                        .testTag(listTestTag)
                 ) {
-                    Spacer(Modifier.height(14.dp))
-
-                    if (selectionMode) {
-                        LibraryMultiSelectTopBar(
-                            selectedCount = selectedTracks.size,
-                            allSelected = filteredSongs.isNotEmpty() && selectedTracks.size == filteredSongs.size,
-                            onClose = {
-                                selectionMode = false
-                                selectedTrackIds = emptySet()
-                            },
-                            onToggleSelectAll = {
-                                selectedTrackIds = if (selectedTracks.size == filteredSongs.size) emptySet()
-                                else filteredSongs.map { it.id }.toSet()
-                            },
-                            onPlaySelected = {
-                                if (selectedTracks.isNotEmpty()) {
-                                    onPlayQueue(selectedTracks, 0)
-                                    selectionMode = false
-                                    selectedTrackIds = emptySet()
-                                }
-                            },
-                            onPlayNextSelected = {
-                                onPlayTracksNext(selectedTracks)
-                                selectionMode = false
-                                selectedTrackIds = emptySet()
-                            },
-                            onAddSelectedToQueue = {
-                                onAddTracksToQueue(selectedTracks)
-                                selectionMode = false
-                                selectedTrackIds = emptySet()
-                            },
-                            onAddSelectedToPlaylist = {
-                                tracksForPlaylistPicker = selectedTracks
-                            },
-                            onFavoriteSelected = {
-                                onSetTracksFavorite(selectedTracks, true)
-                                selectionMode = false
-                                selectedTrackIds = emptySet()
-                            },
-                            onRemoveSelectedFromLibrary = {
-                                tracksPendingRemoval = selectedTracks
+                    item(key = "library_top_header", contentType = "top_header") {
+                        Box(modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+                            if (selectionMode) {
+                                LibraryMultiSelectTopBar(
+                                    selectedCount = selectedTracks.size,
+                                    allSelected = filteredSongs.isNotEmpty() && selectedTracks.size == filteredSongs.size,
+                                    onClose = {
+                                        selectionMode = false
+                                        selectedTrackIds = emptySet()
+                                    },
+                                    onToggleSelectAll = {
+                                        selectedTrackIds = if (selectedTracks.size == filteredSongs.size) emptySet()
+                                        else filteredSongs.map { it.id }.toSet()
+                                    },
+                                    onPlaySelected = {
+                                        if (selectedTracks.isNotEmpty()) {
+                                            onPlayQueue(selectedTracks, 0)
+                                            selectionMode = false
+                                            selectedTrackIds = emptySet()
+                                        }
+                                    },
+                                    onPlayNextSelected = {
+                                        onPlayTracksNext(selectedTracks)
+                                        selectionMode = false
+                                        selectedTrackIds = emptySet()
+                                    },
+                                    onAddSelectedToQueue = {
+                                        onAddTracksToQueue(selectedTracks)
+                                        selectionMode = false
+                                        selectedTrackIds = emptySet()
+                                    },
+                                    onAddSelectedToPlaylist = {
+                                        tracksForPlaylistPicker = selectedTracks
+                                    },
+                                    onFavoriteSelected = {
+                                        onSetTracksFavorite(selectedTracks, true)
+                                        selectionMode = false
+                                        selectedTrackIds = emptySet()
+                                    },
+                                    onRemoveSelectedFromLibrary = {
+                                        tracksPendingRemoval = selectedTracks
+                                    }
+                                )
+                            } else {
+                                LibraryTopAppHeader(
+                                    hasAudioPermission = hasEffectiveAudioAccess,
+                                    onOpenSortSheet = { showSortSheet = true },
+                                    onScanOrRequestPermission = ::triggerScanOrPermission,
+                                    onPickFolder = { folderPicker.launch(null) },
+                                    onPickFiles = { audioPicker.launch(AudioCodecCatalog.PICKER_MIME_TYPES) },
+                                    onImportPlaylist = {
+                                        playlistImporter.launch(arrayOf("audio/x-mpegurl", "audio/mpegurl", "application/json", "text/plain", "*/*"))
+                                    },
+                                    onEnterSelectionMode = if (activeTab == LibraryFilterTab.TRACKS && filteredSongs.isNotEmpty()) {
+                                        {
+                                            selectionMode = true
+                                            selectedTrackIds = emptySet()
+                                        }
+                                    } else null
+                                )
                             }
-                        )
-                    } else {
-                        LibraryTopAppHeader(
-                            hasAudioPermission = hasEffectiveAudioAccess,
-                            onOpenSortSheet = { showSortSheet = true },
-                            onScanOrRequestPermission = ::triggerScanOrPermission,
-                            onPickFolder = { folderPicker.launch(null) },
-                            onPickFiles = { audioPicker.launch(AudioCodecCatalog.PICKER_MIME_TYPES) },
-                            onImportPlaylist = {
-                                playlistImporter.launch(arrayOf("audio/x-mpegurl", "audio/mpegurl", "application/json", "text/plain", "*/*"))
-                            },
-                            onEnterSelectionMode = if (activeTab == LibraryFilterTab.TRACKS && filteredSongs.isNotEmpty()) {
-                                {
-                                    selectionMode = true
-                                    selectedTrackIds = emptySet()
-                                }
-                            } else null
-                        )
+                        }
                     }
 
-                    Spacer(Modifier.height(10.dp))
-
-                    LibraryUnifiedSearchField(
-                        query = rawSearchQuery,
-                        recentSearches = recentSearches,
-                        onQueryChange = { rawSearchQuery = it },
-                        onClearQuery = {
-                            if (rawSearchQuery.isNotBlank()) onRecordRecentSearch(rawSearchQuery)
-                            rawSearchQuery = ""
-                            debouncedQuery = ""
-                        },
-                        onSelectRecent = {
-                            rawSearchQuery = it
-                            debouncedQuery = it
-                        },
-                        onClearRecentSearches = onClearRecentSearches
-                    )
+                    item(key = "library_search_field", contentType = "search_field") {
+                        LibraryUnifiedSearchField(
+                            query = rawSearchQuery,
+                            recentSearches = recentSearches,
+                            onQueryChange = { rawSearchQuery = it },
+                            onClearQuery = {
+                                if (rawSearchQuery.isNotBlank()) onRecordRecentSearch(rawSearchQuery)
+                                rawSearchQuery = ""
+                                debouncedQuery = ""
+                            },
+                            onSelectRecent = {
+                                rawSearchQuery = it
+                                debouncedQuery = it
+                            },
+                            onClearRecentSearches = onClearRecentSearches,
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        )
+                    }
 
                     if (isScanning) {
-                        Spacer(Modifier.height(8.dp))
-                        LibraryScanningBanner()
+                        item(key = "library_scanning_banner", contentType = "scanning_banner") {
+                            LibraryScanningBanner(
+                                modifier = Modifier.padding(bottom = if (showTabBar) 6.dp else 8.dp)
+                            )
+                        }
                     }
 
-                    if (!showRail && debouncedQuery.isBlank()) {
-                        Spacer(Modifier.height(6.dp))
-                        LibraryCategoryTabBar(
-                            activeTab = activeTab,
-                            onSelectTab = ::selectTab
-                        )
+                    if (showTabBar) {
+                        item(key = "library_category_tabs", contentType = "category_tabs") {
+                            LibraryCategoryTabBar(
+                                activeTab = activeTab,
+                                onSelectTab = ::selectTab,
+                                modifier = Modifier.padding(bottom = 8.dp)
+                            )
+                        }
                     }
 
-                    Spacer(Modifier.height(8.dp))
-
-                    if (debouncedQuery.isNotBlank()) {
-                        UnifiedSearchResultsPane(
+                    if (isSearching) {
+                        unifiedSearchResultItems(
                             results = unifiedSearchResults,
                             playbackState = playbackState,
                             layoutMode = songsLayoutMode,
-                            extraBottomPadding = extraBottomPadding,
                             onClearSearch = {
                                 onRecordRecentSearch(debouncedQuery)
                                 rawSearchQuery = ""
@@ -475,70 +580,73 @@ fun LibraryScreen(
                                 activeDetailTarget = target
                             }
                         )
-                    } else if (tracks.isEmpty() && activeTab != LibraryFilterTab.PLAYLISTS) {
-                        LibraryEmptyLibraryState(
-                            hasAudioPermission = hasEffectiveAudioAccess,
-                            onGrantOrScan = ::triggerScanOrPermission,
-                            onPickFolder = { folderPicker.launch(null) },
-                            onPickFiles = { audioPicker.launch(AudioCodecCatalog.PICKER_MIME_TYPES) }
-                        )
+                    } else if (isEmptyLibrary) {
+                        item(key = "library_empty_state", contentType = "empty_state") {
+                            LibraryEmptyLibraryState(
+                                hasAudioPermission = hasEffectiveAudioAccess,
+                                onGrantOrScan = ::triggerScanOrPermission,
+                                onPickFolder = { folderPicker.launch(null) },
+                                onPickFiles = { audioPicker.launch(AudioCodecCatalog.PICKER_MIME_TYPES) }
+                            )
+                        }
                     } else {
-                        val headerCountText = when (activeTab) {
-                            LibraryFilterTab.TRACKS -> pluralStringResource(R.plurals.library_song_count, filteredSongs.size, filteredSongs.size)
-                            LibraryFilterTab.ALBUMS -> pluralStringResource(R.plurals.library_album_count, albums.size, albums.size)
-                            LibraryFilterTab.ARTISTS -> pluralStringResource(R.plurals.library_artist_count, artists.size, artists.size)
-                            LibraryFilterTab.PLAYLISTS -> pluralStringResource(R.plurals.library_playlist_count, sortedPlaylists.size, sortedPlaylists.size)
-                            LibraryFilterTab.GENRES -> pluralStringResource(R.plurals.library_genre_count, genres.size, genres.size)
-                            LibraryFilterTab.FOLDERS -> pluralStringResource(R.plurals.library_folder_count, folders.size, folders.size)
-                        }
-                        val headerSortLabel = when (activeTab) {
-                            LibraryFilterTab.TRACKS -> sortOption.label
-                            LibraryFilterTab.ALBUMS -> albumSort.label
-                            LibraryFilterTab.ARTISTS -> artistSort.label
-                            LibraryFilterTab.PLAYLISTS -> playlistSort.label
-                            LibraryFilterTab.GENRES -> genreSort.label
-                            LibraryFilterTab.FOLDERS -> folderSort.label
-                        }
-
-                        LibraryContentHeader(
-                            title = activeTab.label,
-                            countText = headerCountText,
-                            sortLabel = headerSortLabel,
-                            activeFilterCount = songFilter.activeCount,
-                            showFilterButton = activeTab == LibraryFilterTab.TRACKS,
-                            showLayoutToggle = activeTab == LibraryFilterTab.TRACKS || activeTab == LibraryFilterTab.ALBUMS,
-                            isGridOrCompactActive = when (activeTab) {
-                                LibraryFilterTab.TRACKS -> songsLayoutMode == SongsLayoutMode.COMPACT_LIST
-                                LibraryFilterTab.ALBUMS -> albumsLayoutMode == CollectionLayoutMode.GRID
-                                else -> false
-                            },
-                            isAlbumsLayout = activeTab == LibraryFilterTab.ALBUMS,
-                            onOpenSortSheet = { showSortSheet = true },
-                            onOpenFilterSheet = { showFilterSheet = true },
-                            onToggleLayout = {
-                                if (activeTab == LibraryFilterTab.TRACKS) {
-                                    val next = if (songsLayoutMode == SongsLayoutMode.LIST) SongsLayoutMode.COMPACT_LIST else SongsLayoutMode.LIST
-                                    songsLayoutMode = next
-                                    onSetSongsLayoutMode(next)
-                                } else if (activeTab == LibraryFilterTab.ALBUMS) {
-                                    val next = if (albumsLayoutMode == CollectionLayoutMode.GRID) CollectionLayoutMode.LIST else CollectionLayoutMode.GRID
-                                    albumsLayoutMode = next
-                                    onSetAlbumsLayoutMode(next)
-                                }
+                        item(key = "library_content_header", contentType = "content_header") {
+                            val headerCountText = when (activeTab) {
+                                LibraryFilterTab.TRACKS -> pluralStringResource(R.plurals.library_song_count, filteredSongs.size, filteredSongs.size)
+                                LibraryFilterTab.ALBUMS -> pluralStringResource(R.plurals.library_album_count, albums.size, albums.size)
+                                LibraryFilterTab.ARTISTS -> pluralStringResource(R.plurals.library_artist_count, artists.size, artists.size)
+                                LibraryFilterTab.PLAYLISTS -> pluralStringResource(R.plurals.library_playlist_count, sortedPlaylists.size, sortedPlaylists.size)
+                                LibraryFilterTab.GENRES -> pluralStringResource(R.plurals.library_genre_count, genres.size, genres.size)
+                                LibraryFilterTab.FOLDERS -> pluralStringResource(R.plurals.library_folder_count, folders.size, folders.size)
                             }
-                        )
+                            val headerSortLabel = when (activeTab) {
+                                LibraryFilterTab.TRACKS -> sortOption.label
+                                LibraryFilterTab.ALBUMS -> albumSort.label
+                                LibraryFilterTab.ARTISTS -> artistSort.label
+                                LibraryFilterTab.PLAYLISTS -> playlistSort.label
+                                LibraryFilterTab.GENRES -> genreSort.label
+                                LibraryFilterTab.FOLDERS -> folderSort.label
+                            }
 
-                        Spacer(Modifier.height(6.dp))
+                            LibraryContentHeader(
+                                title = activeTab.label,
+                                countText = headerCountText,
+                                sortLabel = headerSortLabel,
+                                activeFilterCount = songFilter.activeCount,
+                                showFilterButton = activeTab == LibraryFilterTab.TRACKS,
+                                showLayoutToggle = activeTab == LibraryFilterTab.TRACKS || activeTab == LibraryFilterTab.ALBUMS,
+                                isGridOrCompactActive = when (activeTab) {
+                                    LibraryFilterTab.TRACKS -> songsLayoutMode == SongsLayoutMode.COMPACT_LIST
+                                    LibraryFilterTab.ALBUMS -> albumsLayoutMode == CollectionLayoutMode.GRID
+                                    else -> false
+                                },
+                                isAlbumsLayout = activeTab == LibraryFilterTab.ALBUMS,
+                                onOpenSortSheet = { showSortSheet = true },
+                                onOpenFilterSheet = { showFilterSheet = true },
+                                onToggleLayout = {
+                                    if (activeTab == LibraryFilterTab.TRACKS) {
+                                        val next = if (songsLayoutMode == SongsLayoutMode.LIST) SongsLayoutMode.COMPACT_LIST else SongsLayoutMode.LIST
+                                        songsLayoutMode = next
+                                        onSetSongsLayoutMode(next)
+                                    } else if (activeTab == LibraryFilterTab.ALBUMS) {
+                                        val next = if (albumsLayoutMode == CollectionLayoutMode.GRID) CollectionLayoutMode.LIST else CollectionLayoutMode.GRID
+                                        albumsLayoutMode = next
+                                        onSetAlbumsLayoutMode(next)
+                                    }
+                                },
+                                modifier = Modifier.padding(bottom = 6.dp)
+                            )
+                        }
 
                         when (activeTab) {
-                            LibraryFilterTab.TRACKS -> SongsCategoryPane(
+                            LibraryFilterTab.TRACKS -> songsCategoryItems(
                                 songs = filteredSongs,
                                 filterState = songFilter,
                                 layoutMode = songsLayoutMode,
                                 playbackState = playbackState,
                                 selectionMode = selectionMode,
                                 selectedIds = selectedTrackIds,
-                                extraBottomPadding = extraBottomPadding,
+                                endPadding = scrollerEndPadding,
                                 onUpdateFilter = { songFilter = it },
                                 onClearFilters = { songFilter = SongFilterState() },
                                 onPlayAll = { list, shuffled ->
@@ -569,31 +677,29 @@ fun LibraryScreen(
                                 onOpenTagEditor = onOpenTagEditor,
                                 onToggleOfflineReady = onToggleOfflineReady,
                                 onOpenLyricCardStudio = onOpenLyricCardStudio,
-                                onRequestRemoveTrack = { tracksPendingRemoval = listOf(it) },
-                                sortOption = sortOption
+                                onRequestRemoveTrack = { tracksPendingRemoval = listOf(it) }
                             )
 
-                            LibraryFilterTab.ALBUMS -> AlbumsCategoryPane(
+                            LibraryFilterTab.ALBUMS -> albumsCategoryItems(
                                 albums = albums,
+                                albumRows = albumRows,
+                                gridColumns = albumGridColumns,
                                 layoutMode = albumsLayoutMode,
-                                extraBottomPadding = extraBottomPadding,
+                                endPadding = scrollerEndPadding,
                                 onOpenAlbum = { alb -> activeDetailTarget = LibraryDetailTarget.AlbumDetail(alb.name, alb.artist) },
-                                onPlayAlbum = { alb -> if (alb.tracks.isNotEmpty()) onPlayQueue(alb.tracks, 0) },
-                                sortOption = albumSort
+                                onPlayAlbum = { alb -> if (alb.tracks.isNotEmpty()) onPlayQueue(alb.tracks, 0) }
                             )
 
-                            LibraryFilterTab.ARTISTS -> ArtistsCategoryPane(
+                            LibraryFilterTab.ARTISTS -> artistsCategoryItems(
                                 artists = artists,
-                                extraBottomPadding = extraBottomPadding,
+                                endPadding = scrollerEndPadding,
                                 onOpenArtist = { art -> activeDetailTarget = LibraryDetailTarget.ArtistDetail(art.name) },
-                                onPlayArtist = { art -> if (art.tracks.isNotEmpty()) onPlayQueue(art.tracks, 0) },
-                                sortOption = artistSort
+                                onPlayArtist = { art -> if (art.tracks.isNotEmpty()) onPlayQueue(art.tracks, 0) }
                             )
 
-                            LibraryFilterTab.PLAYLISTS -> PlaylistsCategoryPane(
+                            LibraryFilterTab.PLAYLISTS -> playlistsCategoryItems(
                                 playlists = sortedPlaylists,
-                                smartPlaylists = smartPlaylists,
-                                extraBottomPadding = extraBottomPadding,
+                                visibleSmart = visibleSmartPlaylists,
                                 onCreatePlaylist = {
                                     pendingPlaylistCreateTracks = emptyList()
                                     showCreatePlaylistDialog = true
@@ -624,20 +730,30 @@ fun LibraryScreen(
                                 onRequestDeletePlaylist = { deletingPlaylist = it }
                             )
 
-                            LibraryFilterTab.GENRES -> GenresCategoryPane(
+                            LibraryFilterTab.GENRES -> genresCategoryItems(
                                 genres = genres,
-                                extraBottomPadding = extraBottomPadding,
+                                genreRows = genreRows,
+                                gridColumns = genreGridColumns,
                                 onOpenGenre = { gen -> activeDetailTarget = LibraryDetailTarget.GenreDetail(gen.name) }
                             )
 
-                            LibraryFilterTab.FOLDERS -> FoldersCategoryPane(
+                            LibraryFilterTab.FOLDERS -> foldersCategoryItems(
                                 folders = folders,
-                                extraBottomPadding = extraBottomPadding,
                                 onOpenFolder = { folder -> activeDetailTarget = LibraryDetailTarget.FolderDetail(folder.path) },
                                 onPlayFolder = { folder -> if (folder.tracks.isNotEmpty()) onPlayQueue(folder.tracks, 0) }
                             )
                         }
                     }
+                }
+
+                if (showScroller) {
+                    AlphabetFastScroller(
+                        indexData = alphaIndex,
+                        listState = mainListState,
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(end = 6.dp, top = 12.dp, bottom = 24.dp + extraBottomPadding)
+                    )
                 }
             }
         }
@@ -649,6 +765,7 @@ fun LibraryScreen(
         ModalBottomSheet(
             onDismissRequest = { activeDetailTarget = null },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = VelvetShapes.sheet,
             containerColor = MaterialTheme.colorScheme.surface
         ) {
             LibraryDetailSheetContent(
@@ -693,6 +810,7 @@ fun LibraryScreen(
         ModalBottomSheet(
             onDismissRequest = { showSortSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = VelvetShapes.sheet,
             containerColor = MaterialTheme.colorScheme.surface
         ) {
             LibrarySortSheetContent(
@@ -725,6 +843,7 @@ fun LibraryScreen(
         ModalBottomSheet(
             onDismissRequest = { showFilterSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = VelvetShapes.sheet,
             containerColor = MaterialTheme.colorScheme.surface
         ) {
             SongsFilterSheetContent(
@@ -746,6 +865,7 @@ fun LibraryScreen(
         ModalBottomSheet(
             onDismissRequest = { trackForDetails = null },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            shape = VelvetShapes.sheet,
             containerColor = MaterialTheme.colorScheme.surface
         ) {
             TrackTechnicalDetailsSheet(
@@ -760,6 +880,7 @@ fun LibraryScreen(
         var name by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showCreatePlaylistDialog = false },
+            shape = VelvetShapes.dialog,
             title = { Text("New Playlist") },
             text = {
                 OutlinedTextField(
@@ -767,6 +888,8 @@ fun LibraryScreen(
                     onValueChange = { name = it },
                     label = { Text("Playlist Name") },
                     singleLine = true,
+                    shape = VelvetShapes.inputField,
+                    colors = velvetTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
             },
@@ -802,6 +925,7 @@ fun LibraryScreen(
         var nextName by remember(renameTarget.playlist.id) { mutableStateOf(renameTarget.playlist.name) }
         AlertDialog(
             onDismissRequest = { renamingPlaylist = null },
+            shape = VelvetShapes.dialog,
             title = { Text("Rename Playlist") },
             text = {
                 OutlinedTextField(
@@ -809,6 +933,8 @@ fun LibraryScreen(
                     onValueChange = { nextName = it },
                     label = { Text("Playlist Name") },
                     singleLine = true,
+                    shape = VelvetShapes.inputField,
+                    colors = velvetTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
             },

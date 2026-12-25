@@ -103,6 +103,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.ui.theme.VelvetShapes
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -643,6 +644,8 @@ internal fun VelvetWaveRoot(
                             onSetThemeMode = vm::setThemeMode,
                             onToggleExcludedFolder = vm::toggleExcludedFolder,
                             onClearArtworkCache = vm::clearArtworkCache,
+                            onClearLyricsCache = vm::clearOnlineLyricsCache,
+                            lyricsProviders = vm.lyricsProviders,
                             onClearTempCache = vm::clearTempCache,
                             onRebuildLibraryDatabase = vm::rebuildLibraryDatabase,
                             onClearLibraryRecordsOnly = vm::clearLibraryRecordsOnly,
@@ -687,6 +690,9 @@ internal fun VelvetWaveRoot(
                 val eqState by vm.equalizerState.collectAsStateWithLifecycle()
                 val eqPresets by vm.eqPresets.collectAsStateWithLifecycle()
                 val lyrics by vm.activeLyrics.collectAsStateWithLifecycle()
+                val lyricsState by vm.lyricsState.collectAsStateWithLifecycle()
+                val lyricsSearchResults by vm.lyricsSearchResults.collectAsStateWithLifecycle()
+                val isSearchingLyrics by vm.isSearchingLyrics.collectAsStateWithLifecycle()
                 val signalPath by vm.signalPathInfo.collectAsStateWithLifecycle()
                 val outputDevices by vm.outputDevices.collectAsStateWithLifecycle()
                 val activePresetLabel = remember(eqPresets, eqState.activePresetId) {
@@ -695,6 +701,12 @@ internal fun VelvetWaveRoot(
                 NowPlayingSheet(
                     playbackState = playbackState,
                     lyrics = lyrics,
+                    lyricsState = lyricsState,
+                    lyricsSearchResults = lyricsSearchResults,
+                    isSearchingLyrics = isSearchingLyrics,
+                    wordByWordEnabled = settings.lyricsWordByWordEnabled,
+                    showTranslationDefault = settings.lyricsShowTranslation,
+                    plainModeDefault = settings.lyricsPlainModeDefault,
                     signalPath = signalPath,
                     outputDevices = outputDevices,
                     ecoMode = settings.ecoHiFiMode || vm.isSystemPowerSaver || vm.performanceProfile.isLowEnd,
@@ -746,6 +758,14 @@ internal fun VelvetWaveRoot(
                     },
                     onSaveEditedLyrics = vm::saveEditedLyrics,
                     onExportLrcUri = vm::exportTrackLrc,
+                    onSearchLyrics = vm::searchLyricsAlternatives,
+                    onSelectLyricsCandidate = vm::applyLyricsCandidate,
+                    onRetryLyricsFetch = {
+                        playbackState.currentTrack?.let { t ->
+                            vm.discoverLyricsForTrack(t, forceRefreshOnline = true)
+                        }
+                    },
+                    onClearLyricsSearchResults = vm::clearLyricsSearchResults,
                     onSetLyricFontSizeSp = vm::setLyricFontSizeSp,
                     onSetLyricOffsetMs = vm::setLyricOffsetMs,
                     onHapticTick = { vm.haptics.tick(view) },
@@ -759,6 +779,7 @@ internal fun VelvetWaveRoot(
                 ModalBottomSheet(
                     onDismissRequest = { showEqualizer = false },
                     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                    shape = VelvetShapes.sheet,
                     containerColor = MaterialTheme.colorScheme.surface
                 ) {
                     EqualizerSheet(
@@ -793,6 +814,7 @@ internal fun VelvetWaveRoot(
                 ModalBottomSheet(
                     onDismissRequest = vm::closeCollectionDetail,
                     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                    shape = VelvetShapes.sheet,
                     containerColor = MaterialTheme.colorScheme.surface
                 ) {
                     CollectionDetailSheet(
@@ -820,6 +842,7 @@ internal fun VelvetWaveRoot(
                 ModalBottomSheet(
                     onDismissRequest = vm::closeTagEditor,
                     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                    shape = VelvetShapes.sheet,
                     containerColor = MaterialTheme.colorScheme.surface
                 ) {
                     TrackTagEditorSheet(
@@ -836,6 +859,7 @@ internal fun VelvetWaveRoot(
                 ModalBottomSheet(
                     onDismissRequest = { showStats = false },
                     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                    shape = VelvetShapes.sheet,
                     containerColor = MaterialTheme.colorScheme.surface
                 ) {
                     ListeningStatsSheet(
@@ -856,6 +880,7 @@ internal fun VelvetWaveRoot(
                 ModalBottomSheet(
                     onDismissRequest = vm::closeLyricCardStudio,
                     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                    shape = VelvetShapes.sheet,
                     containerColor = MaterialTheme.colorScheme.surface
                 ) {
                     LyricCardStudioSheet(
@@ -938,7 +963,7 @@ internal fun VelvetWaveNavChromeScaffold(
                                 progressFlow = progressFlow
                             )
                         }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f))
                         NavigationBar(
                             windowInsets = WindowInsets.navigationBars,
                             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -1041,7 +1066,7 @@ internal fun VelvetWaveNavChromeScaffold(
                             Text(
                                 text = stringResource(R.string.app_name),
                                 style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                         Spacer(Modifier.height(12.dp))
@@ -1209,7 +1234,7 @@ private fun SupportingQueuePane(
                             Text(
                                 text = track.title,
                                 style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
+                                fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal,
                                 color = if (isCurrent) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
