@@ -12,4 +12,26 @@
     <color name="widget_progress_track">#FF2A2A35</color>
     <color name="widget_ripple">#2BFFFFFF</color>
     <color name="widget_ripple_on_primary">#2B1B1407</color>
+
+    <color name="cassette_widget_surface">#FF1C1728</color>
+    <color name="cassette_widget_stroke">#FF473D64</color>
+    <color name="cassette_widget_wave_top">#FF2A2140</color>
+    <color name="cassette_widget_wave_bottom_back">#CC2E2449</color>
+    <color name="cassette_widget_wave_bottom_front">#B33E2F66</color>
+    <color name="cassette_widget_title">#FFF3EFFB</color>
+    <color name="cassette_widget_subtitle">#FFB6AEC9</color>
+    <color name="cassette_widget_primary">#FFB9A0FF</color>
+    <color name="cassette_widget_on_primary">#FF220E5B</color>
+    <color name="cassette_widget_control_bg">#FF29223B</color>
+    <color name="cassette_widget_control_active_bg">#FF3C3060</color>
+    <color name="cassette_widget_control_ink">#FFECE7F7</color>
+    <color name="cassette_widget_slider_track">#FF3A3250</color>
+    <color name="cassette_widget_window_rim">#FF342B4B</color>
+    <color name="cassette_widget_window_border">#FF473D64</color>
+    <color name="cassette_widget_window_cavity">#FF110D1B</color>
+    <color name="cassette_widget_window_glow">#FF6B50B4</color>
+    <color name="cassette_widget_spool_outer">#FF2B2046</color>
+    <color name="cassette_widget_spool_inner">#FF44356B</color>
+    <color name="cassette_widget_reel_hub">#FFE5DDF6</color>
+    <color name="cassette_widget_reel_cutout">#FF161124</color>
 </resources>

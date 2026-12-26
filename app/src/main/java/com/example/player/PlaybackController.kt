@@ -84,6 +84,8 @@ class PlaybackController(
         val artworkKey: String?,
         val isFavorite: Boolean?,
         val isPlaying: Boolean,
+        val shuffleEnabled: Boolean,
+        val repeatMode: RepeatModeState,
         val progressBucket: Int
     )
 
@@ -374,6 +376,8 @@ class PlaybackController(
                         artworkKey = s.currentTrack?.artworkKey,
                         isFavorite = s.currentTrack?.isFavorite,
                         isPlaying = s.isPlaying,
+                        shuffleEnabled = s.shuffleEnabled,
+                        repeatMode = s.repeatMode,
                         progressBucket = if (s.durationMs > 0L) {
                             ((s.positionMs.coerceIn(0L, s.durationMs) * 20L) / s.durationMs).toInt()
                         } else {

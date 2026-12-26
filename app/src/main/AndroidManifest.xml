@@ -98,6 +98,18 @@
                 android:resource="@xml/velvet_compact_widget_info" />
         </receiver>
 
+        <receiver
+            android:name=".widget.VelvetCassetteWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_cassette_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/velvet_cassette_widget_info" />
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

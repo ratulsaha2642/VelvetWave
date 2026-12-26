@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="52dp"
+    android:viewportWidth="200"
+    android:viewportHeight="52">
+    <group>
+        <clip-path android:pathData="M26,0h148c14.36,0 26,11.64 26,26s-11.64,26 -26,26H26C11.64,52 0,40.36 0,26S11.64,0 26,0z" />
+        <!-- Deep cavity -->
+        <path
+            android:fillColor="@color/cassette_widget_window_cavity"
+            android:pathData="M0,0h200v52H0z" />
+        <!-- Center lavender tape glow bridge -->
+        <path
+            android:fillAlpha="0.65"
+            android:fillColor="@color/cassette_widget_window_glow"
+            android:pathData="M62,0h76v52H62z" />
+        <!-- Subtle concentric spool rings -->
+        <path
+            android:fillAlpha="0.88"
+            android:fillColor="@color/cassette_widget_spool_outer"
+            android:pathData="M26,26m-36,0a36,36 0,1 1,72 0a36,36 0,1 1,-72 0" />
+        <path
+            android:fillAlpha="0.90"
+            android:fillColor="@color/cassette_widget_window_cavity"
+            android:pathData="M26,26m-27,0a27,27 0,1 1,54 0a27,27 0,1 1,-54 0" />
+        <path
+            android:fillAlpha="0.88"
+            android:fillColor="@color/cassette_widget_spool_outer"
+            android:pathData="M174,26m-36,0a36,36 0,1 1,72 0a36,36 0,1 1,-72 0" />
+        <path
+            android:fillAlpha="0.90"
+            android:fillColor="@color/cassette_widget_window_cavity"
+            android:pathData="M174,26m-27,0a27,27 0,1 1,54 0a27,27 0,1 1,-54 0" />
+        <!-- Left reel hub -->
+        <path
+            android:fillColor="@color/cassette_widget_reel_hub"
+            android:pathData="M26,26m-18,0a18,18 0,1 1,36 0a18,18 0,1 1,-36 0" />
+        <path
+            android:fillColor="@color/cassette_widget_reel_cutout"
+            android:pathData="M26,26m-13,0a13,13 0,1 1,26 0a13,13 0,1 1,-26 0" />
+        <path
+            android:fillColor="@color/cassette_widget_reel_hub"
+            android:pathData="M24,11h4v5h-4zM24,36h4v5h-4zM13.5,16.5l3.5,2l-2,3.4l-3.5,-2zM35,30.1l3.5,2l-2,3.4l-3.5,-2zM11.5,32.1l3.5,-2l2,3.4l-3.5,2zM33,18.5l3.5,-2l2,3.4l-3.5,2z" />
+        <!-- Right reel hub -->
+        <path
+            android:fillColor="@color/cassette_widget_reel_hub"
+            android:pathData="M174,26m-18,0a18,18 0,1 1,36 0a18,18 0,1 1,-36 0" />
+        <path
+            android:fillColor="@color/cassette_widget_reel_cutout"
+            android:pathData="M174,26m-13,0a13,13 0,1 1,26 0a13,13 0,1 1,-26 0" />
+        <path
+            android:fillColor="@color/cassette_widget_reel_hub"
+            android:pathData="M172,11h4v5h-4zM172,36h4v5h-4zM161.5,16.5l3.5,2l-2,3.4l-3.5,-2zM183,30.1l3.5,2l-2,3.4l-3.5,-2zM159.5,32.1l3.5,-2l2,3.4l-3.5,2zM181,18.5l3.5,-2l2,3.4l-3.5,2z" />
+    </group>
+</vector>

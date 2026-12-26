@@ -109,6 +109,8 @@ class VelvetPlaybackWidgetProvider : AppWidgetProvider() {
         const val ACTION_NEXT = "com.example.velvetwave.widget.ACTION_NEXT"
         const val ACTION_PREVIOUS = "com.example.velvetwave.widget.ACTION_PREVIOUS"
         const val ACTION_TOGGLE_FAVORITE = "com.example.velvetwave.widget.ACTION_TOGGLE_FAVORITE"
+        const val ACTION_SHUFFLE = "com.example.velvetwave.widget.ACTION_SHUFFLE"
+        const val ACTION_REPEAT = "com.example.velvetwave.widget.ACTION_REPEAT"
 
         private const val COMPACT_HEIGHT_THRESHOLD_DP = 114
         private const val MINI_WIDTH_THRESHOLD_DP = 200
@@ -118,10 +120,12 @@ class VelvetPlaybackWidgetProvider : AppWidgetProvider() {
             ACTION_PLAY_PAUSE,
             ACTION_NEXT,
             ACTION_PREVIOUS,
-            ACTION_TOGGLE_FAVORITE
+            ACTION_TOGGLE_FAVORITE,
+            ACTION_SHUFFLE,
+            ACTION_REPEAT
         )
 
-        private val widgetScope = CoroutineScope(
+        internal val widgetScope = CoroutineScope(
             SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, err ->
                 StorageAndDiagnosticsManager.logEvent(
                     DebugLogLevel.ERRORS,
@@ -158,7 +162,8 @@ class VelvetPlaybackWidgetProvider : AppWidgetProvider() {
             val stillHasAny = runCatching {
                 val mgr = AppWidgetManager.getInstance(appContext)
                 mgr.getAppWidgetIds(ComponentName(appContext, VelvetPlaybackWidgetProvider::class.java)).isNotEmpty() ||
-                    mgr.getAppWidgetIds(ComponentName(appContext, VelvetCompactWidgetProvider::class.java)).isNotEmpty()
+                    mgr.getAppWidgetIds(ComponentName(appContext, VelvetCompactWidgetProvider::class.java)).isNotEmpty() ||
+                    mgr.getAppWidgetIds(ComponentName(appContext, VelvetCassetteWidgetProvider::class.java)).isNotEmpty()
             }.getOrDefault(false)
             if (!stillHasAny) {
                 hasWidgetsCache = false
@@ -321,6 +326,14 @@ class VelvetPlaybackWidgetProvider : AppWidgetProvider() {
                                 requestUpdate(context, nextState)
                             }
                         }
+                        ACTION_SHUFFLE -> {
+                            val controller = app.playbackController
+                            controller.toggleShuffle()
+                        }
+                        ACTION_REPEAT -> {
+                            val controller = app.playbackController
+                            controller.cycleRepeatMode()
+                        }
                     }
                 } finally {
                     runCatching { pendingResult?.finish() }
@@ -364,7 +377,10 @@ class VelvetPlaybackWidgetProvider : AppWidgetProvider() {
                     val compactIds = runCatching {
                         manager.getAppWidgetIds(ComponentName(appContext, VelvetCompactWidgetProvider::class.java))
                     }.getOrDefault(intArrayOf())
-                    if (fullIds.isEmpty() && compactIds.isEmpty()) {
+                    val cassetteIds = runCatching {
+                        manager.getAppWidgetIds(ComponentName(appContext, VelvetCassetteWidgetProvider::class.java))
+                    }.getOrDefault(intArrayOf())
+                    if (fullIds.isEmpty() && compactIds.isEmpty() && cassetteIds.isEmpty()) {
                         hasWidgetsCache = false
                         return@withContext
                     }
@@ -397,6 +413,16 @@ class VelvetPlaybackWidgetProvider : AppWidgetProvider() {
                             options = options,
                             preloadedArt = artBitmap,
                             preferCompact = true
+                        )
+                        runCatching { manager.updateAppWidget(widgetId, views) }
+                    }
+                    cassetteIds.forEach { widgetId ->
+                        val options = runCatching { manager.getAppWidgetOptions(widgetId) }.getOrNull()
+                        val views = VelvetCassetteWidgetProvider.buildResponsiveRemoteViews(
+                            context = appContext,
+                            state = state,
+                            options = options,
+                            preloadedArt = artBitmap
                         )
                         runCatching { manager.updateAppWidget(widgetId, views) }
                     }
@@ -554,7 +580,7 @@ class VelvetPlaybackWidgetProvider : AppWidgetProvider() {
             return views
         }
 
-        private fun actionIntent(context: Context, action: String, requestCode: Int): PendingIntent {
+        internal fun actionIntent(context: Context, action: String, requestCode: Int): PendingIntent {
             val intent = Intent(context, VelvetPlaybackWidgetProvider::class.java).apply {
                 this.action = action
             }
@@ -566,7 +592,7 @@ class VelvetPlaybackWidgetProvider : AppWidgetProvider() {
             )
         }
 
-        private suspend fun resolveFallbackTrack(app: VelvetWaveApp?): TrackEntity? {
+        internal suspend fun resolveFallbackTrack(app: VelvetWaveApp?): TrackEntity? {
             if (app == null) return null
             return withContext(Dispatchers.IO) {
                 runCatching {
@@ -577,7 +603,7 @@ class VelvetPlaybackWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        private fun loadRoundedArtwork(context: Context, artworkKey: String): Bitmap? {
+        internal fun loadRoundedArtwork(context: Context, artworkKey: String): Bitmap? {
             if (artworkKey.isBlank()) return null
             synchronized(artCacheLock) {
                 val existing = cachedArtBitmap

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="196dp"
+    android:viewportWidth="320"
+    android:viewportHeight="196">
+    <group>
+        <clip-path android:pathData="M28,0h264c15.46,0 28,12.54 28,28v140c0,15.46 -12.54,28 -28,28H28c-15.46,0 -28,-12.54 -28,-28V28C0,12.54 12.54,0 28,0z" />
+        <!-- Base lavender container -->
+        <path
+            android:fillColor="@color/cassette_widget_surface"
+            android:pathData="M0,0h320v196H0z" />
+        <!-- Top-right organic tonal sweep -->
+        <path
+            android:fillColor="@color/cassette_widget_wave_top"
+            android:pathData="M211,0C221,47 278,39 320,82V0H211z" />
+        <!-- Bottom-left layered organic waves -->
+        <path
+            android:fillColor="@color/cassette_widget_wave_bottom_back"
+            android:pathData="M0,129C45,141 54,176 96,196H0V129z" />
+        <path
+            android:fillColor="@color/cassette_widget_wave_bottom_front"
+            android:pathData="M0,149C26,153 42,180 64,196H0V149z" />
+    </group>
+    <!-- Crisp subtle tonal outline -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M28,0.75h264c15.05,0 27.25,12.2 27.25,27.25v140c0,15.05 -12.2,27.25 -27.25,27.25H28C12.95,195.25 0.75,183.05 0.75,168V28C0.75,12.95 12.95,0.75 28,0.75z"
+        android:strokeWidth="1.5"
+        android:strokeColor="@color/cassette_widget_stroke" />
+</vector>

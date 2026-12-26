@@ -17,6 +17,7 @@ import com.example.player.AudioDeviceMonitor
 import com.example.player.AudioEffectsManager
 import com.example.player.HapticEngine
 import com.example.player.PlaybackController
+import com.example.widget.VelvetCassetteWidgetProvider
 import com.example.widget.VelvetPlaybackWidgetProvider
 import java.io.File
 
@@ -89,6 +90,7 @@ class VelvetWaveApp : Application(), ImageLoaderFactory {
         if (shouldClearCaches) {
             appImageLoader?.memoryCache?.clear()
             VelvetPlaybackWidgetProvider.clearMemoryCaches()
+            VelvetCassetteWidgetProvider.clearMemoryCaches()
         }
     }
 
@@ -97,6 +99,7 @@ class VelvetWaveApp : Application(), ImageLoaderFactory {
         AlbumPaletteExtractor.clearCache()
         appImageLoader?.memoryCache?.clear()
         VelvetPlaybackWidgetProvider.clearMemoryCaches()
+        VelvetCassetteWidgetProvider.clearMemoryCaches()
     }
 }
 
