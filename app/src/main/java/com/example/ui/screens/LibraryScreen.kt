@@ -94,6 +94,7 @@ import com.example.ui.library.genresCategoryItems
 import com.example.ui.library.playlistsCategoryItems
 import com.example.ui.library.songsCategoryItems
 import com.example.ui.library.unifiedSearchResultItems
+import com.example.ui.theme.LocalVelvetSpacing
 import com.example.ui.theme.VelvetShapes
 import com.example.ui.theme.velvetTextFieldColors
 import kotlinx.coroutines.delay
@@ -437,13 +438,15 @@ fun LibraryScreen(
                     "library_main_list"
                 }
 
+                val spacing = LocalVelvetSpacing.current
+                val horizontalGutter = if (showRail) spacing.screenHorizontalExpanded else spacing.screenHorizontalCompact
                 LazyColumn(
                     state = mainListState,
                     contentPadding = PaddingValues(
-                        start = 20.dp,
-                        end = 20.dp,
-                        top = 16.dp,
-                        bottom = 24.dp + extraBottomPadding
+                        start = horizontalGutter,
+                        end = horizontalGutter,
+                        top = spacing.lg,
+                        bottom = spacing.xxl + extraBottomPadding
                     ),
                     modifier = Modifier
                         .widthIn(max = 960.dp)

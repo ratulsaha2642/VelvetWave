@@ -67,7 +67,7 @@ It is engineered to stay responsive across both modern flagship phones and older
 - **Minimum SDK:** API 24 (Android 7.0 Nougat)
 - **Target SDK:** API 36 (Android 16)
 - **Compile SDK:** API 36.1
-- **Application ID:** `com.aistudio.velvetwave.vwrxkm`
+- **Application ID:** `com.aistudio.velvetwave`
 
 VelvetWave uses **no background network traffic** and only declares permissions required for local audio playback and optional update checks:
 

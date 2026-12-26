@@ -223,6 +223,7 @@ fun SettingsCategoryRow(
     selected: Boolean,
     compactRail: Boolean = false,
     showChevron: Boolean = !compactRail,
+    usePillShape: Boolean = !showChevron,
     position: SettingsItemPosition = SettingsItemPosition.ONLY,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -252,7 +253,7 @@ fun SettingsCategoryRow(
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
-    val rowShape = if (selected || isHovered) CircleShape else RoundedCornerShape(0.dp)
+    val rowShape = if (usePillShape && (selected || isHovered)) CircleShape else RoundedCornerShape(0.dp)
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -321,7 +322,6 @@ fun SettingsSectionCard(
     onResetSection: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val verticalPad = if (density == InterfaceDensity.COMPACT) 2.dp else 4.dp
     val containerShape = settingsSectionContainerShape()
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -363,11 +363,11 @@ fun SettingsSectionCard(
             shape = containerShape,
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             tonalElevation = 0.dp,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(containerShape)
         ) {
-            Column(
-                modifier = Modifier.padding(vertical = verticalPad)
-            ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 content()
             }
         }
@@ -386,13 +386,9 @@ fun SettingsHighlightBox(
             .fillMaxWidth()
             .then(
                 if (isHighlighted) {
-                    Modifier
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.36f))
-                        .padding(horizontal = 10.dp)
+                    Modifier.background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.36f))
                 } else {
-                    Modifier.padding(horizontal = 16.dp)
+                    Modifier
                 }
             )
             .testTag("setting_row_$settingId")
@@ -419,7 +415,7 @@ fun SettingsSwitchRow(
                 .fillMaxWidth()
                 .minimumInteractiveComponentSize()
                 .clickable(enabled = enabled) { onCheckedChange(!checked) }
-                .padding(vertical = 12.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
             Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
                 Text(
@@ -468,7 +464,7 @@ fun SettingsSliderRow(
     steps: Int = 0
 ) {
     SettingsHighlightBox(settingId, highlightedSettingId) {
-        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -529,7 +525,7 @@ fun <T> SettingsDropdownRow(
                     .fillMaxWidth()
                     .minimumInteractiveComponentSize()
                     .clickable { expanded = true }
-                    .padding(vertical = 12.dp)
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
                     .testTag("dropdown_$settingId")
             ) {
                 Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
@@ -567,7 +563,7 @@ fun <T> SettingsDropdownRow(
             DropdownMenu(
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
-                shape = RoundedCornerShape(18.dp)
+                shape = VelvetShapes.menu
             ) {
                 options.forEach { (item, label) ->
                     DropdownMenuItem(
@@ -610,7 +606,7 @@ fun <T> SettingsSegmentedRow(
     SettingsHighlightBox(settingId, highlightedSettingId) {
         Column(
             verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp)
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
             Column {
                 Text(
@@ -674,7 +670,7 @@ fun SettingsActionRow(
                 .fillMaxWidth()
                 .minimumInteractiveComponentSize()
                 .clickable(onClick = onClick)
-                .padding(vertical = 12.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
                 .testTag("action_$settingId")
         ) {
             if (icon != null) {
@@ -749,7 +745,7 @@ fun SettingsStatusRow(
             horizontalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 12.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
             Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                 Text(
@@ -798,7 +794,10 @@ fun SettingsColorAccentPickerRow(
         addAll(VelvetAccentPresets)
     }
     SettingsHighlightBox(settingId, highlightedSettingId) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 2.dp)) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
             Text(
                 text = "Accent Palette",
                 style = MaterialTheme.typography.bodyLarge,
@@ -891,7 +890,7 @@ fun SettingsPreviewPanel(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .size(settings.albumArtworkSizeDp.dp.coerceIn(42.dp, 60.dp))
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(VelvetShapes.artworkSmall)
                         .background(MaterialTheme.colorScheme.primaryContainer)
                 ) {
                     Icon(
@@ -1285,7 +1284,7 @@ fun AudioDiagnosticsDialog(
                             Text(cap.tierRange, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
+                            shape = VelvetShapes.badge,
                             color = statusColor.copy(alpha = 0.16f)
                         ) {
                             Text(

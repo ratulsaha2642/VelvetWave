@@ -86,66 +86,99 @@ val RobotoMonoFamily = FontFamily(
 @Suppress("DEPRECATION")
 private val unicodeSafePlatformStyle = PlatformTextStyle(includeFontPadding = true)
 
+/**
+ * Applies tabular lining figures so timers, durations, percentages, and audio metrics
+ * never jitter horizontally when values tick.
+ */
+fun TextStyle.withTabularNumerals(): TextStyle = copy(fontFeatureSettings = "tnum")
+
+/**
+ * Official Material 3 typography scale (Android 16–17 expressive refinement):
+ * - Display: 57/64, 45/52, 36/44
+ * - Headline: 32/40, 28/36, 24/32
+ * - Title: 22/28, 16/24, 14/20
+ * - Body: 16/24, 14/20, 12/16
+ * - Label: 14/20, 12/16, 11/16
+ * Restrained weights avoid heavy visual noise while preserving clear hierarchy.
+ */
 val VelvetWaveTypography = Typography(
+    displayLarge = TextStyle(
+        fontFamily = OutfitFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 57.sp,
+        lineHeight = 64.sp,
+        letterSpacing = (-0.25).sp,
+        platformStyle = unicodeSafePlatformStyle
+    ),
+    displayMedium = TextStyle(
+        fontFamily = OutfitFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 45.sp,
+        lineHeight = 52.sp,
+        platformStyle = unicodeSafePlatformStyle
+    ),
     displaySmall = TextStyle(
         fontFamily = OutfitFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 32.sp,
-        lineHeight = 38.sp,
-        letterSpacing = (-0.5).sp,
+        fontWeight = FontWeight.Normal,
+        fontSize = 36.sp,
+        lineHeight = 44.sp,
+        letterSpacing = (-0.25).sp,
         platformStyle = unicodeSafePlatformStyle
     ),
     headlineLarge = TextStyle(
         fontFamily = OutfitFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 26.sp,
-        lineHeight = 32.sp,
-        letterSpacing = (-0.35).sp,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 32.sp,
+        lineHeight = 40.sp,
+        letterSpacing = (-0.25).sp,
         platformStyle = unicodeSafePlatformStyle
     ),
     headlineMedium = TextStyle(
         fontFamily = OutfitFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = (-0.25).sp,
+        fontSize = 28.sp,
+        lineHeight = 36.sp,
+        letterSpacing = (-0.2).sp,
         platformStyle = unicodeSafePlatformStyle
     ),
     headlineSmall = TextStyle(
         fontFamily = OutfitFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 19.sp,
-        lineHeight = 25.sp,
+        fontSize = 24.sp,
+        lineHeight = 32.sp,
         letterSpacing = (-0.15).sp,
         platformStyle = unicodeSafePlatformStyle
     ),
     titleLarge = TextStyle(
         fontFamily = OutfitFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 18.sp,
-        lineHeight = 24.sp,
+        fontSize = 22.sp,
+        lineHeight = 28.sp,
         letterSpacing = (-0.1).sp,
         platformStyle = unicodeSafePlatformStyle
     ),
     titleMedium = TextStyle(
         fontFamily = PlusJakartaSansFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 15.sp,
-        lineHeight = 21.sp,
+        fontWeight = FontWeight.Medium,
+        fontSize = 16.sp,
+        lineHeight = 24.sp,
+        letterSpacing = 0.1.sp,
         platformStyle = unicodeSafePlatformStyle
     ),
     titleSmall = TextStyle(
         fontFamily = PlusJakartaSansFamily,
         fontWeight = FontWeight.Medium,
-        fontSize = 13.5.sp,
-        lineHeight = 19.sp,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        letterSpacing = 0.1.sp,
         platformStyle = unicodeSafePlatformStyle
     ),
     bodyLarge = TextStyle(
         fontFamily = PlusJakartaSansFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 15.sp,
-        lineHeight = 22.sp,
+        fontSize = 16.sp,
+        lineHeight = 24.sp,
+        letterSpacing = 0.15.sp,
         platformStyle = unicodeSafePlatformStyle
     ),
     bodyMedium = TextStyle(
@@ -153,20 +186,23 @@ val VelvetWaveTypography = Typography(
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp,
+        letterSpacing = 0.2.sp,
         platformStyle = unicodeSafePlatformStyle
     ),
     bodySmall = TextStyle(
         fontFamily = PlusJakartaSansFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 12.5.sp,
-        lineHeight = 17.5.sp,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.3.sp,
         platformStyle = unicodeSafePlatformStyle
     ),
     labelLarge = TextStyle(
         fontFamily = PlusJakartaSansFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 13.5.sp,
-        lineHeight = 18.sp,
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        letterSpacing = 0.1.sp,
         platformStyle = unicodeSafePlatformStyle
     ),
     labelMedium = TextStyle(
@@ -174,7 +210,7 @@ val VelvetWaveTypography = Typography(
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.05.sp,
+        letterSpacing = 0.3.sp,
         fontFeatureSettings = "tnum",
         platformStyle = unicodeSafePlatformStyle
     ),
@@ -182,8 +218,8 @@ val VelvetWaveTypography = Typography(
         fontFamily = PlusJakartaSansFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
-        lineHeight = 15.sp,
-        letterSpacing = 0.05.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.4.sp,
         fontFeatureSettings = "tnum",
         platformStyle = unicodeSafePlatformStyle
     )
@@ -193,6 +229,8 @@ fun typographyFor(pref: FontPreference): Typography {
     return when (pref) {
         FontPreference.EDITORIAL_SANS -> VelvetWaveTypography
         FontPreference.STUDIO_CLEAN -> VelvetWaveTypography.copy(
+            displayLarge = VelvetWaveTypography.displayLarge.copy(fontFamily = PlusJakartaSansFamily),
+            displayMedium = VelvetWaveTypography.displayMedium.copy(fontFamily = PlusJakartaSansFamily),
             displaySmall = VelvetWaveTypography.displaySmall.copy(fontFamily = PlusJakartaSansFamily),
             headlineLarge = VelvetWaveTypography.headlineLarge.copy(fontFamily = PlusJakartaSansFamily),
             headlineMedium = VelvetWaveTypography.headlineMedium.copy(fontFamily = PlusJakartaSansFamily),

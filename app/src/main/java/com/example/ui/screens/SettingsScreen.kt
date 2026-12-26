@@ -47,6 +47,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -607,13 +608,16 @@ fun SettingsScreen(
                                     }
                                 } else {
                                     item(key = "settings_search_results_group") {
+                                        val resultsShape = settingsSectionContainerShape()
                                         Surface(
-                                            shape = settingsSectionContainerShape(),
+                                            shape = resultsShape,
                                             color = MaterialTheme.colorScheme.surfaceContainerLow,
                                             tonalElevation = 0.dp,
-                                            modifier = Modifier.fillMaxWidth()
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(resultsShape)
                                         ) {
-                                            Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                                            Column(modifier = Modifier.fillMaxWidth()) {
                                                 searchResults.forEachIndexed { idx, entry ->
                                                     if (idx > 0) {
                                                         HorizontalDivider(
@@ -641,13 +645,16 @@ fun SettingsScreen(
                                                 color = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 8.dp)
                                             )
+                                            val groupShape = settingsSectionContainerShape()
                                             Surface(
-                                                shape = settingsSectionContainerShape(),
+                                                shape = groupShape,
                                                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                                                 tonalElevation = 0.dp,
-                                                modifier = Modifier.fillMaxWidth()
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(groupShape)
                                             ) {
-                                                Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                                                Column(modifier = Modifier.fillMaxWidth()) {
                                                     cats.forEachIndexed { idx, cat ->
                                                         if (idx > 0) {
                                                             HorizontalDivider(

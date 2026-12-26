@@ -189,7 +189,7 @@ fun LazyListScope.songsCategoryItems(
             ) {
                 Button(
                     onClick = { onPlayAll(songs, false) },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = VelvetShapes.card,
                     modifier = Modifier
                         .weight(1f)
                         .minimumInteractiveComponentSize()
@@ -201,7 +201,7 @@ fun LazyListScope.songsCategoryItems(
                 }
                 FilledTonalButton(
                     onClick = { onPlayAll(songs, true) },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = VelvetShapes.card,
                     modifier = Modifier
                         .weight(1f)
                         .minimumInteractiveComponentSize()
@@ -561,7 +561,7 @@ fun LazyListScope.playlistsCategoryItems(
         ) {
             Button(
                 onClick = onCreatePlaylist,
-                shape = RoundedCornerShape(14.dp),
+                shape = VelvetShapes.card,
                 modifier = Modifier
                     .weight(1f)
                     .minimumInteractiveComponentSize()
@@ -573,7 +573,7 @@ fun LazyListScope.playlistsCategoryItems(
             }
             FilledTonalButton(
                 onClick = onCreateSmartPlaylist,
-                shape = RoundedCornerShape(14.dp),
+                shape = VelvetShapes.card,
                 modifier = Modifier
                     .weight(1f)
                     .minimumInteractiveComponentSize()
@@ -602,11 +602,11 @@ fun LazyListScope.playlistsCategoryItems(
             ) {
                 items(visibleSmart, key = { it.definition.id }) { sp ->
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = VelvetShapes.card,
                         color = MaterialTheme.colorScheme.surfaceContainer,
                         modifier = Modifier
                             .width(184.dp)
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(VelvetShapes.card)
                             .clickable { onOpenSmartPlaylist(sp) }
                             .testTag("smart_playlist_${sp.definition.id}")
                     ) {
@@ -671,12 +671,12 @@ fun LazyListScope.playlistsCategoryItems(
             var menuOpen by remember { mutableStateOf(false) }
 
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = VelvetShapes.card,
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 10.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .padding(bottom = 12.dp)
+                    .clip(VelvetShapes.card)
                     .clickable { onOpenPlaylist(item) }
                     .testTag("playlist_card_${item.playlist.id}")
             ) {
@@ -687,7 +687,7 @@ fun LazyListScope.playlistsCategoryItems(
                     PlaylistCoverCollage(
                         playlist = item,
                         modifier = Modifier.size(56.dp),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = VelvetShapes.artworkSmall
                     )
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
@@ -842,11 +842,11 @@ fun LazyListScope.genresCategoryItems(
         ) {
             rowGenres.forEach { genre ->
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = VelvetShapes.card,
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(VelvetShapes.card)
                         .clickable { onOpenGenre(genre) }
                         .testTag("genre_card_${genre.name}")
                 ) {
@@ -854,7 +854,7 @@ fun LazyListScope.genresCategoryItems(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.padding(12.dp)
                     ) {
-                        AlbumArtwork(genre.artworkKey, genre.name, Modifier.size(44.dp), RoundedCornerShape(10.dp), targetSizePx = 128)
+                        AlbumArtwork(genre.artworkKey, genre.name, Modifier.size(44.dp), VelvetShapes.artworkSmall, targetSizePx = 128)
                         Spacer(Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(genre.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -919,12 +919,12 @@ fun LazyListScope.foldersCategoryItems(
     ) { folder ->
         val origin = LibraryGroupingEngine.folderStorageOriginLabel(folder)
         Surface(
-            shape = RoundedCornerShape(14.dp),
+            shape = VelvetShapes.card,
             color = MaterialTheme.colorScheme.surfaceContainer,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 6.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .padding(bottom = 8.dp)
+                .clip(VelvetShapes.card)
                 .clickable { onOpenFolder(folder) }
                 .testTag("folder_row_${folder.displayName}")
         ) {
@@ -1181,15 +1181,15 @@ private fun CompactSearchResultRow(
     onClick: () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = VelvetShapes.artworkSmall,
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(VelvetShapes.artworkSmall)
             .clickable(onClick = onClick)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(10.dp)) {
-            AlbumArtwork(artworkKey, title, Modifier.size(44.dp), RoundedCornerShape(8.dp), targetSizePx = 128)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(12.dp)) {
+            AlbumArtwork(artworkKey, title, Modifier.size(44.dp), VelvetShapes.artworkTiny, targetSizePx = 128)
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1423,9 +1423,9 @@ private fun SortOptionRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(VelvetShapes.artworkSmall)
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 10.dp)
+            .padding(horizontal = 8.dp, vertical = 12.dp)
     ) {
         RadioButton(selected = selected, onClick = onClick)
         Spacer(Modifier.width(8.dp))
@@ -1463,9 +1463,9 @@ fun BatchPlaylistPickerDialog(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(VelvetShapes.artworkSmall)
                                 .clickable { onSelectPlaylist(pl) }
-                                .padding(10.dp)
+                                .padding(12.dp)
                         ) {
                             Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null)
                             Spacer(Modifier.width(10.dp))

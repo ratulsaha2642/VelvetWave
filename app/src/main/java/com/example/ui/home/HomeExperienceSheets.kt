@@ -97,6 +97,7 @@ import com.example.ui.theme.velvetSliderColors
 import com.example.ui.theme.velvetSwitchColors
 import com.example.ui.theme.LocalVelvetSpacing
 import com.example.ui.theme.VelvetShapes
+import com.example.ui.theme.withTabularNumerals
 
 @Composable
 fun QueueSafetyDialog(
@@ -822,11 +823,19 @@ fun MusicDnaDetailSheet(
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.weight(1f)) {
                 Text("Listening Time", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(formatMinutesCompact(dna.listeningMsThisWeek), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(
+                    formatMinutesCompact(dna.listeningMsThisWeek),
+                    style = MaterialTheme.typography.titleLarge.withTabularNumerals(),
+                    fontWeight = FontWeight.SemiBold
+                )
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text("Total Plays", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("${dna.tracksPlayedTotal} (${dna.distinctTracksPlayed} unique)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    "${dna.tracksPlayedTotal} (${dna.distinctTracksPlayed} unique)",
+                    style = MaterialTheme.typography.titleMedium.withTabularNumerals(),
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         }
         Spacer(Modifier.height(12.dp))

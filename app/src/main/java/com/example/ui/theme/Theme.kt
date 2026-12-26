@@ -69,11 +69,11 @@ val LocalVelvetThemeBehavior = compositionLocalOf { VelvetThemeBehavior() }
 fun shapesFor(style: CardShapeStyle): Shapes {
     val base = style.cornerDp
     return Shapes(
-        extraSmall = RoundedCornerShape((base * 0.45f).dp),
-        small = RoundedCornerShape((base * 0.70f).dp),
+        extraSmall = RoundedCornerShape((base * 0.25f).coerceAtLeast(4f).dp),
+        small = RoundedCornerShape((base * 0.50f).coerceAtLeast(8f).dp),
         medium = RoundedCornerShape(base.dp),
-        large = RoundedCornerShape((base + 6).dp),
-        extraLarge = RoundedCornerShape((base + 14).dp)
+        large = RoundedCornerShape((base + 8).coerceAtMost(28).dp),
+        extraLarge = RoundedCornerShape(28.dp)
     )
 }
 
@@ -131,7 +131,7 @@ fun VelvetWaveTheme(
         if (useDarkTheme) {
             ensureAccessibleContrast(ensureLightContrast(rawAccent), darkSurfaceRef, Color.White, minContrastRatio)
         } else {
-            ensureAccessibleContrast(ensureDarkContrast(rawAccent), lightSurfaceRef, Color(0xFF101016), minContrastRatio)
+            ensureAccessibleContrast(ensureDarkContrast(rawAccent), lightSurfaceRef, DarkPoleInk, minContrastRatio)
         }
     }
 
@@ -221,35 +221,35 @@ fun VelvetWaveTheme(
                     onSecondaryContainer = TextDarkPrimary,
                     tertiary = LosslessGold,
                     onTertiary = bestOnColor(LosslessGold),
-                    tertiaryContainer = Color(0xFF2B2212),
+                    tertiaryContainer = TertiaryContainerDark,
                     onTertiaryContainer = LosslessGold,
                     error = SemanticErrorDark,
-                    onError = Color(0xFF410E0B),
-                    errorContainer = Color(0xFF4F1815),
-                    onErrorContainer = Color(0xFFF9DEDC),
+                    onError = OnErrorDark,
+                    errorContainer = ErrorContainerDark,
+                    onErrorContainer = ErrorContainerLight,
                     background = if (highContrastAppearance) Color.Black else StudioDarkBackground,
                     onBackground = if (highContrastAppearance) Color.White else TextDarkPrimary,
-                    surface = if (highContrastAppearance) Color(0xFF0B0B0E) else StudioDarkSurface,
+                    surface = if (highContrastAppearance) HighContrastDarkSurface else StudioDarkSurface,
                     onSurface = if (highContrastAppearance) Color.White else TextDarkPrimary,
                     surfaceVariant = StudioDarkContainerHigh,
-                    onSurfaceVariant = if (highContrastAppearance) Color(0xFFD8D8E4) else TextDarkSecondary,
+                    onSurfaceVariant = if (highContrastAppearance) HighContrastDarkTextSecondary else TextDarkSecondary,
                     surfaceTint = Color.Transparent,
-                    inverseSurface = Color(0xFFF0F0F5),
-                    inverseOnSurface = Color(0xFF16161C),
+                    inverseSurface = InverseSurfaceDark,
+                    inverseOnSurface = InverseOnSurfaceDark,
                     inversePrimary = ensureAccessibleContrast(
                         ensureDarkContrast(animatedPrimary),
-                        Color(0xFFF0F0F5),
-                        Color(0xFF101016),
+                        InverseSurfaceDark,
+                        DarkPoleInk,
                         4.5f
                     ),
-                    scrim = Color(0xFF000000),
+                    scrim = ScrimBlack,
                     surfaceContainerLowest = if (highContrastAppearance) Color.Black else StudioDarkBackground,
-                    surfaceContainerLow = if (highContrastAppearance) Color(0xFF0D0D12) else StudioDarkSurface,
+                    surfaceContainerLow = if (highContrastAppearance) HighContrastDarkContainerLow else StudioDarkSurface,
                     surfaceContainer = StudioDarkContainer,
                     surfaceContainerHigh = StudioDarkContainerHigh,
                     surfaceContainerHighest = StudioDarkContainerHighest,
-                    outline = if (highContrastAppearance) Color(0xFFB4B4C6) else BorderDark,
-                    outlineVariant = if (highContrastAppearance) Color(0xFF5A5A6C) else DividerDark
+                    outline = if (highContrastAppearance) HighContrastDarkOutline else BorderDark,
+                    outlineVariant = if (highContrastAppearance) HighContrastDarkOutlineVariant else DividerDark
                 )
             }
             else -> {
@@ -269,35 +269,35 @@ fun VelvetWaveTheme(
                     onSecondaryContainer = TextLightPrimary,
                     tertiary = LosslessGoldDark,
                     onTertiary = Color.White,
-                    tertiaryContainer = Color(0xFFF6E7CE),
-                    onTertiaryContainer = Color(0xFF4D3104),
+                    tertiaryContainer = TertiaryContainerLight,
+                    onTertiaryContainer = OnTertiaryContainerLight,
                     error = SemanticErrorLight,
                     onError = Color.White,
-                    errorContainer = Color(0xFFF9DEDC),
-                    onErrorContainer = Color(0xFF410E0B),
+                    errorContainer = ErrorContainerLight,
+                    onErrorContainer = OnErrorDark,
                     background = if (highContrastAppearance) Color.White else StudioLightBackground,
                     onBackground = if (highContrastAppearance) Color.Black else TextLightPrimary,
                     surface = StudioLightSurface,
                     onSurface = if (highContrastAppearance) Color.Black else TextLightPrimary,
                     surfaceVariant = StudioLightContainerHigh,
-                    onSurfaceVariant = if (highContrastAppearance) Color(0xFF252530) else TextLightSecondary,
+                    onSurfaceVariant = if (highContrastAppearance) HighContrastLightTextSecondary else TextLightSecondary,
                     surfaceTint = Color.Transparent,
-                    inverseSurface = Color(0xFF1E1E26),
-                    inverseOnSurface = Color(0xFFF5F5F8),
+                    inverseSurface = InverseSurfaceLight,
+                    inverseOnSurface = InverseOnSurfaceLight,
                     inversePrimary = ensureAccessibleContrast(
                         ensureLightContrast(animatedPrimary),
-                        Color(0xFF1E1E26),
+                        InverseSurfaceLight,
                         Color.White,
                         4.5f
                     ),
-                    scrim = Color(0xFF000000),
+                    scrim = ScrimBlack,
                     surfaceContainerLowest = Color.White,
                     surfaceContainerLow = Color.White,
                     surfaceContainer = StudioLightContainer,
                     surfaceContainerHigh = StudioLightContainerHigh,
                     surfaceContainerHighest = StudioLightContainerHighest,
-                    outline = if (highContrastAppearance) Color(0xFF3A3A48) else BorderLight,
-                    outlineVariant = if (highContrastAppearance) Color(0xFF6B6B7B) else DividerLight
+                    outline = if (highContrastAppearance) HighContrastLightOutline else BorderLight,
+                    outlineVariant = if (highContrastAppearance) HighContrastLightOutlineVariant else DividerLight
                 )
             }
         }
@@ -470,7 +470,7 @@ fun VelvetWaveArtworkOverlayTheme(
     val targetPrimary = if (useDarkTheme) {
         ensureAccessibleContrast(ensureLightContrast(rawAccent), baseScheme.background, Color.White, minContrastRatio)
     } else {
-        ensureAccessibleContrast(ensureDarkContrast(rawAccent), baseScheme.background, Color(0xFF101016), minContrastRatio)
+        ensureAccessibleContrast(ensureDarkContrast(rawAccent), baseScheme.background, DarkPoleInk, minContrastRatio)
     }
 
     val rawSecondary = if (hasExtractedArtwork) {
@@ -565,19 +565,19 @@ fun velvetSwitchColors(): SwitchColors {
     val isDark = scheme.background.luminance() < 0.5f
     val highContrast = LocalVelvetThemeBehavior.current.highContrast
     val uncheckedTrack = if (isDark) {
-        if (highContrast) Color(0xFF1F1F28) else scheme.surfaceContainerHighest
+        if (highContrast) SwitchTrackUncheckedDarkHC else scheme.surfaceContainerHighest
     } else {
-        if (highContrast) Color(0xFFD8D8E4) else Color(0xFFE4E4EC)
+        if (highContrast) SwitchTrackUncheckedLightHC else SwitchTrackUncheckedLight
     }
     val uncheckedThumb = if (isDark) {
-        if (highContrast) Color(0xFFE2E2EE) else Color(0xFFB8B8C8)
+        if (highContrast) SwitchThumbUncheckedDarkHC else SwitchThumbUncheckedDark
     } else {
-        if (highContrast) Color(0xFF2F2F3B) else Color(0xFF5A5A6B)
+        if (highContrast) SwitchThumbUncheckedLightHC else SwitchThumbUncheckedLight
     }
     val uncheckedBorder = if (isDark) {
-        if (highContrast) Color(0xFFC2C2D4) else Color(0xFF707084)
+        if (highContrast) SwitchBorderUncheckedDarkHC else SwitchBorderUncheckedDark
     } else {
-        if (highContrast) Color(0xFF3A3A48) else Color(0xFF8A8A9C)
+        if (highContrast) HighContrastLightOutline else SwitchBorderUncheckedLight
     }
     return SwitchDefaults.colors(
         checkedThumbColor = scheme.onPrimary,
@@ -661,7 +661,7 @@ fun velvetTextFieldColors(): TextFieldColors {
 
 private fun ensureLightContrast(color: Color): Color {
     return if (color.luminance() < 0.42f) {
-        lerp(color, Color(0xFFF4F4F7), 0.48f)
+        lerp(color, LightPoleTint, 0.48f)
     } else {
         color
     }
@@ -669,7 +669,7 @@ private fun ensureLightContrast(color: Color): Color {
 
 private fun ensureDarkContrast(color: Color): Color {
     return if (color.luminance() > 0.38f) {
-        lerp(color, Color(0xFF14141A), 0.56f)
+        lerp(color, DarkPoleTint, 0.56f)
     } else {
         color
     }

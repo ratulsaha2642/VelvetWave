@@ -224,7 +224,7 @@ internal fun QueuePane(
         val removed = recentlyRemoved
         if (removed != null) {
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = VelvetShapes.card,
                 color = MaterialTheme.colorScheme.inverseSurface,
                 contentColor = MaterialTheme.colorScheme.inverseOnSurface,
                 modifier = Modifier
@@ -264,7 +264,7 @@ internal fun QueuePane(
             }
         } else if (savedBannerText != null) {
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = VelvetShapes.card,
                 color = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier
@@ -278,7 +278,7 @@ internal fun QueuePane(
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)
                 )
             }
         }

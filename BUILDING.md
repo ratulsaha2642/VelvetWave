@@ -9,7 +9,7 @@ This guide explains how to connect **VelvetWave** from Google AI Studio to GitHu
 | Setting | Value |
 | :--- | :--- |
 | Application Name | `VelvetWave` |
-| Application ID | `com.aistudio.velvetwave.vwrxkm` |
+| Application ID | `com.aistudio.velvetwave` |
 | Namespace | `com.example` |
 | SDK Versions | `minSdk 24` · `targetSdk 36` · `compileSdk 36.1` |
 | Version | `versionName = "1.0"` · `versionCode = 1` (in `app/build.gradle.kts`) |

@@ -153,7 +153,7 @@ class Material3ExpressiveTest {
                 val semantic = LocalVelvetSemanticColors.current
                 val spacing = LocalVelvetSpacing.current
                 val motion = LocalVelvetMotion.current
-                assertEquals(14, spacing.sectionGap.value.toInt())
+                assertEquals(16, spacing.sectionGap.value.toInt())
                 assertEquals(false, motion.isReduced)
                 assertTrue(
                     wcagContrastRatio(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.background) >= 4.45f

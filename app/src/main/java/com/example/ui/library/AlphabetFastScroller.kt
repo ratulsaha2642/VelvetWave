@@ -211,9 +211,9 @@ private fun AlphabetFastScrollerContent(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
-                shadowElevation = if (motion.isLowEndDevice) 0.dp else 4.dp,
+                shadowElevation = if (motion.isLowEndDevice) 0.dp else 2.dp,
                 modifier = Modifier
-                    .padding(end = 42.dp)
+                    .padding(end = 40.dp)
                     .size(48.dp)
                     .testTag("fast_scroller_bubble")
             ) {
@@ -221,7 +221,7 @@ private fun AlphabetFastScrollerContent(
                     Text(
                         text = activeLetter.orEmpty(),
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
@@ -252,7 +252,7 @@ private fun AlphabetFastScrollerContent(
                 .fillMaxHeight()
                 .width(28.dp)
                 .padding(vertical = 8.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .clip(CircleShape)
                 .background(
                     if (isScrubbing) MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f)
                     else MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.55f)

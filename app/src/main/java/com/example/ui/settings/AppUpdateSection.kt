@@ -104,8 +104,10 @@ fun AppUpdateSection(
                 isChecking = true
                 scope.launch {
                     val result = AppUpdateChecker.checkForUpdates(
-                        repositoryInput = AppUpdateChecker.defaultRepository,
-                        currentVersion = BuildConfig.VERSION_NAME
+                        context = context.applicationContext,
+                        manifestUrl = AppUpdateChecker.MANIFEST_URL,
+                        currentVersionName = BuildConfig.VERSION_NAME,
+                        currentVersionCode = AppUpdateChecker.getInstalledVersionCode(context.applicationContext)
                     )
                     lastResult = result
                     isChecking = false
@@ -131,7 +133,7 @@ fun AppUpdateSection(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 6.dp)
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
                     .testTag("update_check_progress")
             ) {
                 CircularProgressIndicator(
@@ -271,7 +273,7 @@ private fun UpdateAvailableDialog(
 }
 
 private fun openTrustedUpdateUrl(context: Context, url: String) {
-    if (!AppUpdateChecker.isTrustedGitHubUrl(url)) return
+    if (!AppUpdateChecker.isValidUpdateUrl(url)) return
     val intent = Intent(Intent.ACTION_VIEW, url.toUri()).apply {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }

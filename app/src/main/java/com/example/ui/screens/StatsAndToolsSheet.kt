@@ -62,6 +62,7 @@ import com.example.ui.components.formatDuration
 import com.example.ui.theme.LocalVelvetSemanticColors
 import com.example.ui.theme.LocalVelvetSpacing
 import com.example.ui.theme.VelvetShapes
+import com.example.ui.theme.withTabularNumerals
 import java.util.Locale
 
 @Composable
@@ -331,8 +332,8 @@ private fun StatCell(
     Column(modifier = modifier) {
         Text(
             text = value,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleLarge.withTabularNumerals(),
+            fontWeight = FontWeight.SemiBold,
             color = if (highlight) semantic.lossless else MaterialTheme.colorScheme.onSurface
         )
         Text(

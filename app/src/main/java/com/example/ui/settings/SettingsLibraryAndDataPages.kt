@@ -123,7 +123,7 @@ fun LibraryScanningCategoryPage(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth().padding(start = 8.dp)
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp)
                 ) {
                     Text(
                         text = uriStr.toUri().lastPathSegment ?: uriStr,
@@ -201,7 +201,12 @@ fun LibraryScanningCategoryPage(
 
         SettingsSectionCard(title = "Recent Scan History", density = settings.interfaceDensity) {
             if (scanHistory.isEmpty()) {
-                Text("No scan history recorded yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    text = "No scan history recorded yet.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+                )
             } else {
                 val fmt = remember { SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()) }
                 scanHistory.take(5).forEach { rec ->

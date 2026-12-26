@@ -22,6 +22,7 @@ import com.example.settings.SettingsCategoryId
 import com.example.ui.theme.LocalVelvetMotion
 import com.example.ui.theme.LocalVelvetSemanticColors
 import com.example.ui.theme.LocalVelvetThemeBehavior
+import com.example.ui.theme.VelvetShapeScale
 
 /**
  * Position of an item inside an Android 16–17 Material 3 Expressive segmented card group.
@@ -44,12 +45,12 @@ fun settingsGroupShape(
 ): Shape {
     val outer: Dp = when (style) {
         CardShapeStyle.ROUNDED -> 24.dp
-        CardShapeStyle.SOFT -> 16.dp
-        CardShapeStyle.SHARP -> 8.dp
+        CardShapeStyle.SOFT -> VelvetShapeScale.large
+        CardShapeStyle.SHARP -> VelvetShapeScale.small
     }
     val inner: Dp = when (style) {
         CardShapeStyle.ROUNDED -> 6.dp
-        CardShapeStyle.SOFT -> 4.dp
+        CardShapeStyle.SOFT -> VelvetShapeScale.extraSmall
         CardShapeStyle.SHARP -> 2.dp
     }
     return when (position) {
@@ -78,8 +79,8 @@ fun settingsSectionContainerShape(
     style: CardShapeStyle = LocalVelvetThemeBehavior.current.cardShapeStyle
 ): RoundedCornerShape = when (style) {
     CardShapeStyle.ROUNDED -> RoundedCornerShape(24.dp)
-    CardShapeStyle.SOFT -> RoundedCornerShape(16.dp)
-    CardShapeStyle.SHARP -> RoundedCornerShape(8.dp)
+    CardShapeStyle.SOFT -> RoundedCornerShape(VelvetShapeScale.large)
+    CardShapeStyle.SHARP -> RoundedCornerShape(VelvetShapeScale.small)
 }
 
 /**

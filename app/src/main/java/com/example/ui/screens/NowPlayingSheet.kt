@@ -361,7 +361,7 @@ fun NowPlayingSheet(
                             )
 
                             Surface(
-                                shape = RoundedCornerShape(28.dp),
+                                shape = VelvetShapes.dialog,
                                 color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.68f),
                                 modifier = Modifier
                                     .weight(1f)
@@ -605,15 +605,15 @@ fun NowPlayingSheet(
                             .widthIn(max = 460.dp)
                             .fillMaxWidth()
                             .aspectRatio(1f),
-                        shape = RoundedCornerShape(28.dp),
+                        shape = VelvetShapes.heroArtworkLarge,
                         targetSizePx = 720,
                         animateTransition = false
                     )
-                    Spacer(Modifier.height(22.dp))
+                    Spacer(Modifier.height(24.dp))
                     Text(
                         text = track.title,
                         style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = TextDarkPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -1077,7 +1077,7 @@ fun NowPlayingSheet(
                         artworkKey = track.artworkKey,
                         contentDescription = track.title,
                         modifier = Modifier.size(52.dp),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = VelvetShapes.artworkSmall,
                         targetSizePx = 192,
                         animateTransition = false
                     )

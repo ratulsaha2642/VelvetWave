@@ -85,6 +85,7 @@ import com.example.settings.LyricsTextAlignment
 import com.example.ui.components.VelvetSearchField
 import com.example.ui.components.formatDuration
 import com.example.ui.theme.LocalVelvetMotion
+import com.example.ui.theme.VelvetShapes
 import com.example.ui.theme.velvetSliderColors
 import kotlinx.coroutines.flow.StateFlow
 import java.util.Locale
@@ -579,13 +580,13 @@ internal fun SyncedLyricsPane(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .scale(scale)
-                                    .clip(RoundedCornerShape(18.dp))
+                                    .clip(VelvetShapes.card)
                                     .background(
                                         if (isActive) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
                                         else Color.Transparent
                                     )
                                     .clickable(enabled = effectiveSynced) { onSeekToLine(entityBridge) }
-                                    .padding(horizontal = 14.dp, vertical = if (isFullscreen) 13.dp else 10.dp)
+                                    .padding(horizontal = 16.dp, vertical = if (isFullscreen) 12.dp else 10.dp)
                                     .testTag("lyric_line_$index")
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
@@ -607,7 +608,7 @@ internal fun SyncedLyricsPane(
                                                 fontSize = lyricFontSizeSp.sp,
                                                 lineHeight = (lyricFontSizeSp + 8).sp
                                             ),
-                                            fontWeight = if (isActive || !effectiveSynced) FontWeight.Bold else FontWeight.Medium,
+                                            fontWeight = if (isActive || !effectiveSynced) FontWeight.SemiBold else FontWeight.Medium,
                                             color = textColor,
                                             modifier = Modifier.fillMaxWidth()
                                         )

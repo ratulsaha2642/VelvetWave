@@ -76,6 +76,7 @@ import com.example.ui.components.AlbumArtwork
 import com.example.ui.components.LosslessSpecText
 import com.example.ui.components.TrackRowItem
 import com.example.ui.components.formatDuration
+import com.example.ui.theme.VelvetShapes
 
 @Composable
 fun LibraryDetailSheetContent(
@@ -143,7 +144,7 @@ fun LibraryDetailSheetContent(
                     Spacer(Modifier.height(4.dp))
                     LinearProgressIndicator(
                         progress = { progress.fraction },
-                        modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(4.dp))
+                        modifier = Modifier.fillMaxWidth().height(4.dp).clip(VelvetShapes.pill)
                     )
                 }
                 Spacer(Modifier.height(12.dp))
@@ -233,15 +234,15 @@ fun LibraryDetailSheetContent(
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(artistAlbums, key = { "${it.name}_${it.artist}" }) { alb ->
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
+                                shape = VelvetShapes.artworkSmall,
                                 color = MaterialTheme.colorScheme.surfaceContainer,
                                 modifier = Modifier
                                     .width(126.dp)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(VelvetShapes.artworkSmall)
                                     .clickable { onNavigateTarget(LibraryDetailTarget.AlbumDetail(alb.name, alb.artist)) }
                             ) {
                                 Column(modifier = Modifier.padding(8.dp)) {
-                                    AlbumArtwork(alb.artworkKey, alb.name, Modifier.fillMaxWidth().height(92.dp), RoundedCornerShape(8.dp), targetSizePx = 200)
+                                    AlbumArtwork(alb.artworkKey, alb.name, Modifier.fillMaxWidth().height(92.dp), VelvetShapes.artworkTiny, targetSizePx = 200)
                                     Spacer(Modifier.height(6.dp))
                                     Text(alb.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text("${alb.tracks.size} songs", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -290,7 +291,7 @@ fun LibraryDetailSheetContent(
             Column(modifier = contentModifier.testTag("playlist_detail_sheet")) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        PlaylistCoverCollage(playlist, Modifier.size(56.dp), RoundedCornerShape(12.dp))
+                        PlaylistCoverCollage(playlist, Modifier.size(56.dp), VelvetShapes.artworkSmall)
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(playlist.playlist.name, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -343,7 +344,7 @@ fun LibraryDetailSheetContent(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(VelvetShapes.artworkSmall)
                                     .clickable(enabled = matched != null) {
                                         if (matched != null) onPlayOrToggleTrack(matched, playableTracks)
                                     }
@@ -512,7 +513,7 @@ private fun DetailHeaderRow(
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-            AlbumArtwork(artworkKey, title, Modifier.size(56.dp), RoundedCornerShape(12.dp), targetSizePx = 160)
+            AlbumArtwork(artworkKey, title, Modifier.size(56.dp), VelvetShapes.artworkSmall, targetSizePx = 160)
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -541,7 +542,7 @@ private fun CollectionActionButtonsRow(
             Button(
                 onClick = onPlay,
                 enabled = hasTracks,
-                shape = RoundedCornerShape(12.dp),
+                shape = VelvetShapes.artworkSmall,
                 modifier = Modifier.weight(1f).minimumInteractiveComponentSize()
             ) {
                 Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -551,7 +552,7 @@ private fun CollectionActionButtonsRow(
             FilledTonalButton(
                 onClick = onShuffle,
                 enabled = hasTracks,
-                shape = RoundedCornerShape(12.dp),
+                shape = VelvetShapes.artworkSmall,
                 modifier = Modifier.weight(1f).minimumInteractiveComponentSize()
             ) {
                 Icon(Icons.Filled.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -563,7 +564,7 @@ private fun CollectionActionButtonsRow(
             FilledTonalButton(
                 onClick = onAddToQueue,
                 enabled = hasTracks,
-                shape = RoundedCornerShape(12.dp),
+                shape = VelvetShapes.artworkSmall,
                 modifier = Modifier.weight(1f).minimumInteractiveComponentSize()
             ) {
                 Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -574,7 +575,7 @@ private fun CollectionActionButtonsRow(
                 FilledTonalButton(
                     onClick = onAddToPlaylist,
                     enabled = hasTracks,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = VelvetShapes.artworkSmall,
                     modifier = Modifier.weight(1f).minimumInteractiveComponentSize()
                 ) {
                     Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -586,7 +587,7 @@ private fun CollectionActionButtonsRow(
                 FilledTonalButton(
                     onClick = onSecondaryAction,
                     enabled = hasTracks,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = VelvetShapes.artworkSmall,
                     modifier = Modifier.weight(1f).minimumInteractiveComponentSize()
                 ) {
                     Icon(secondaryIcon, contentDescription = null, modifier = Modifier.size(18.dp))

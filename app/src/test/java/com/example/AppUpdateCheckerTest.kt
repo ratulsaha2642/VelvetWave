@@ -1,8 +1,13 @@
 package com.example
 
 import com.example.settings.AppUpdateChecker
+import com.example.settings.CachedManifestEntry
+import com.example.settings.ManifestHttpFetcher
+import com.example.settings.ManifestHttpResponse
 import com.example.settings.SemanticVersion
 import com.example.settings.UpdateCheckResult
+import com.example.settings.UpdateManifestCache
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -11,6 +16,27 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AppUpdateCheckerTest {
+
+    private class FakeManifestCache(
+        var entry: CachedManifestEntry? = null
+    ) : UpdateManifestCache {
+        var writeCount: Int = 0
+        override suspend fun read(): CachedManifestEntry? = entry
+        override suspend fun write(entry: CachedManifestEntry) {
+            this.entry = entry
+            writeCount++
+        }
+    }
+
+    private val validManifestV12 = """
+        {
+          "versionCode": 12,
+          "versionName": "1.2.0",
+          "downloadUrl": "https://github.com/OWNER/REPO/releases/download/v1.2.0/app-release.apk",
+          "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "changelog": "Bug fixes and improvements."
+        }
+    """.trimIndent()
 
     @Test
     fun semanticVersion_comparesProperly() {
@@ -60,78 +86,250 @@ class AppUpdateCheckerTest {
     }
 
     @Test
-    fun parseLatestReleaseJson_prefersSignedReleaseApkAndChecksum() {
-        val sampleJson = """
-            {
-              "tag_name": "v1.2.0",
-              "name": "VelvetWave v1.2.0",
-              "body": "Improved startup speed and equalizer presets.",
-              "html_url": "https://github.com/acme/VelvetWave/releases/tag/v1.2.0",
-              "published_at": "2026-12-24T10:00:00Z",
-              "prerelease": false,
-              "assets": [
-                {
-                  "name": "VelvetWave-v1.2.0-unsigned.apk",
-                  "browser_download_url": "https://github.com/acme/VelvetWave/releases/download/v1.2.0/VelvetWave-v1.2.0-unsigned.apk",
-                  "size": 19000000
-                },
-                {
-                  "name": "VelvetWave-v1.2.0-debug.apk",
-                  "browser_download_url": "https://github.com/acme/VelvetWave/releases/download/v1.2.0/VelvetWave-v1.2.0-debug.apk",
-                  "size": 30000000
-                },
-                {
-                  "name": "VelvetWave-v1.2.0.apk",
-                  "browser_download_url": "https://github.com/acme/VelvetWave/releases/download/v1.2.0/VelvetWave-v1.2.0.apk",
-                  "size": 20000000
-                },
-                {
-                  "name": "SHA256SUMS.txt",
-                  "browser_download_url": "https://github.com/acme/VelvetWave/releases/download/v1.2.0/SHA256SUMS.txt",
-                  "size": 128
-                }
-              ]
-            }
-        """.trimIndent()
+    fun isValidUpdateUrl_and_isValidManifestUrl_enforceStrictHttps() {
+        assertTrue(AppUpdateChecker.isValidUpdateUrl("https://example.com/releases/app.apk"))
+        assertFalse(AppUpdateChecker.isValidUpdateUrl("http://example.com/releases/app.apk"))
+        assertFalse(AppUpdateChecker.isValidUpdateUrl("https://user@example.com/releases/app.apk"))
+        assertFalse(AppUpdateChecker.isValidUpdateUrl("javascript:alert(1)"))
+        assertFalse(AppUpdateChecker.isValidManifestUrl("PASTE_YOUR_VERSION_JSON_URL_HERE"))
+        assertFalse(AppUpdateChecker.isValidManifestUrl(""))
+        assertTrue(AppUpdateChecker.isValidManifestUrl("https://example.com/version.json"))
+    }
 
-        val result = AppUpdateChecker.parseLatestReleaseJson(sampleJson, currentVersion = "1.0", checkedAtMs = 1234L)
+    @Test
+    fun timeouts_areStrictlyTenSeconds() {
+        assertEquals(10_000, AppUpdateChecker.CONNECT_TIMEOUT_MS)
+        assertEquals(10_000, AppUpdateChecker.READ_TIMEOUT_MS)
+    }
+
+    @Test
+    fun parseManifestJson_parsesFullManifestAndHandlesMissingOptionalFields() {
+        val full = AppUpdateChecker.parseManifestJson(validManifestV12)
+        assertNotNull(full)
+        assertEquals(12, full!!.versionCode)
+        assertEquals("1.2.0", full.versionName)
+        assertEquals("https://github.com/OWNER/REPO/releases/download/v1.2.0/app-release.apk", full.downloadUrl)
+        assertEquals("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", full.sha256)
+        assertEquals("Bug fixes and improvements.", full.changelog)
+
+        val minimal = AppUpdateChecker.parseManifestJson(
+            """
+            {
+              "versionCode": 5,
+              "versionName": "1.0.5",
+              "downloadUrl": "https://cdn.example.com/app.apk"
+            }
+            """.trimIndent()
+        )
+        assertNotNull(minimal)
+        assertNull(minimal!!.sha256)
+        assertEquals("", minimal.changelog)
+    }
+
+    @Test
+    fun parseManifestJson_rejectsMalformedOrInvalidManifests() {
+        assertNull(AppUpdateChecker.parseManifestJson("{not-json"))
+        assertNull(AppUpdateChecker.parseManifestJson("""{"versionName":"1.2","downloadUrl":"https://a.com/x.apk"}"""))
+        assertNull(AppUpdateChecker.parseManifestJson("""{"versionCode":"12","versionName":"1.2","downloadUrl":"https://a.com/x.apk"}"""))
+        assertNull(AppUpdateChecker.parseManifestJson("""{"versionCode":12.5,"versionName":"1.2","downloadUrl":"https://a.com/x.apk"}"""))
+        assertNull(AppUpdateChecker.parseManifestJson("""{"versionCode":0,"versionName":"1.2","downloadUrl":"https://a.com/x.apk"}"""))
+        assertNull(AppUpdateChecker.parseManifestJson("""{"versionCode":-2,"versionName":"1.2","downloadUrl":"https://a.com/x.apk"}"""))
+        assertNull(AppUpdateChecker.parseManifestJson("""{"versionCode":12,"versionName":"","downloadUrl":"https://a.com/x.apk"}"""))
+        assertNull(AppUpdateChecker.parseManifestJson("""{"versionCode":12,"versionName":"1.2","downloadUrl":"http://a.com/x.apk"}"""))
+        assertNull(AppUpdateChecker.parseManifestJson("""{"versionCode":12,"versionName":"1.2","downloadUrl":"https://user@a.com/x.apk"}"""))
+        assertNull(AppUpdateChecker.parseManifestJson("""{"versionCode":12,"versionName":"1.2","downloadUrl":"https://a.com/x.apk","sha256":"bad-checksum"}"""))
+    }
+
+    @Test
+    fun evaluateManifest_usesIntegerVersionCodeNotAlphabeticalVersionName() {
+        val manifest = AppUpdateChecker.parseManifestJson(
+            """
+            {
+              "versionCode": 10,
+              "versionName": "1.2.0",
+              "downloadUrl": "https://example.com/v1.2.0.apk",
+              "changelog": "Major internal upgrade."
+            }
+            """.trimIndent()
+        )!!
+
+        // Remote versionName "1.2.0" < "9.9.9" alphabetically, but versionCode 10 > 9 -> UpdateAvailable
+        val newer = AppUpdateChecker.evaluateManifest(manifest, currentVersionName = "9.9.9", currentVersionCode = 9, checkedAtMs = 100L)
+        assertTrue(newer is UpdateCheckResult.UpdateAvailable)
+        val avail = newer as UpdateCheckResult.UpdateAvailable
+        assertEquals("1.2.0", avail.release.versionName)
+        assertEquals("Major internal upgrade.", avail.release.notes)
+        assertEquals("https://example.com/v1.2.0.apk", avail.release.releaseUrl)
+        assertEquals(10, avail.release.versionCode)
+
+        // Equal or lower versionCode -> UpToDate
+        assertTrue(AppUpdateChecker.evaluateManifest(manifest, currentVersionName = "0.1.0", currentVersionCode = 10, checkedAtMs = 100L) is UpdateCheckResult.UpToDate)
+        assertTrue(AppUpdateChecker.evaluateManifest(manifest, currentVersionName = "0.1.0", currentVersionCode = 11, checkedAtMs = 100L) is UpdateCheckResult.UpToDate)
+    }
+
+    @Test
+    fun checkForUpdates_respectsPlaceholderUrl() = runTest {
+        assertTrue(AppUpdateChecker.isValidManifestUrl(AppUpdateChecker.MANIFEST_URL))
+        assertTrue(AppUpdateChecker.MANIFEST_URL.endsWith("/releases/latest/download/version.json"))
+
+        var calls = 0
+        val result = AppUpdateChecker.checkForUpdates(
+            manifestUrl = "PASTE_YOUR_VERSION_JSON_URL_HERE",
+            currentVersionName = "1.0",
+            currentVersionCode = 1,
+            cache = FakeManifestCache(),
+            fetcher = ManifestHttpFetcher { _, _, _ ->
+                calls++
+                ManifestHttpResponse.Offline
+            }
+        )
+        assertTrue(result is UpdateCheckResult.NotConfigured)
+        assertEquals(0, calls)
+    }
+
+    @Test
+    fun checkForUpdates_uses15MinuteCacheAndForceRefreshBypassesIt() = runTest {
+        val baseTime = 1_000_000L
+        val cache = FakeManifestCache(
+            CachedManifestEntry(
+                manifestJson = validManifestV12,
+                etag = "\"etag-v12\"",
+                lastCheckedAtMs = baseTime
+            )
+        )
+        var calls = 0
+        val fetcher = ManifestHttpFetcher { _, _, _ ->
+            calls++
+            ManifestHttpResponse.Ok(validManifestV12, etag = "\"etag-v12-new\"")
+        }
+
+        // Within 15 minutes -> cached, zero network calls
+        val cachedResult = AppUpdateChecker.checkForUpdates(
+            manifestUrl = "https://example.com/version.json",
+            currentVersionName = "1.0",
+            currentVersionCode = 1,
+            cache = cache,
+            fetcher = fetcher,
+            forceRefresh = false,
+            nowMs = baseTime + AppUpdateChecker.CACHE_TTL_MS - 1L
+        )
+        assertTrue(cachedResult is UpdateCheckResult.UpdateAvailable)
+        assertEquals(0, calls)
+
+        // Force refresh inside 15-minute window -> hits network
+        val forcedResult = AppUpdateChecker.checkForUpdates(
+            manifestUrl = "https://example.com/version.json",
+            currentVersionName = "1.0",
+            currentVersionCode = 1,
+            cache = cache,
+            fetcher = fetcher,
+            forceRefresh = true,
+            nowMs = baseTime + 1_000L
+        )
+        assertTrue(forcedResult is UpdateCheckResult.UpdateAvailable)
+        assertEquals(1, calls)
+        assertEquals("\"etag-v12-new\"", cache.entry?.etag)
+    }
+
+    @Test
+    fun checkForUpdates_sendsIfNoneMatchAndHandles304NotModified() = runTest {
+        val baseTime = 1_000_000L
+        val later = baseTime + AppUpdateChecker.CACHE_TTL_MS + 5_000L
+        val cache = FakeManifestCache(
+            CachedManifestEntry(
+                manifestJson = validManifestV12,
+                etag = "\"abc123\"",
+                lastCheckedAtMs = baseTime
+            )
+        )
+        var seenIfNoneMatch: String? = null
+        val result = AppUpdateChecker.checkForUpdates(
+            manifestUrl = "https://example.com/version.json",
+            currentVersionName = "1.0",
+            currentVersionCode = 1,
+            cache = cache,
+            fetcher = ManifestHttpFetcher { _, ifNoneMatch, _ ->
+                seenIfNoneMatch = ifNoneMatch
+                ManifestHttpResponse.NotModified(etag = null)
+            },
+            nowMs = later
+        )
+
+        assertEquals("\"abc123\"", seenIfNoneMatch)
         assertTrue(result is UpdateCheckResult.UpdateAvailable)
-        val available = result as UpdateCheckResult.UpdateAvailable
-        assertEquals("1.2.0", available.release.versionName)
-        assertEquals("VelvetWave-v1.2.0.apk", available.release.apkAssetName)
-        assertEquals("2026-12-24", available.release.publishedAt)
-        assertNotNull(available.release.checksumUrl)
-        assertEquals("19.1 MB", AppUpdateChecker.formatFileSize(available.release.apkSizeBytes))
+        assertEquals(later, (result as UpdateCheckResult.UpdateAvailable).checkedAtMs)
+        assertEquals(later, cache.entry?.lastCheckedAtMs)
+        assertEquals("\"abc123\"", cache.entry?.etag)
     }
 
     @Test
-    fun parseLatestReleaseJson_returnsUpToDateWhenSameOrOlder() {
-        val sampleJson = """
-            {
-              "tag_name": "v1.0.0",
-              "name": "VelvetWave v1.0.0",
-              "body": "Initial release",
-              "html_url": "https://github.com/acme/VelvetWave/releases/tag/v1.0.0",
-              "prerelease": false,
-              "assets": []
-            }
-        """.trimIndent()
+    fun checkForUpdates_fallsBackToValidCacheWithoutOverwritingOnErrorsOrInvalidJson() = runTest {
+        val baseTime = 1_000_000L
+        val later = baseTime + AppUpdateChecker.CACHE_TTL_MS + 5_000L
+        val cache = FakeManifestCache(
+            CachedManifestEntry(
+                manifestJson = validManifestV12,
+                etag = "\"keep-me\"",
+                lastCheckedAtMs = baseTime
+            )
+        )
 
-        val result = AppUpdateChecker.parseLatestReleaseJson(sampleJson, currentVersion = "1.0", checkedAtMs = 5678L)
-        assertTrue(result is UpdateCheckResult.UpToDate)
+        val responses = listOf(
+            ManifestHttpResponse.Offline,
+            ManifestHttpResponse.Timeout,
+            ManifestHttpResponse.HttpError(500),
+            ManifestHttpResponse.Ok("{broken-json", etag = "\"bad\"")
+        )
+
+        responses.forEach { response ->
+            val result = AppUpdateChecker.checkForUpdates(
+                manifestUrl = "https://example.com/version.json",
+                currentVersionName = "1.0",
+                currentVersionCode = 1,
+                cache = cache,
+                fetcher = ManifestHttpFetcher { _, _, _ -> response },
+                nowMs = later
+            )
+            assertTrue(result is UpdateCheckResult.UpdateAvailable)
+            assertEquals(validManifestV12, cache.entry?.manifestJson)
+            assertEquals("\"keep-me\"", cache.entry?.etag)
+            assertEquals(baseTime, cache.entry?.lastCheckedAtMs)
+        }
     }
 
     @Test
-    fun parseLatestReleaseJson_rejectsUntrustedReleaseUrl() {
-        val sampleJson = """
-            {
-              "tag_name": "v2.0.0",
-              "html_url": "https://evil.example/releases/v2.0.0",
-              "assets": []
-            }
-        """.trimIndent()
-
-        val result = AppUpdateChecker.parseLatestReleaseJson(sampleJson, currentVersion = "1.0")
+    fun checkForUpdates_returnsErrorWhenNoCacheAndRequestFails() = runTest {
+        val result = AppUpdateChecker.checkForUpdates(
+            manifestUrl = "https://example.com/version.json",
+            currentVersionName = "1.0",
+            currentVersionCode = 1,
+            cache = FakeManifestCache(),
+            fetcher = ManifestHttpFetcher { _, _, _ -> ManifestHttpResponse.Timeout },
+            nowMs = 5_000L
+        )
         assertTrue(result is UpdateCheckResult.Error)
+    }
+
+    @Test
+    fun checkForUpdates_clearsStaleEtagWhen200ResponseOmitsEtag() = runTest {
+        val cache = FakeManifestCache(
+            CachedManifestEntry(
+                manifestJson = validManifestV12,
+                etag = "\"old-etag\"",
+                lastCheckedAtMs = 0L
+            )
+        )
+        val result = AppUpdateChecker.checkForUpdates(
+            manifestUrl = "https://example.com/version.json",
+            currentVersionName = "1.0",
+            currentVersionCode = 1,
+            cache = cache,
+            fetcher = ManifestHttpFetcher { _, _, _ ->
+                ManifestHttpResponse.Ok(validManifestV12, etag = null)
+            },
+            nowMs = AppUpdateChecker.CACHE_TTL_MS + 10_000L
+        )
+        assertTrue(result is UpdateCheckResult.UpdateAvailable)
+        assertNull(cache.entry?.etag)
     }
 }

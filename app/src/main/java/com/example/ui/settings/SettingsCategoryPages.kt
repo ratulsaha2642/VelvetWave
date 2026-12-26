@@ -15,6 +15,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.GraphicEq
@@ -726,7 +727,10 @@ fun ControlsShortcutsCategoryPage(
                         onValueChange = { v -> onUpdate { it.copy(hapticIntensity = v) } },
                         highlightedSettingId = highlightedSettingId
                     )
-                    TextButton(onClick = onPreviewHaptics) {
+                    TextButton(
+                        onClick = onPreviewHaptics,
+                        modifier = Modifier.padding(start = 8.dp, bottom = 6.dp)
+                    ) {
                         Text("Test Haptic Pulse")
                     }
                 }

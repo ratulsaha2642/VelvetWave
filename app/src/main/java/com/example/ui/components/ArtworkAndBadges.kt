@@ -85,6 +85,9 @@ import com.example.ui.theme.LocalAlbumPalette
 import com.example.ui.theme.LocalVelvetMotion
 import com.example.ui.theme.LocalVelvetSemanticColors
 import com.example.ui.theme.LocalVelvetSpacing
+import com.example.ui.theme.VelvetDimensions
+import com.example.ui.theme.VelvetShapes
+import com.example.ui.theme.withTabularNumerals
 import kotlinx.coroutines.flow.StateFlow
 import java.util.Locale
 import kotlin.math.abs
@@ -260,9 +263,9 @@ fun FormatBadgePill(
     val borderAlpha = if (tier == AudioQualityTier.HI_RES_LOSSLESS) 0.55f else 0.30f
 
     Surface(
-        shape = RoundedCornerShape(8.dp),
+        shape = VelvetShapes.badge,
         color = container,
-        border = BorderStroke(0.5.dp, accent.copy(alpha = borderAlpha)),
+        border = BorderStroke(VelvetDimensions.hairline, accent.copy(alpha = borderAlpha)),
         modifier = modifier
     ) {
         Row(
@@ -426,7 +429,7 @@ fun TrackRowItem(
 
         Text(
             text = formatDuration(track.durationMs),
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.withTabularNumerals(),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
@@ -511,12 +514,12 @@ fun MiniPlayerBar(
 
     Surface(
         shape = MaterialTheme.shapes.large,
-        tonalElevation = if (motion.isLowEndDevice) 1.dp else if (isHovered) 3.dp else 2.dp,
-        shadowElevation = if (motion.isLowEndDevice || motion.disableAnimations) 0.dp else if (isHovered) 3.dp else 2.dp,
+        tonalElevation = 0.dp,
+        shadowElevation = if (motion.isLowEndDevice || motion.disableAnimations) 0.dp else if (isHovered) 2.dp else 1.dp,
         color = surfaceContainer,
         border = BorderStroke(
-            0.5.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f)
+            VelvetDimensions.hairline,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.36f)
         ),
         modifier = modifier
             .fillMaxWidth()

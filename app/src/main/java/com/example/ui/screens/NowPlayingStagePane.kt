@@ -78,7 +78,9 @@ import com.example.ui.components.FormatBadgePill
 import com.example.ui.components.PlaybackControls
 import com.example.ui.components.formatDuration
 import com.example.ui.theme.LocalVelvetMotion
+import com.example.ui.theme.VelvetShapes
 import com.example.ui.theme.velvetSliderColors
+import com.example.ui.theme.withTabularNumerals
 import kotlinx.coroutines.flow.StateFlow
 import java.util.Locale
 
@@ -144,7 +146,7 @@ internal fun StagePlaybackPane(
             label = "artBreathScale"
         ).value
     }
-    val heroShape = remember { RoundedCornerShape(28.dp) }
+    val heroShape = VelvetShapes.heroArtworkLarge
     val routeIcon = remember(playbackState.outputDeviceLabel) {
         when {
             playbackState.outputDeviceLabel.contains("USB", ignoreCase = true) -> Icons.Filled.Usb
@@ -187,8 +189,8 @@ internal fun StagePlaybackPane(
 
         Surface(
             shape = heroShape,
-            tonalElevation = if (ecoMode || motion.isLowEndDevice) 0.dp else 4.dp,
-            shadowElevation = if (lightweightMotion) 0.dp else 12.dp,
+            tonalElevation = 0.dp,
+            shadowElevation = if (lightweightMotion) 0.dp else 8.dp,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier
                 .weight(1f, fill = false)
@@ -242,7 +244,7 @@ internal fun StagePlaybackPane(
                     Text(
                         text = track.title,
                         style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onBackground,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -268,7 +270,7 @@ internal fun StagePlaybackPane(
                             Text(
                                 text = titleText,
                                 style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onBackground,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -625,20 +627,20 @@ private fun SeekBarLeaf(
         ) {
             Text(
                 text = formatDuration(displayPosMs),
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelMedium.withTabularNumerals(),
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
                 text = if (showRemaining) "-${formatDuration(remainingMs)}" else formatDuration(duration),
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelMedium.withTabularNumerals(),
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(VelvetShapes.badge)
                     .minimumInteractiveComponentSize()
                     .clickable { showRemaining = !showRemaining }
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
                     .testTag("np_duration_toggle")
             )
         }

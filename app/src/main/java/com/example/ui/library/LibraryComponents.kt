@@ -132,7 +132,7 @@ fun LibraryTopAppHeader(
         Text(
             text = stringResource(R.string.library_title),
             style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -230,7 +230,7 @@ fun LibraryMultiSelectTopBar(
     Surface(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.secondaryContainer,
-        tonalElevation = 2.dp,
+        tonalElevation = 0.dp,
         modifier = modifier
             .fillMaxWidth()
             .testTag("library_multiselect_bar")
@@ -570,7 +570,7 @@ fun LibraryContentHeader(
 fun PlaylistCoverCollage(
     playlist: PlaylistWithItems,
     modifier: Modifier = Modifier,
-    shape: RoundedCornerShape = RoundedCornerShape(14.dp)
+    shape: androidx.compose.ui.graphics.Shape = VelvetShapes.artworkSmall
 ) {
     val artKeys = remember(playlist.entries) {
         playlist.entries
@@ -588,12 +588,12 @@ fun PlaylistCoverCollage(
             artKeys.size >= 4 -> {
                 Column(modifier = Modifier.fillMaxSize()) {
                     Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        AlbumArtwork(artKeys[0], playlist.playlist.name, Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(0.dp), targetSizePx = 96)
-                        AlbumArtwork(artKeys[1], playlist.playlist.name, Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(0.dp), targetSizePx = 96)
+                        AlbumArtwork(artKeys[0], playlist.playlist.name, Modifier.weight(1f).fillMaxHeight(), VelvetShapes.none, targetSizePx = 96)
+                        AlbumArtwork(artKeys[1], playlist.playlist.name, Modifier.weight(1f).fillMaxHeight(), VelvetShapes.none, targetSizePx = 96)
                     }
                     Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        AlbumArtwork(artKeys[2], playlist.playlist.name, Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(0.dp), targetSizePx = 96)
-                        AlbumArtwork(artKeys[3], playlist.playlist.name, Modifier.weight(1f).fillMaxHeight(), RoundedCornerShape(0.dp), targetSizePx = 96)
+                        AlbumArtwork(artKeys[2], playlist.playlist.name, Modifier.weight(1f).fillMaxHeight(), VelvetShapes.none, targetSizePx = 96)
+                        AlbumArtwork(artKeys[3], playlist.playlist.name, Modifier.weight(1f).fillMaxHeight(), VelvetShapes.none, targetSizePx = 96)
                     }
                 }
             }
@@ -856,13 +856,13 @@ fun LibraryScanningBanner(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = VelvetShapes.card,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = modifier
             .fillMaxWidth()
             .testTag("library_scanning_banner")
     ) {
-        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Text(
                 text = stringResource(R.string.library_scanning_title),
                 style = MaterialTheme.typography.labelLarge,
@@ -883,8 +883,8 @@ fun LibraryEmptyLibraryState(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = VelvetShapes.cardLarge,
+        color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 12.dp)
@@ -1033,7 +1033,7 @@ fun TrackTechnicalDetailsSheet(
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                AlbumArtwork(track.artworkKey, track.title, Modifier.size(56.dp), RoundedCornerShape(12.dp), targetSizePx = 160)
+                AlbumArtwork(track.artworkKey, track.title, Modifier.size(56.dp), VelvetShapes.artworkSmall, targetSizePx = 160)
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(track.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)

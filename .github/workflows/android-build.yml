@@ -55,6 +55,7 @@ jobs:
       release_apk_name: ${{ steps.package_release.outputs.apk_name }}
       should_publish_release: ${{ steps.meta.outputs.should_publish_release }}
       release_tag: ${{ steps.meta.outputs.release_tag }}
+      changelog: ${{ steps.meta.outputs.changelog }}
 
     steps:
       - name: Checkout repository
@@ -115,6 +116,11 @@ jobs:
             echo "run_tests=${RUN_TESTS}"
             echo "should_publish_release=${PUBLISH_RELEASE}"
             echo "release_tag=${RELEASE_TAG}"
+            CHANGELOG=$(git log -1 --pretty=%s 2>/dev/null | tr '\r\n' ' ' | cut -c1-400 || true)
+            if [[ -z "$CHANGELOG" ]]; then
+              CHANGELOG="VelvetWave ${RELEASE_TAG} release."
+            fi
+            echo "changelog=${CHANGELOG}"
           } >> "$GITHUB_OUTPUT"
 
           mkdir -p "${RUNNER_TEMP}/dist"
@@ -397,7 +403,7 @@ jobs:
             echo ""
             echo "| Field | Value |"
             echo "| :--- | :--- |"
-            echo "| Package ID | \`com.aistudio.velvetwave.vwrxkm\` |"
+            echo "| Package ID | \`com.aistudio.velvetwave\` |"
             echo "| Version | \`${{ steps.meta.outputs.version_name }}\` (code \`${{ steps.meta.outputs.version_code }}\`) |"
             echo "| Trigger | \`${{ github.event_name }}\` (\`${{ github.ref_name }}\`) |"
             echo "| Unit Tests | \`${{ steps.tests.outcome }}\` |"
@@ -459,6 +465,49 @@ jobs:
           ls -lh release-assets/
           cat release-assets/SHA256SUMS.txt
 
+      - name: Generate version.json update manifest
+        if: needs.build.outputs.release_signed == 'true' && needs.build.outputs.release_apk_name != ''
+        shell: bash
+        env:
+          VERSION_CODE: ${{ needs.build.outputs.version_code }}
+          VERSION_NAME: ${{ needs.build.outputs.version_name }}
+          RELEASE_TAG: ${{ needs.build.outputs.release_tag }}
+          APK_NAME: ${{ needs.build.outputs.release_apk_name }}
+          CHANGELOG: ${{ needs.build.outputs.changelog }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          APK_PATH="release-assets/${APK_NAME}"
+          if [[ ! -f "$APK_PATH" ]]; then
+            echo "::error::Signed release APK not found at ${APK_PATH}."
+            exit 1
+          fi
+          APK_SHA256=$(sha256sum "$APK_PATH" | awk '{print tolower($1)}')
+          DOWNLOAD_URL="https://github.com/${GH_REPO}/releases/download/${RELEASE_TAG}/${APK_NAME}"
+          APK_SHA256="$APK_SHA256" DOWNLOAD_URL="$DOWNLOAD_URL" python3 - <<'PY'
+          import json, os
+
+          version_code = int(os.environ["VERSION_CODE"])
+          version_name = os.environ["VERSION_NAME"].strip()
+          download_url = os.environ["DOWNLOAD_URL"].strip()
+          sha256 = os.environ["APK_SHA256"].strip().lower()
+          changelog = os.environ.get("CHANGELOG", "").strip()
+
+          if version_code <= 0 or not version_name or not download_url.startswith("https://"):
+              raise SystemExit("Invalid release metadata for version.json")
+
+          manifest = {
+              "versionCode": version_code,
+              "versionName": version_name,
+              "downloadUrl": download_url,
+              "sha256": sha256,
+              "changelog": changelog,
+          }
+          with open("release-assets/version.json", "w", encoding="utf-8") as f:
+              json.dump(manifest, f, indent=2, ensure_ascii=False)
+              f.write("\n")
+          PY
+          cat release-assets/version.json
+
       - name: Remove stale assets from target release
         shell: bash
         env:
@@ -488,6 +537,7 @@ jobs:
           files: |
             release-assets/*.apk
             release-assets/SHA256SUMS.txt
+            release-assets/version.json
 
       - name: Update rolling main pre-release (unsigned fallback)
         if: needs.build.outputs.release_signed != 'true' && needs.build.outputs.should_publish_release != 'true'

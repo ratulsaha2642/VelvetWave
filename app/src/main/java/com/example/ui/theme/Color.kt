@@ -60,6 +60,45 @@ val LyricEditorialBottom = Color(0xFF131318)
 val LyricDarkMutedText = Color(0xFFA6A6B4)
 val StudioDeepBackdropDefault = Color(0xFF17171D)
 
+// Extended Material 3 Surface, Inverse, Error, Tertiary & Control Tokens
+val DarkPoleInk = Color(0xFF101016)
+val LightPoleTint = Color(0xFFF4F4F7)
+val DarkPoleTint = Color(0xFF14141A)
+val ScrimBlack = Color(0xFF000000)
+
+val TertiaryContainerDark = Color(0xFF2B2212)
+val TertiaryContainerLight = Color(0xFFF6E7CE)
+val OnTertiaryContainerLight = Color(0xFF4D3104)
+
+val ErrorContainerDark = Color(0xFF4F1815)
+val OnErrorDark = Color(0xFF410E0B)
+val ErrorContainerLight = Color(0xFFF9DEDC)
+
+val InverseSurfaceDark = Color(0xFFF0F0F5)
+val InverseOnSurfaceDark = Color(0xFF16161C)
+val InverseSurfaceLight = Color(0xFF1E1E26)
+val InverseOnSurfaceLight = Color(0xFFF5F5F8)
+
+val HighContrastDarkSurface = Color(0xFF0B0B0E)
+val HighContrastDarkContainerLow = Color(0xFF0D0D12)
+val HighContrastDarkTextSecondary = Color(0xFFD8D8E4)
+val HighContrastDarkOutline = Color(0xFFB4B4C6)
+val HighContrastDarkOutlineVariant = Color(0xFF5A5A6C)
+val HighContrastLightTextSecondary = Color(0xFF252530)
+val HighContrastLightOutline = Color(0xFF3A3A48)
+val HighContrastLightOutlineVariant = Color(0xFF6B6B7B)
+
+val SwitchTrackUncheckedDarkHC = Color(0xFF1F1F28)
+val SwitchTrackUncheckedLightHC = Color(0xFFD8D8E4)
+val SwitchTrackUncheckedLight = Color(0xFFE4E4EC)
+val SwitchThumbUncheckedDarkHC = Color(0xFFE2E2EE)
+val SwitchThumbUncheckedDark = Color(0xFFB8B8C8)
+val SwitchThumbUncheckedLightHC = Color(0xFF2F2F3B)
+val SwitchThumbUncheckedLight = Color(0xFF5A5A6B)
+val SwitchBorderUncheckedDarkHC = Color(0xFFC2C2D4)
+val SwitchBorderUncheckedDark = Color(0xFF707084)
+val SwitchBorderUncheckedLight = Color(0xFF8A8A9C)
+
 // Curated Accent Presets (accessible via Settings -> Appearance)
 val VelvetAccentPresets: List<Pair<Long, String>> = listOf(
     Color(0xFFE5BA73).toArgb().toLong() to "Amber",
