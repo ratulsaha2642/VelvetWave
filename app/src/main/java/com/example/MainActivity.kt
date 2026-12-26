@@ -477,6 +477,11 @@ internal fun VelvetWaveRoot(
                             onOpenNowPlaying = ::openNowPlayingOrResumeHero,
                             onOpenEqualizer = { showEqualizer = true },
                             onOpenStats = { showStats = true },
+                            onSkipNext = { vm.skipNext(view) },
+                            onSkipPrevious = { vm.skipPrevious(view) },
+                            onSeekTo = { pos, haptic -> vm.seekTo(pos, haptic, view) },
+                            onToggleShuffle = { vm.toggleShuffle(view) },
+                            onCycleRepeat = { vm.cycleRepeatMode(view) },
                             homeState = homeState,
                             settings = settings,
                             albums = albums,
@@ -952,7 +957,7 @@ internal fun VelvetWaveNavChromeScaffold(
             bottomBar = {
                 if (chromeMode == NavChromeMode.BOTTOM_BAR && !showNowPlaying) {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        if (playbackState.currentTrack != null) {
+                        if (playbackState.currentTrack != null && selectedRouteKey != "settings") {
                             MiniPlayerBar(
                                 playbackState = playbackState,
                                 onExpand = onExpandNowPlaying,
@@ -1120,10 +1125,14 @@ internal fun VelvetWaveNavChromeScaffold(
                         .weight(1f)
                         .fillMaxHeight()
                 ) {
-                    val floatingBarPadding = if (chromeMode != NavChromeMode.BOTTOM_BAR && playbackState.currentTrack != null) 88.dp else 0.dp
+                    val showFloatingMiniPlayer = chromeMode != NavChromeMode.BOTTOM_BAR &&
+                        !showNowPlaying &&
+                        playbackState.currentTrack != null &&
+                        selectedRouteKey != "settings"
+                    val floatingBarPadding = if (showFloatingMiniPlayer) 88.dp else 0.dp
                     content(widthBand, floatingBarPadding)
 
-                    if (chromeMode != NavChromeMode.BOTTOM_BAR && !showNowPlaying && playbackState.currentTrack != null) {
+                    if (showFloatingMiniPlayer) {
                         MiniPlayerBar(
                             playbackState = playbackState,
                             onExpand = onExpandNowPlaying,

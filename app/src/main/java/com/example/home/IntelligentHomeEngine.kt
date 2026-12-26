@@ -463,7 +463,7 @@ object IntelligentHomeEngine {
             LocalRadioSeedType.GENRE -> eligible.filter { it.genre.equals(config.seedValue, ignoreCase = true) }
             LocalRadioSeedType.PLAYLIST -> playlists.firstOrNull { it.playlist.id == config.seedValue }
                 ?.entries?.mapNotNull { it.track }?.filter { it.id !in unavailableTrackIds }.orEmpty()
-        }.ifEmpty { listOf(eligible.first()) }
+        }.ifEmpty { listOfNotNull(eligible.firstOrNull()) }
 
         val seedArtists = seedTracks.map { it.artist.lowercase() }.toSet()
         val seedAlbumArtists = seedTracks.map { it.effectiveAlbumArtist.lowercase() }.toSet()

@@ -34,6 +34,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -111,6 +112,7 @@ class VelvetPlaybackWidgetProvider : AppWidgetProvider() {
 
         private const val COMPACT_HEIGHT_THRESHOLD_DP = 114
         private const val MINI_WIDTH_THRESHOLD_DP = 200
+        private const val UPDATE_DEBOUNCE_MS = 120L
 
         private val SUPPORTED_ACTIONS = setOf(
             ACTION_PLAY_PAUSE,
@@ -192,25 +194,25 @@ class VelvetPlaybackWidgetProvider : AppWidgetProvider() {
                     } else {
                         track?.durationMs ?: 0L
                     }
-                    val artBitmap = withContext(Dispatchers.IO) {
-                        loadRoundedArtwork(context, track?.artworkKey.orEmpty())
-                    }
-                    appWidgetIds.forEach { widgetId ->
-                        val options = runCatching { appWidgetManager.getAppWidgetOptions(widgetId) }.getOrNull()
-                        val views = buildResponsiveRemoteViews(
-                            context = context,
-                            track = track,
-                            isPlaying = state.isPlaying,
-                            positionMs = posMs,
-                            durationMs = durMs,
-                            options = options,
-                            preloadedArt = artBitmap,
-                            preferCompact = preferCompact
-                        )
-                        runCatching { appWidgetManager.updateAppWidget(widgetId, views) }
+                    withContext(Dispatchers.IO) {
+                        val artBitmap = loadRoundedArtwork(context, track?.artworkKey.orEmpty())
+                        appWidgetIds.forEach { widgetId ->
+                            val options = runCatching { appWidgetManager.getAppWidgetOptions(widgetId) }.getOrNull()
+                            val views = buildResponsiveRemoteViews(
+                                context = context,
+                                track = track,
+                                isPlaying = state.isPlaying,
+                                positionMs = posMs,
+                                durationMs = durMs,
+                                options = options,
+                                preloadedArt = artBitmap,
+                                preferCompact = preferCompact
+                            )
+                            runCatching { appWidgetManager.updateAppWidget(widgetId, views) }
+                        }
                     }
                 } finally {
-                    runCatching { pendingResult.finish() }
+                    runCatching { pendingResult?.finish() }
                 }
             }
         }
@@ -235,22 +237,22 @@ class VelvetPlaybackWidgetProvider : AppWidgetProvider() {
                     } else {
                         track?.durationMs ?: 0L
                     }
-                    val artBitmap = withContext(Dispatchers.IO) {
-                        loadRoundedArtwork(context, track?.artworkKey.orEmpty())
+                    withContext(Dispatchers.IO) {
+                        val artBitmap = loadRoundedArtwork(context, track?.artworkKey.orEmpty())
+                        val views = buildResponsiveRemoteViews(
+                            context = context,
+                            track = track,
+                            isPlaying = state.isPlaying,
+                            positionMs = posMs,
+                            durationMs = durMs,
+                            options = newOptions,
+                            preloadedArt = artBitmap,
+                            preferCompact = preferCompact
+                        )
+                        runCatching { appWidgetManager.updateAppWidget(appWidgetId, views) }
                     }
-                    val views = buildResponsiveRemoteViews(
-                        context = context,
-                        track = track,
-                        isPlaying = state.isPlaying,
-                        positionMs = posMs,
-                        durationMs = durMs,
-                        options = newOptions,
-                        preloadedArt = artBitmap,
-                        preferCompact = preferCompact
-                    )
-                    runCatching { appWidgetManager.updateAppWidget(appWidgetId, views) }
                 } finally {
-                    runCatching { pendingResult.finish() }
+                    runCatching { pendingResult?.finish() }
                 }
             }
         }
@@ -267,9 +269,9 @@ class VelvetPlaybackWidgetProvider : AppWidgetProvider() {
             widgetScope.launch {
                 try {
                     val app = context.applicationContext as? VelvetWaveApp ?: return@launch
-                    val controller = app.playbackController
                     when (action) {
                         ACTION_PLAY_PAUSE -> {
+                            val controller = app.playbackController
                             val cur = controller.state.value.currentTrack
                             if (cur != null) {
                                 controller.togglePlayPause()
@@ -281,6 +283,7 @@ class VelvetPlaybackWidgetProvider : AppWidgetProvider() {
                             }
                         }
                         ACTION_NEXT -> {
+                            val controller = app.playbackController
                             if (controller.state.value.currentTrack != null) {
                                 controller.skipNext()
                             } else {
@@ -292,6 +295,7 @@ class VelvetPlaybackWidgetProvider : AppWidgetProvider() {
                             }
                         }
                         ACTION_PREVIOUS -> {
+                            val controller = app.playbackController
                             if (controller.state.value.currentTrack != null) {
                                 controller.skipPrevious()
                             } else {
@@ -303,20 +307,23 @@ class VelvetPlaybackWidgetProvider : AppWidgetProvider() {
                             }
                         }
                         ACTION_TOGGLE_FAVORITE -> {
-                            val active = controller.state.value.currentTrack ?: resolveFallbackTrack(app)
+                            val existingController = app.existingPlaybackController
+                            val active = existingController?.state?.value?.currentTrack ?: resolveFallbackTrack(app)
                             if (active != null) {
                                 val nextFav = !active.isFavorite
                                 val updated = active.copy(isFavorite = nextFav)
-                                controller.refreshTrackInQueue(updated)
+                                existingController?.refreshTrackInQueue(updated)
                                 withContext(Dispatchers.IO) {
                                     runCatching { app.musicRepository.toggleFavorite(active.id, nextFav) }
                                 }
-                                requestUpdate(context, controller.state.value.copy(currentTrack = updated))
+                                val nextState = (existingController?.state?.value ?: PlayerPlaybackState())
+                                    .copy(currentTrack = updated)
+                                requestUpdate(context, nextState)
                             }
                         }
                     }
                 } finally {
-                    runCatching { pendingResult.finish() }
+                    runCatching { pendingResult?.finish() }
                 }
             }
         }
@@ -344,54 +351,55 @@ class VelvetPlaybackWidgetProvider : AppWidgetProvider() {
             val appContext = context.applicationContext
             pendingUpdateJob?.cancel()
             pendingUpdateJob = widgetScope.launch {
-                val (manager, fullIds, compactIds) = withContext(Dispatchers.IO) {
-                    val mgr = runCatching { AppWidgetManager.getInstance(appContext) }.getOrNull()
-                    if (mgr == null) return@withContext Triple(null, intArrayOf(), intArrayOf())
-                    val fIds = runCatching {
-                        mgr.getAppWidgetIds(ComponentName(appContext, VelvetPlaybackWidgetProvider::class.java))
+                delay(UPDATE_DEBOUNCE_MS)
+                withContext(Dispatchers.IO) {
+                    val manager = runCatching { AppWidgetManager.getInstance(appContext) }.getOrNull()
+                    if (manager == null) {
+                        hasWidgetsCache = false
+                        return@withContext
+                    }
+                    val fullIds = runCatching {
+                        manager.getAppWidgetIds(ComponentName(appContext, VelvetPlaybackWidgetProvider::class.java))
                     }.getOrDefault(intArrayOf())
-                    val cIds = runCatching {
-                        mgr.getAppWidgetIds(ComponentName(appContext, VelvetCompactWidgetProvider::class.java))
+                    val compactIds = runCatching {
+                        manager.getAppWidgetIds(ComponentName(appContext, VelvetCompactWidgetProvider::class.java))
                     }.getOrDefault(intArrayOf())
-                    Triple(mgr, fIds, cIds)
-                }
-                if (manager == null || (fullIds.isEmpty() && compactIds.isEmpty())) {
-                    hasWidgetsCache = false
-                    return@launch
-                }
-                hasWidgetsCache = true
-                val track = state.currentTrack
-                val artBitmap = withContext(Dispatchers.IO) {
-                    loadRoundedArtwork(appContext, track?.artworkKey.orEmpty())
-                }
-                val durMs = state.durationMs.coerceAtLeast(track?.durationMs ?: 0L)
-                fullIds.forEach { widgetId ->
-                    val options = runCatching { manager.getAppWidgetOptions(widgetId) }.getOrNull()
-                    val views = buildResponsiveRemoteViews(
-                        context = appContext,
-                        track = track,
-                        isPlaying = state.isPlaying,
-                        positionMs = state.positionMs,
-                        durationMs = durMs,
-                        options = options,
-                        preloadedArt = artBitmap,
-                        preferCompact = false
-                    )
-                    runCatching { manager.updateAppWidget(widgetId, views) }
-                }
-                compactIds.forEach { widgetId ->
-                    val options = runCatching { manager.getAppWidgetOptions(widgetId) }.getOrNull()
-                    val views = buildResponsiveRemoteViews(
-                        context = appContext,
-                        track = track,
-                        isPlaying = state.isPlaying,
-                        positionMs = state.positionMs,
-                        durationMs = durMs,
-                        options = options,
-                        preloadedArt = artBitmap,
-                        preferCompact = true
-                    )
-                    runCatching { manager.updateAppWidget(widgetId, views) }
+                    if (fullIds.isEmpty() && compactIds.isEmpty()) {
+                        hasWidgetsCache = false
+                        return@withContext
+                    }
+                    hasWidgetsCache = true
+                    val track = state.currentTrack
+                    val artBitmap = loadRoundedArtwork(appContext, track?.artworkKey.orEmpty())
+                    val durMs = state.durationMs.coerceAtLeast(track?.durationMs ?: 0L)
+                    fullIds.forEach { widgetId ->
+                        val options = runCatching { manager.getAppWidgetOptions(widgetId) }.getOrNull()
+                        val views = buildResponsiveRemoteViews(
+                            context = appContext,
+                            track = track,
+                            isPlaying = state.isPlaying,
+                            positionMs = state.positionMs,
+                            durationMs = durMs,
+                            options = options,
+                            preloadedArt = artBitmap,
+                            preferCompact = false
+                        )
+                        runCatching { manager.updateAppWidget(widgetId, views) }
+                    }
+                    compactIds.forEach { widgetId ->
+                        val options = runCatching { manager.getAppWidgetOptions(widgetId) }.getOrNull()
+                        val views = buildResponsiveRemoteViews(
+                            context = appContext,
+                            track = track,
+                            isPlaying = state.isPlaying,
+                            positionMs = state.positionMs,
+                            durationMs = durMs,
+                            options = options,
+                            preloadedArt = artBitmap,
+                            preferCompact = true
+                        )
+                        runCatching { manager.updateAppWidget(widgetId, views) }
+                    }
                 }
             }
         }
@@ -578,8 +586,9 @@ class VelvetPlaybackWidgetProvider : AppWidgetProvider() {
                 }
             }
             val isLowEnd = DevicePerformanceManager.detect(context).isLowEnd
-            val maxSide = if (isLowEnd) 128 else 192
-            val cornerRadius = if (isLowEnd) 18f else 26f
+            // Keep IPC payload comfortably below Binder transaction limits when replicated across API 31+ SizeF maps
+            val maxSide = if (isLowEnd) 96 else 128
+            val cornerRadius = if (isLowEnd) 14f else 18f
             val decoded = try {
                 val opts = BitmapFactory.Options().apply {
                     inJustDecodeBounds = true
@@ -598,6 +607,8 @@ class VelvetPlaybackWidgetProvider : AppWidgetProvider() {
             } catch (_: OutOfMemoryError) {
                 clearMemoryCaches()
                 null
+            } catch (_: SecurityException) {
+                null
             } catch (_: Exception) {
                 null
             } ?: return null
@@ -606,13 +617,14 @@ class VelvetPlaybackWidgetProvider : AppWidgetProvider() {
             if (decoded !== rounded && !decoded.isRecycled) {
                 decoded.recycle()
             }
-            if (rounded != null) {
+            if (rounded != null && !rounded.isRecycled) {
                 synchronized(artCacheLock) {
                     cachedArtKey = artworkKey
                     cachedArtBitmap = rounded
                 }
+                return rounded
             }
-            return rounded
+            return null
         }
 
         private fun openArtworkStream(context: Context, artworkKey: String) = when {

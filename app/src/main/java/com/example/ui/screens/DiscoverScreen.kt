@@ -78,10 +78,10 @@ import com.example.home.QuickMixConfig
 import com.example.home.SessionBuilderConfig
 import com.example.home.SessionBuilderResult
 import com.example.settings.UserSettings
+import com.example.ui.components.CassettePlayerWidget
 import com.example.ui.components.formatDuration
 import com.example.ui.home.AlbumJourneySection
 import com.example.ui.home.CollectionsPreviewSection
-import com.example.ui.home.ContinueListeningHeroCard
 import com.example.ui.home.CustomizeHomeSheet
 import com.example.ui.home.ForgottenGemsSheet
 import com.example.ui.home.GlobalLocalSearchSheet
@@ -123,6 +123,11 @@ fun DiscoverScreen(
     onOpenNowPlaying: () -> Unit,
     onOpenEqualizer: () -> Unit,
     onOpenStats: () -> Unit = {},
+    onSkipNext: () -> Unit = {},
+    onSkipPrevious: () -> Unit = {},
+    onSeekTo: (Long, Boolean) -> Unit = { _, _ -> },
+    onToggleShuffle: () -> Unit = {},
+    onCycleRepeat: () -> Unit = {},
     homeState: HomeDashboardState? = null,
     settings: UserSettings = UserSettings(),
     albums: List<AlbumSummary> = emptyList(),
@@ -330,21 +335,25 @@ fun DiscoverScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             effectiveState.continueListening?.let { candidate ->
-                                ContinueListeningHeroCard(
+                                HomeCassetteHeroCard(
                                     candidate = candidate,
+                                    tracks = tracks,
                                     playbackState = playbackState,
-                                    compactDensity = settings.homeCompactDensity,
-                                    onCardClick = onOpenNowPlaying,
-                                    onResumeOrToggle = onResumeContinueListening,
-                                    onOpenAlbum = {
-                                        val albumTracks = tracks.filter { it.album == candidate.track.album }
-                                        onOpenCollectionDetail(
-                                            candidate.track.album,
-                                            candidate.track.artist,
-                                            candidate.track.artworkKey,
-                                            albumTracks.ifEmpty { listOf(candidate.track) }
-                                        )
-                                    },
+                                    settings = settings,
+                                    progressFlow = progressFlow,
+                                    onResumeContinueListening = onResumeContinueListening,
+                                    onPlayQueue = onPlayQueue,
+                                    onSkipPrevious = onSkipPrevious,
+                                    onSkipNext = onSkipNext,
+                                    onSeekTo = onSeekTo,
+                                    onToggleShuffle = onToggleShuffle,
+                                    onCycleRepeat = onCycleRepeat,
+                                    onToggleFavorite = onToggleFavorite,
+                                    onOpenNowPlaying = onOpenNowPlaying,
+                                    onOpenCollectionDetail = onOpenCollectionDetail,
+                                    onPlayNext = onPlayNext,
+                                    onAddToQueue = onAddToQueue,
+                                    onOpenEqualizer = onOpenEqualizer,
                                     modifier = Modifier.weight(1.1f)
                                 )
                             }
@@ -386,21 +395,25 @@ fun DiscoverScreen(
                         HomeSectionId.CONTINUE_LISTENING -> if (!useSideBySideHeroAndActions) {
                             effectiveState.continueListening?.let { candidate ->
                                 item(key = "sec_continue_listening") {
-                                    ContinueListeningHeroCard(
+                                    HomeCassetteHeroCard(
                                         candidate = candidate,
+                                        tracks = tracks,
                                         playbackState = playbackState,
-                                        compactDensity = settings.homeCompactDensity,
-                                        onCardClick = onOpenNowPlaying,
-                                        onResumeOrToggle = onResumeContinueListening,
-                                        onOpenAlbum = {
-                                            val albumTracks = tracks.filter { it.album == candidate.track.album }
-                                            onOpenCollectionDetail(
-                                                candidate.track.album,
-                                                candidate.track.artist,
-                                                candidate.track.artworkKey,
-                                                albumTracks.ifEmpty { listOf(candidate.track) }
-                                            )
-                                        }
+                                        settings = settings,
+                                        progressFlow = progressFlow,
+                                        onResumeContinueListening = onResumeContinueListening,
+                                        onPlayQueue = onPlayQueue,
+                                        onSkipPrevious = onSkipPrevious,
+                                        onSkipNext = onSkipNext,
+                                        onSeekTo = onSeekTo,
+                                        onToggleShuffle = onToggleShuffle,
+                                        onCycleRepeat = onCycleRepeat,
+                                        onToggleFavorite = onToggleFavorite,
+                                        onOpenNowPlaying = onOpenNowPlaying,
+                                        onOpenCollectionDetail = onOpenCollectionDetail,
+                                        onPlayNext = onPlayNext,
+                                        onAddToQueue = onAddToQueue,
+                                        onOpenEqualizer = onOpenEqualizer
                                     )
                                 }
                             }
@@ -565,6 +578,7 @@ fun DiscoverScreen(
                         }
 
                         HomeSectionId.RECENTLY_ADDED -> if (effectiveState.recentlyAdded.isNotEmpty()) {
+                            val uniqueRecentlyAdded = effectiveState.recentlyAdded.distinctBy { it.id }
                             item(key = "sec_recently_added_header", contentType = "section_header") {
                                 Text(
                                     text = stringResource(R.string.discover_recent),
@@ -573,7 +587,7 @@ fun DiscoverScreen(
                                 )
                             }
                             items(
-                                items = effectiveState.recentlyAdded,
+                                items = uniqueRecentlyAdded,
                                 key = { "rec_added_${it.id}" },
                                 contentType = { "recently_added_track_row" }
                             ) { track ->
@@ -583,7 +597,7 @@ fun DiscoverScreen(
                                     isCurrent = isCurrent,
                                     isPlaying = isCurrent && playbackState.isPlaying,
                                     isUnavailable = track.id in effectiveState.unavailableTrackIds,
-                                    onPlayOrToggle = { onPlayOrToggleTrack(track, effectiveState.recentlyAdded) },
+                                    onPlayOrToggle = { onPlayOrToggleTrack(track, uniqueRecentlyAdded) },
                                     onToggleFavorite = { onToggleFavorite(track) },
                                     onPlayNext = { onPlayNext(track) },
                                     onAddToQueue = { onAddToQueue(track) },
@@ -760,6 +774,101 @@ fun DiscoverScreen(
             onDismiss = { whyThisCard = null }
         )
     }
+}
+
+@Composable
+private fun HomeCassetteHeroCard(
+    candidate: ContinueListeningCandidate,
+    tracks: List<TrackEntity>,
+    playbackState: PlayerPlaybackState,
+    settings: UserSettings,
+    progressFlow: StateFlow<PlaybackProgress>?,
+    onResumeContinueListening: () -> Unit,
+    onPlayQueue: (List<TrackEntity>, Int) -> Unit,
+    onSkipPrevious: () -> Unit,
+    onSkipNext: () -> Unit,
+    onSeekTo: (Long, Boolean) -> Unit,
+    onToggleShuffle: () -> Unit,
+    onCycleRepeat: () -> Unit,
+    onToggleFavorite: (TrackEntity) -> Unit,
+    onOpenNowPlaying: () -> Unit,
+    onOpenCollectionDetail: (String, String, String, List<TrackEntity>) -> Unit,
+    onPlayNext: (TrackEntity) -> Unit,
+    onAddToQueue: (TrackEntity) -> Unit,
+    onOpenEqualizer: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isCurrentCandidate = playbackState.currentTrack?.id == candidate.track.id
+    val widgetTrack = if (isCurrentCandidate) {
+        playbackState.currentTrack ?: candidate.track
+    } else {
+        candidate.track
+    }
+    CassettePlayerWidget(
+        track = widgetTrack,
+        isPlaying = isCurrentCandidate && playbackState.isPlaying,
+        positionMs = if (isCurrentCandidate) playbackState.positionMs else candidate.savedPositionMs,
+        durationMs = if (isCurrentCandidate) {
+            playbackState.durationMs.coerceAtLeast(widgetTrack.durationMs)
+        } else {
+            widgetTrack.durationMs
+        },
+        shuffleEnabled = playbackState.shuffleEnabled,
+        repeatMode = playbackState.repeatMode,
+        isFavorite = widgetTrack.isFavorite,
+        isFileAvailable = candidate.isFileAvailable,
+        useDynamicPalette = settings.dynamicColorEnabled || settings.customAccentArgb != null,
+        progressFlow = progressFlow,
+        isCurrentTrack = isCurrentCandidate,
+        compactDensity = settings.homeCompactDensity,
+        onTogglePlayPause = onResumeContinueListening,
+        onSkipPrevious = {
+            if (playbackState.currentTrack != null) {
+                onSkipPrevious()
+            } else {
+                val q = candidate.queueTracks.ifEmpty { tracks }
+                if (q.isNotEmpty()) {
+                    val idx = q.indexOfFirst { it.id == widgetTrack.id }.coerceAtLeast(0)
+                    onPlayQueue(q, (idx - 1 + q.size) % q.size)
+                }
+            }
+        },
+        onSkipNext = {
+            if (playbackState.currentTrack != null) {
+                onSkipNext()
+            } else {
+                val q = candidate.queueTracks.ifEmpty { tracks }
+                if (q.isNotEmpty()) {
+                    val idx = q.indexOfFirst { it.id == widgetTrack.id }.coerceAtLeast(0)
+                    onPlayQueue(q, (idx + 1) % q.size)
+                }
+            }
+        },
+        onSeekTo = { posMs, haptic ->
+            if (isCurrentCandidate) {
+                onSeekTo(posMs, haptic)
+            } else {
+                onResumeContinueListening()
+            }
+        },
+        onToggleShuffle = onToggleShuffle,
+        onCycleRepeat = onCycleRepeat,
+        onToggleFavorite = { onToggleFavorite(widgetTrack) },
+        onOpenPlayer = onOpenNowPlaying,
+        onOpenAlbum = {
+            val albumTracks = tracks.filter { it.album == widgetTrack.album }
+            onOpenCollectionDetail(
+                widgetTrack.album,
+                widgetTrack.artist,
+                widgetTrack.artworkKey,
+                albumTracks.ifEmpty { listOf(widgetTrack) }
+            )
+        },
+        onPlayNext = { onPlayNext(widgetTrack) },
+        onAddToQueue = { onAddToQueue(widgetTrack) },
+        onOpenEqualizer = onOpenEqualizer,
+        modifier = modifier
+    )
 }
 
 @Composable

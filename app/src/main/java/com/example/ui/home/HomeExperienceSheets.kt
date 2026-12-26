@@ -213,7 +213,7 @@ fun GlobalLocalSearchSheet(
                     item {
                         Text("Songs (${results.tracks.size})", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     }
-                    items(results.tracks, key = { "sr_tr_${it.id}" }) { track ->
+                    items(results.tracks.distinctBy { it.id }, key = { "sr_tr_${it.id}" }) { track ->
                         Surface(
                             shape = MaterialTheme.shapes.medium,
                             color = MaterialTheme.colorScheme.surfaceContainer,
@@ -248,7 +248,7 @@ fun GlobalLocalSearchSheet(
                 }
                 if (results.albums.isNotEmpty()) {
                     item { Text("Albums (${results.albums.size})", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
-                    items(results.albums, key = { "sr_al_${it.name}_${it.artist}" }) { alb ->
+                    items(results.albums.distinctBy { "${it.name}_${it.artist}" }, key = { "sr_al_${it.name}_${it.artist}" }) { alb ->
                         SearchGroupRow(alb.name, "${alb.artist} • ${alb.tracks.size} tracks") {
                             onOpenCollection(alb.name, alb.artist, alb.artworkKey, alb.tracks)
                             onDismiss()
@@ -257,7 +257,7 @@ fun GlobalLocalSearchSheet(
                 }
                 if (results.artists.isNotEmpty()) {
                     item { Text("Artists (${results.artists.size})", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
-                    items(results.artists, key = { "sr_ar_${it.name}" }) { artist ->
+                    items(results.artists.distinctBy { it.name }, key = { "sr_ar_${it.name}" }) { artist ->
                         SearchGroupRow(artist.name, "${artist.albumCount} albums • ${artist.tracks.size} tracks") {
                             onOpenCollection(artist.name, "Artist", artist.artworkKey, artist.tracks)
                             onDismiss()
@@ -266,7 +266,7 @@ fun GlobalLocalSearchSheet(
                 }
                 if (results.genres.isNotEmpty()) {
                     item { Text("Genres (${results.genres.size})", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
-                    items(results.genres, key = { "sr_ge_${it.name}" }) { genre ->
+                    items(results.genres.distinctBy { it.name }, key = { "sr_ge_${it.name}" }) { genre ->
                         SearchGroupRow(genre.name, "${genre.tracks.size} tracks") {
                             onOpenCollection(genre.name, "Genre", genre.artworkKey, genre.tracks)
                             onDismiss()
@@ -275,7 +275,7 @@ fun GlobalLocalSearchSheet(
                 }
                 if (results.playlists.isNotEmpty()) {
                     item { Text("Playlists (${results.playlists.size})", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
-                    items(results.playlists, key = { "sr_pl_${it.playlist.id}" }) { pl ->
+                    items(results.playlists.distinctBy { it.playlist.id }, key = { "sr_pl_${it.playlist.id}" }) { pl ->
                         val playable = pl.entries.mapNotNull { it.track }
                         SearchGroupRow(pl.playlist.name, "${playable.size} playable tracks") {
                             onOpenCollection(pl.playlist.name, pl.playlist.description, playable.firstOrNull()?.artworkKey.orEmpty(), playable)
@@ -285,7 +285,7 @@ fun GlobalLocalSearchSheet(
                 }
                 if (results.smartPlaylists.isNotEmpty()) {
                     item { Text("Smart Playlists (${results.smartPlaylists.size})", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
-                    items(results.smartPlaylists, key = { "sr_sp_${it.definition.id}" }) { sp ->
+                    items(results.smartPlaylists.distinctBy { it.definition.id }, key = { "sr_sp_${it.definition.id}" }) { sp ->
                         SearchGroupRow(sp.definition.name, "${sp.tracks.size} matching tracks") {
                             onOpenCollection(sp.definition.name, sp.definition.description, sp.tracks.firstOrNull()?.artworkKey.orEmpty(), sp.tracks)
                             onDismiss()
@@ -518,7 +518,7 @@ fun ForgottenGemsSheet(
         }
         Spacer(Modifier.height(10.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
-            items(list, key = { "fg_${it.id}" }) { track ->
+            items(list.distinctBy { it.id }, key = { "fg_${it.id}" }) { track ->
                 Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(10.dp)) {
                         AlbumArtwork(track.artworkKey, track.title, Modifier.size(40.dp))
@@ -604,7 +604,7 @@ fun LocalRadioSheet(
         if (seedOptions.isNotEmpty()) {
             Spacer(Modifier.height(6.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(seedOptions, key = { it.first }) { opt ->
+                items(seedOptions.distinctBy { it.first }, key = { it.first }) { opt ->
                     FilterChip(
                         selected = opt.first == effectiveSeed,
                         onClick = { seedValue = opt.first },
@@ -641,7 +641,7 @@ fun LocalRadioSheet(
         }
         Spacer(Modifier.height(8.dp))
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
-            items(result.tracks, key = { "lr_${it.id}" }) { track ->
+            items(result.tracks.distinctBy { it.id }, key = { "lr_${it.id}" }) { track ->
                 val reason = result.reasonsByTrackId[track.id] ?: "Library variety"
                 Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(10.dp)) {
@@ -736,7 +736,7 @@ fun SessionBuilderAndQuickMixSheet(
             }
             Spacer(Modifier.height(8.dp))
             LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
-                items(quickTracks, key = { "qm_${it.id}" }) { t ->
+                items(quickTracks.distinctBy { it.id }, key = { "qm_${it.id}" }) { t ->
                     Text("${t.title} — ${t.artist} (${formatDuration(t.durationMs)})", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -787,7 +787,7 @@ fun SessionBuilderAndQuickMixSheet(
             }
             Spacer(Modifier.height(8.dp))
             LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
-                items(sessionResult.tracks, key = { "sb_${it.id}" }) { t ->
+                items(sessionResult.tracks.distinctBy { it.id }, key = { "sb_${it.id}" }) { t ->
                     Text("${t.title} — ${t.artist} (${formatDuration(t.durationMs)})", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }

@@ -98,6 +98,26 @@
     <string name="widget_cd_next">Next track</string>
     <string name="widget_cd_favorite">Toggle favorite</string>
 
+    <string name="cassette_cd_container">Cassette music player for %1$s by %2$s</string>
+    <string name="cassette_cd_window">Animated cassette tape window</string>
+    <string name="cassette_cd_seek_slider">Playback progress</string>
+    <string name="cassette_cd_shuffle_on">Shuffle on</string>
+    <string name="cassette_cd_shuffle_off">Shuffle off</string>
+    <string name="cassette_cd_repeat_off">Repeat off</string>
+    <string name="cassette_cd_repeat_all">Repeat all</string>
+    <string name="cassette_cd_repeat_one">Repeat one</string>
+    <string name="cassette_cd_play">Play</string>
+    <string name="cassette_cd_pause">Pause</string>
+    <string name="cassette_cd_favorite_add">Add to favorites</string>
+    <string name="cassette_cd_favorite_remove">Remove from favorites</string>
+    <string name="cassette_cd_more_options">More options</string>
+    <string name="cassette_menu_open_player">Open full player</string>
+    <string name="cassette_menu_open_album">Open album</string>
+    <string name="cassette_menu_play_next">Play next</string>
+    <string name="cassette_menu_add_queue">Add to queue</string>
+    <string name="cassette_menu_equalizer">Equalizer</string>
+    <string name="cassette_file_unavailable">File unavailable</string>
+
     <string name="updates_section_title">App Updates</string>
     <string name="updates_check_title">Check for updates</string>
     <string name="updates_check_default_subtitle">Check for the latest version of VelvetWave</string>

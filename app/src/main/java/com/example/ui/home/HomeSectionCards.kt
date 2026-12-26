@@ -698,6 +698,7 @@ fun MadeForYouSection(
     onDisableType: (HomeDiscoveryCard) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val uniqueCards = remember(cards) { cards.distinctBy { it.id } }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = modifier) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -722,7 +723,7 @@ fun MadeForYouSection(
         if (widthBand == HomeWidthBand.COMPACT) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(
-                    items = cards,
+                    items = uniqueCards,
                     key = { it.id },
                     contentType = { "discovery_mix_card" }
                 ) { card ->
@@ -743,7 +744,7 @@ fun MadeForYouSection(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                cards.take(3).forEach { card ->
+                uniqueCards.take(3).forEach { card ->
                     DiscoveryMixCardItem(
                         card = card,
                         onPlay = { onPlayCard(card) },
@@ -924,6 +925,8 @@ fun RecentlyPlayedSection(
     onExcludeTrack: (TrackEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val uniqueTracks = remember(tracks) { tracks.distinctBy { it.id } }
+    val isLowEnd = LocalVelvetMotion.current.isLowEndDevice
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = modifier) {
         Text(
             text = "Recently Played",
@@ -932,20 +935,24 @@ fun RecentlyPlayedSection(
         )
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(
-                items = tracks,
+                items = uniqueTracks,
                 key = { "recent_played_${it.id}" },
                 contentType = { "recent_played_card" }
             ) { track ->
                 var menuOpen by remember { mutableStateOf(false) }
                 val cardInteraction = remember { MutableInteractionSource() }
-                val isHovered by cardInteraction.collectIsHoveredAsState()
+                val isHovered = if (isLowEnd) {
+                    false
+                } else {
+                    cardInteraction.collectIsHoveredAsState().value
+                }
                 Surface(
                     shape = MaterialTheme.shapes.large,
                     color = if (isHovered) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier
                         .width(156.dp)
                         .clip(MaterialTheme.shapes.large)
-                        .hoverable(interactionSource = cardInteraction)
+                        .then(if (isLowEnd) Modifier else Modifier.hoverable(interactionSource = cardInteraction))
                         .clickable(interactionSource = cardInteraction, indication = androidx.compose.material3.ripple()) { onPlayTrack(track) }
                 ) {
                     Column(modifier = Modifier.padding(10.dp)) {
@@ -1001,6 +1008,8 @@ fun CollectionsPreviewSection(
     onPlayCollection: (HomeCollectionPreviewItem) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val uniqueCollections = remember(collections) { collections.distinctBy { it.id } }
+    val isLowEnd = LocalVelvetMotion.current.isLowEndDevice
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = modifier) {
         Text(
             text = "Collections",
@@ -1009,19 +1018,23 @@ fun CollectionsPreviewSection(
         )
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(
-                items = collections,
+                items = uniqueCollections,
                 key = { it.id },
                 contentType = { "collection_preview_card" }
             ) { col ->
                 val cardInteraction = remember { MutableInteractionSource() }
-                val isHovered by cardInteraction.collectIsHoveredAsState()
+                val isHovered = if (isLowEnd) {
+                    false
+                } else {
+                    cardInteraction.collectIsHoveredAsState().value
+                }
                 Surface(
                     shape = MaterialTheme.shapes.large,
                     color = if (isHovered) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer,
                     modifier = Modifier
                         .width(176.dp)
                         .clip(MaterialTheme.shapes.large)
-                        .hoverable(interactionSource = cardInteraction)
+                        .then(if (isLowEnd) Modifier else Modifier.hoverable(interactionSource = cardInteraction))
                         .clickable(interactionSource = cardInteraction, indication = androidx.compose.material3.ripple()) { onOpenCollection(col) }
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
@@ -1071,6 +1084,7 @@ fun AlbumJourneySection(
     onToggleComplete: (AlbumJourneyItem) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val uniqueJourneys = remember(journeys) { journeys.distinctBy { "${it.album.name}_${it.album.artist}" } }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = modifier) {
         Text(
             text = "Albums in Progress",
@@ -1079,7 +1093,7 @@ fun AlbumJourneySection(
         )
         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(
-                items = journeys,
+                items = uniqueJourneys,
                 key = { "${it.album.name}_${it.album.artist}" },
                 contentType = { "album_journey_card" }
             ) { journey ->
