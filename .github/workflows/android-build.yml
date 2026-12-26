@@ -526,7 +526,7 @@ jobs:
 
       - name: Publish Latest GitHub Release (signed)
         if: needs.build.outputs.release_signed == 'true'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.build.outputs.release_tag }}
           target_commitish: ${{ github.sha }}
@@ -541,7 +541,7 @@ jobs:
 
       - name: Update rolling main pre-release (unsigned fallback)
         if: needs.build.outputs.release_signed != 'true' && needs.build.outputs.should_publish_release != 'true'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: latest-main
           target_commitish: ${{ github.sha }}
