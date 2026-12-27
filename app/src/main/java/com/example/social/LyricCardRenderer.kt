@@ -82,7 +82,12 @@ object LyricCardRenderer {
         pruneOldSharedFiles(sharedDir)
         val safeName = title.lowercase().replace(safeFilenameRegex, "_").trim('_')
             .ifBlank { "mixtape" }
+            .take(64)
         val file = File(sharedDir, "$safeName.velvetmix.json")
+        val baseCanonical = sharedDir.canonicalPath + File.separator
+        if (!file.canonicalPath.startsWith(baseCanonical)) {
+            return
+        }
         file.writeText(jsonPayload)
         val uri = FileProvider.getUriForFile(
             context,

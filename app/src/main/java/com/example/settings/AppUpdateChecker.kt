@@ -300,9 +300,38 @@ object AppUpdateChecker {
             return false
         }
         val uri = runCatching { URI(trimmed) }.getOrNull() ?: return false
+        val host = uri.host?.lowercase()?.trimEnd('.') ?: return false
         return uri.scheme.equals("https", ignoreCase = true) &&
-            !uri.host.isNullOrBlank() &&
-            uri.userInfo == null
+            host.isNotBlank() &&
+            uri.userInfo == null &&
+            !isPrivateOrLoopbackHost(host)
+    }
+
+    private fun isPrivateOrLoopbackHost(host: String): Boolean {
+        val unbracketed = host.removePrefix("[").removeSuffix("]")
+        if (unbracketed == "localhost" ||
+            unbracketed.endsWith(".localhost") ||
+            unbracketed == "0.0.0.0" ||
+            unbracketed == "::1" ||
+            unbracketed == "::" ||
+            unbracketed.startsWith("fe80:") ||
+            unbracketed.startsWith("fc") ||
+            unbracketed.startsWith("fd")
+        ) {
+            return true
+        }
+        val octets = unbracketed.split('.')
+        if (octets.size == 4 && octets.all { it.toIntOrNull() in 0..255 }) {
+            val a = octets[0].toInt()
+            val b = octets[1].toInt()
+            return a == 127 ||
+                a == 10 ||
+                (a == 169 && b == 254) ||
+                (a == 172 && b in 16..31) ||
+                (a == 192 && b == 168) ||
+                a == 0
+        }
+        return false
     }
 
     fun isValidManifestUrl(rawUrl: String): Boolean {

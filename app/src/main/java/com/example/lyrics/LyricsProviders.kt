@@ -17,10 +17,11 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.IOException
-import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
+import java.net.URI
 import java.net.URL
 import java.net.URLEncoder
+import javax.net.ssl.HttpsURLConnection
 
 sealed interface ProviderResult {
     data class Success(val candidates: List<LyricsCandidate>) : ProviderResult
@@ -58,6 +59,21 @@ class ProviderHttpClient(
         val retryAfterMs: Long = 0L
     )
 
+    companion object {
+        private const val MAX_REDIRECTS = 3
+        val DEFAULT_ALLOWED_HOSTS: Set<String> = setOf("lrclib.net", "api.lyrics.ovh")
+    }
+
+    internal fun isAllowedLyricsUrl(rawUrl: String, allowedHosts: Set<String> = DEFAULT_ALLOWED_HOSTS): Boolean {
+        val trimmed = rawUrl.trim()
+        if (trimmed.isEmpty() || trimmed.any { it.isWhitespace() || it.isISOControl() }) return false
+        val uri = runCatching { URI(trimmed) }.getOrNull() ?: return false
+        if (!uri.scheme.equals("https", ignoreCase = true)) return false
+        if (uri.userInfo != null) return false
+        val host = uri.host?.lowercase()?.trimEnd('.') ?: return false
+        return allowedHosts.any { allowed -> host == allowed || host.endsWith(".$allowed") }
+    }
+
     suspend fun getJson(urlString: String): HttpResponse {
         val waitMs = mutex.withLock {
             val now = System.currentTimeMillis()
@@ -71,31 +87,52 @@ class ProviderHttpClient(
         }
         if (waitMs > 0L) delay(waitMs)
 
-        var conn: HttpURLConnection? = null
-        return try {
-            conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = connectTimeoutMs
-                readTimeout = readTimeoutMs
-                setRequestProperty("Accept", "application/json")
-                setRequestProperty("User-Agent", userAgent)
-                instanceFollowRedirects = true
+        var currentUrl = urlString
+        for (hop in 0..MAX_REDIRECTS) {
+            if (!isAllowedLyricsUrl(currentUrl)) {
+                throw SecurityException("Blocked non-HTTPS or disallowed lyrics URL")
             }
-            val code = conn.responseCode
-            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val body = stream?.use {
-                BoundedStreamReader.readUtf8(it, maxBytes = BoundedStreamReader.LYRICS_MAX_BYTES, truncate = false)
-            }.orEmpty()
-            val retryAfterMs = if (code == 429) {
-                val hdr = conn.getHeaderField("Retry-After")?.trim()?.toLongOrNull()
-                ((hdr ?: 10L) * 1000L).coerceIn(1_000L, 120_000L).also {
-                    rateLimitedUntilMs = System.currentTimeMillis() + it
+            var conn: HttpsURLConnection? = null
+            try {
+                conn = (URL(currentUrl).openConnection() as HttpsURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = connectTimeoutMs
+                    readTimeout = readTimeoutMs
+                    setRequestProperty("Accept", "application/json")
+                    setRequestProperty("User-Agent", userAgent)
+                    instanceFollowRedirects = false
                 }
-            } else 0L
-            HttpResponse(code, body, retryAfterMs)
-        } finally {
-            conn?.disconnect()
+                val code = conn.responseCode
+                if (code in 300..399) {
+                    val location = conn.getHeaderField("Location")?.trim()
+                    if (location.isNullOrEmpty() || hop == MAX_REDIRECTS) {
+                        return HttpResponse(code, "", 0L)
+                    }
+                    val nextUrl = runCatching {
+                        URI(currentUrl).resolve(location).toString()
+                    }.getOrNull() ?: return HttpResponse(code, "", 0L)
+                    if (!isAllowedLyricsUrl(nextUrl)) {
+                        throw SecurityException("Blocked unsafe redirect target")
+                    }
+                    currentUrl = nextUrl
+                    continue
+                }
+                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                val body = stream?.use {
+                    BoundedStreamReader.readUtf8(it, maxBytes = BoundedStreamReader.LYRICS_MAX_BYTES, truncate = false)
+                }.orEmpty()
+                val retryAfterMs = if (code == 429) {
+                    val hdr = conn.getHeaderField("Retry-After")?.trim()?.toLongOrNull()
+                    ((hdr ?: 10L) * 1000L).coerceIn(1_000L, 120_000L).also {
+                        rateLimitedUntilMs = System.currentTimeMillis() + it
+                    }
+                } else 0L
+                return HttpResponse(code, body, retryAfterMs)
+            } finally {
+                conn?.disconnect()
+            }
         }
+        return HttpResponse(508, "", 0L)
     }
 }
 
@@ -187,6 +224,8 @@ class LrcLibProvider(
             }
         } catch (ce: CancellationException) {
             throw ce
+        } catch (_: SecurityException) {
+            ProviderResult.Error("Blocked insecure LRCLIB connection", isNetworkError = false)
         } catch (_: SocketTimeoutException) {
             ProviderResult.Error("LRCLIB request timed out")
         } catch (_: IOException) {
@@ -218,6 +257,8 @@ class LrcLibProvider(
             }
         } catch (ce: CancellationException) {
             throw ce
+        } catch (_: SecurityException) {
+            ProviderResult.Error("Blocked insecure LRCLIB search connection", isNetworkError = false)
         } catch (_: SocketTimeoutException) {
             ProviderResult.Error("LRCLIB search timed out")
         } catch (_: IOException) {
@@ -358,6 +399,8 @@ class LyricsOvhProvider(
             }
         } catch (ce: CancellationException) {
             throw ce
+        } catch (_: SecurityException) {
+            ProviderResult.Error("Blocked insecure Lyrics.ovh connection", isNetworkError = false)
         } catch (_: SocketTimeoutException) {
             ProviderResult.Error("Lyrics.ovh request timed out")
         } catch (_: IOException) {

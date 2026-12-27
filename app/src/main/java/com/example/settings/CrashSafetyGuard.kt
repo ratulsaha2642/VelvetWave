@@ -1,6 +1,7 @@
 package com.example.settings
 
 import android.content.Context
+import com.example.domain.BoundedStreamReader
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -43,7 +44,7 @@ object CrashSafetyGuard {
             StorageAndDiagnosticsManager.logEvent(
                 level = DebugLogLevel.ERRORS,
                 tag = "CrashGuard",
-                message = "${throwable.javaClass.simpleName} on ${thread.name}: ${throwable.localizedMessage.orEmpty().take(120)}"
+                message = "${throwable.javaClass.simpleName} on ${thread.name}"
             )
             val logDir = File(context.filesDir, "logs").apply { mkdirs() }
             val file = File(logDir, CRASH_LOG_FILENAME)
@@ -72,8 +73,7 @@ object CrashSafetyGuard {
     fun readLastCrashSummary(context: Context): String? {
         return runCatching {
             val file = File(File(context.filesDir, "logs"), CRASH_LOG_FILENAME)
-            if (!file.isFile || file.length() == 0L) null
-            else file.readText(Charsets.UTF_8).take(8192)
+            BoundedStreamReader.readFileUtf8OrNull(file, MAX_LOG_BYTES)?.take(8192)
         }.getOrNull()
     }
 

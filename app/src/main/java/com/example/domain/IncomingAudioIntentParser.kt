@@ -50,17 +50,35 @@ object IncomingAudioIntentParser {
             return null
         }
 
-        if (mime.isEmpty() && scheme == "file") {
-            val ext = candidateUri.lastPathSegment
-                ?.substringAfterLast('.', "")
-                ?.lowercase()
-                .orEmpty()
-            if (ext.isNotEmpty() && ext !in supportedExtensions) {
+        if (scheme == "file") {
+            val rawPath = candidateUri.path?.lowercase().orEmpty()
+            if (isBlockedFilePath(rawPath)) {
                 return null
+            }
+            if (mime.isEmpty()) {
+                val ext = candidateUri.lastPathSegment
+                    ?.substringAfterLast('.', "")
+                    ?.lowercase()
+                    .orEmpty()
+                if (ext.isNotEmpty() && ext !in supportedExtensions) {
+                    return null
+                }
             }
         }
 
         return candidateUri
+    }
+
+    private fun isBlockedFilePath(rawPath: String): Boolean {
+        if (rawPath.isEmpty()) return true
+        val normalized = rawPath.replace('\\', '/')
+        if (normalized.contains("/../") || normalized.endsWith("/..")) return true
+        return normalized.startsWith("/proc/") ||
+            normalized.startsWith("/sys/") ||
+            normalized.startsWith("/dev/") ||
+            normalized.startsWith("/data/data/") ||
+            normalized.startsWith("/data/user/") ||
+            normalized.startsWith("/data/user_de/")
     }
 
     internal fun isSupportedAudioMime(mime: String): Boolean {
