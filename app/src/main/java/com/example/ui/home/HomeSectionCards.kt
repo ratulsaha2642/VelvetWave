@@ -279,19 +279,6 @@ fun StageAEmptyCard(
                 }
             }
 
-            if (isLowEndDevice) {
-                Text(
-                    text = "Lite mode active for smoother performance",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.secondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("low_end_mode_badge")
-                )
-            }
-
             if (isScanning) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 Column(

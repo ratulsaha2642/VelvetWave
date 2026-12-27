@@ -238,6 +238,7 @@ data class UserSettings(
     val skipSilenceEnabled: Boolean = false,
     val replayGainMode: ReplayGainMode = ReplayGainMode.TRACK,
     val loudnessNormalization: Boolean = false,
+    val sleepTimerFadeOutSeconds: Int = 15,
     val volumeLevel: Float = 1.0f,
     val isMuted: Boolean = false,
     val pauseOnHeadphoneDisconnect: Boolean = true,
@@ -257,6 +258,9 @@ data class UserSettings(
     val eqEnabled: Boolean = true,
     val activeEqPresetId: String = "preset_velvet_warmth",
     val customBandLevelsCsv: String = "280,150,-40,120,220",
+    val eqFine10BandMode: Boolean = false,
+    val eqTenBandLevelsCsv: String = "0,0,0,0,0,0,0,0,0,0",
+    val eqParametricQ: Float = 1.0f,
     val bassBoostStrength: Int = 200,
     val virtualizerStrength: Int = 140,
     val preampDb: Float = 0f,
@@ -336,11 +340,16 @@ data class UserSettings(
     val disableAnimations: Boolean = false,
     val highContrastAppearance: Boolean = false,
     val ecoHiFiMode: Boolean = false,
+    val showEcoBadgeInPlayer: Boolean = false,
+    val widgetDynamicColors: Boolean = true,
+    val showAlphabetIndexRail: Boolean = true,
+    val libraryQuickAlphaSort: Boolean = true,
 
     // Controls & Shortcuts
     val hapticsEnabled: Boolean = true,
     val hapticIntensity: Float = 0.85f,
     val swipeTrackNavigation: Boolean = true,
+    val miniPlayerSwipeSkip: Boolean = true,
     val swipePlayerDismiss: Boolean = true,
     val doubleTapPlayPause: Boolean = true,
     val bluetoothMediaButtons: Boolean = true,
@@ -433,6 +442,7 @@ data class UserSettings(
         schemaVersion = 2,
         crossfadeSeconds = crossfadeSeconds.coerceIn(0, 12),
         fadeDurationSeconds = fadeDurationSeconds.coerceIn(1, 8),
+        sleepTimerFadeOutSeconds = sleepTimerFadeOutSeconds.coerceIn(0, 60),
         playbackSpeed = playbackSpeed.coerceIn(0.5f, 2.0f),
         playbackPitch = playbackPitch.coerceIn(0.5f, 2.0f),
         volumeLevel = volumeLevel.coerceIn(0f, 1f),
@@ -445,6 +455,7 @@ data class UserSettings(
         bassBoostStrength = bassBoostStrength.coerceIn(0, 1000),
         virtualizerStrength = virtualizerStrength.coerceIn(0, 1000),
         preampDb = preampDb.coerceIn(-6f, 6f),
+        eqParametricQ = eqParametricQ.coerceIn(0.5f, 4.0f),
         loudnessGainMb = loudnessGainMb.coerceIn(0, 1000),
         outputGainDb = outputGainDb.coerceIn(-6f, 6f),
         cacheSizeLimitMb = cacheSizeLimitMb.coerceIn(50, 2048),
@@ -568,6 +579,7 @@ object SettingsRegistry {
         SettingSearchEntry("preserve_pitch", SettingsCategoryId.PLAYBACK, "Transitions and advanced playback", "Preserve pitch", "Keep vocal pitch steady when speed changes", listOf("pitch", "time stretch")),
         SettingSearchEntry("silence_skipping", SettingsCategoryId.PLAYBACK, "Transitions and advanced playback", "Silence skipping", "Trim quiet pauses automatically", listOf("silence", "skip", "gap")),
         SettingSearchEntry("volume_normalization", SettingsCategoryId.PLAYBACK, "Transitions and advanced playback", "Volume normalization", "Balance volume across songs", listOf("replaygain", "loudness", "leveling")),
+        SettingSearchEntry("sleep_timer_fade_out", SettingsCategoryId.PLAYBACK, "Transitions and advanced playback", "Sleep timer fade-out", "Gradually fade volume before the sleep timer pauses playback", listOf("sleep", "fade", "timer", "bedtime"), SettingControlKind.SLIDER, "s"),
         SettingSearchEntry("pause_on_headphone_disconnect", SettingsCategoryId.PLAYBACK, "Audio interruptions and headphones", "Pause when headphones disconnect", "Auto-pause when wired or Bluetooth audio disconnects", listOf("headphone", "headset", "noisy", "unplug")),
         SettingSearchEntry("resume_on_headphone_reconnect", SettingsCategoryId.PLAYBACK, "Audio interruptions and headphones", "Resume when headphones reconnect", "Off by default to prevent surprise playback", listOf("headphone", "reconnect")),
         SettingSearchEntry("other_app_audio_behavior", SettingsCategoryId.PLAYBACK, "Audio interruptions and headphones", "Audio focus & interruptions", "Pause or lower volume for calls and other apps", listOf("call", "focus", "duck", "interrupt")),
@@ -576,13 +588,15 @@ object SettingsRegistry {
         SettingSearchEntry("current_output_device", SettingsCategoryId.AUDIO_OUTPUT, "Audio device", "Current audio output device", "Active speaker, wired, Bluetooth, or USB DAC route", listOf("headphone", "dac", "bluetooth", "speaker", "output"), SettingControlKind.STATUS),
         SettingSearchEntry("usb_dac_output_support", SettingsCategoryId.AUDIO_OUTPUT, "Audio device", "USB DAC & Bluetooth status", "Detected sample rates and connected outputs", listOf("usb", "dac", "bluetooth", "hi-res"), SettingControlKind.STATUS),
         SettingSearchEntry("high_resolution_audio_status", SettingsCategoryId.AUDIO_OUTPUT, "Audio quality and output mode", "High-resolution audio status", "Source format details and device output info", listOf("bit-perfect", "exclusive", "sample rate", "hires"), SettingControlKind.STATUS),
-        SettingSearchEntry("eco_hifi_mode", SettingsCategoryId.AUDIO_OUTPUT, "Audio quality and output mode", "Eco Battery Mode", "Bypass effects and reduce animations to save battery", listOf("battery", "offload", "eco")),
+        SettingSearchEntry("eco_hifi_mode", SettingsCategoryId.AUDIO_OUTPUT, "Audio quality and output mode", "Eco Battery Mode", "Optional mode to bypass effects and reduce animations to save battery", listOf("battery", "offload", "eco")),
+        SettingSearchEntry("show_eco_badge_in_player", SettingsCategoryId.AUDIO_OUTPUT, "Audio quality and output mode", "Show Eco indicator in player", "Display a single subtle Eco pill when Eco Battery Mode is enabled", listOf("eco", "badge", "indicator", "now playing")),
         SettingSearchEntry("output_gain", SettingsCategoryId.AUDIO_OUTPUT, "Sound behavior", "Preamp & Clipping Protection", "Adjust output headroom with clipping limits", listOf("gain", "preamp", "clipping", "balance"), SettingControlKind.SLIDER, "dB"),
+        SettingSearchEntry("replaygain_library_scan", SettingsCategoryId.AUDIO_OUTPUT, "Sound behavior", "Scan ReplayGain tags", "Read loudness tags from local FLAC, MP3, and Ogg files", listOf("replaygain", "scan", "loudness", "r128", "tags"), SettingControlKind.ACTION),
         SettingSearchEntry("audio_diagnostics_page", SettingsCategoryId.AUDIO_OUTPUT, "Audio details", "Audio Details", "Codec, sample rate, bit depth, channels, and output", listOf("diagnostics", "signal", "codec"), SettingControlKind.SUBPAGE),
 
         // Equalizer & Effects
-        SettingSearchEntry("equalizer_enabled", SettingsCategoryId.EQUALIZER_EFFECTS, "Equalizer", "Enable equalizer", "Turn on the 5-band equalizer", listOf("eq", "equalizer", "bands")),
-        SettingSearchEntry("equalizer_preset", SettingsCategoryId.EQUALIZER_EFFECTS, "Equalizer", "Equalizer & Presets", "Open equalizer bands, presets, bass boost, and spatializer", listOf("eq", "preset", "rock", "jazz", "flat")),
+        SettingSearchEntry("equalizer_enabled", SettingsCategoryId.EQUALIZER_EFFECTS, "Equalizer", "Enable equalizer", "Turn on the equalizer", listOf("eq", "equalizer", "bands")),
+        SettingSearchEntry("equalizer_preset", SettingsCategoryId.EQUALIZER_EFFECTS, "Equalizer", "Equalizer & Presets", "Open 5-band or 10-band parametric EQ, presets, bass boost, and spatializer", listOf("eq", "preset", "10-band", "parametric", "q", "rock", "jazz", "flat")),
         SettingSearchEntry("device_specific_audio_profiles", SettingsCategoryId.EQUALIZER_EFFECTS, "Device profiles", "Audio profiles by output device", "Assign separate presets for Speaker, Wired, Bluetooth, and USB DAC", listOf("headphone", "profile", "bluetooth", "dac", "speaker")),
 
         // Library & Scanning
@@ -610,11 +624,15 @@ object SettingsRegistry {
         SettingSearchEntry("theme_mode", SettingsCategoryId.APPEARANCE, "Theme and colors", "Theme", "Choose Light, Dark, or Follow system theme", listOf("dark", "light", "theme", "night")),
         SettingSearchEntry("dynamic_color", SettingsCategoryId.APPEARANCE, "Theme and colors", "Dynamic color & custom accent", "Use Android wallpaper colors or pick an accent", listOf("dark", "color", "accent", "material you")),
         SettingSearchEntry("interface_density", SettingsCategoryId.APPEARANCE, "Interface layout", "Density, shape & visualizer", "Adjust spacing, card corners, and spectrum bar", listOf("density", "compact", "visualizer", "shape")),
+        SettingSearchEntry("widget_dynamic_colors", SettingsCategoryId.APPEARANCE, "Theme and colors", "Widget dynamic music colors", "Match the home-screen widget palette to the playing track's cover art", listOf("widget", "palette", "color", "home screen")),
+        SettingSearchEntry("show_alphabet_index_rail", SettingsCategoryId.APPEARANCE, "Interface layout", "Alphabetical A–Z index rail", "Show the fast-scroll A–Z rail when browsing songs, albums, and artists", listOf("alphabet", "a-z", "index", "rail", "library", "scroll")),
+        SettingSearchEntry("library_quick_alpha_sort", SettingsCategoryId.APPEARANCE, "Interface layout", "Quick A–Z sort chip in Library", "Show a one-tap A–Z sort toggle inside the Library header", listOf("alphabet", "sort", "a-z", "library")),
         SettingSearchEntry("reduce_motion", SettingsCategoryId.APPEARANCE, "Typography and motion", "Text scaling, fonts & reduced motion", "Adjust text size, fonts, high contrast, and motion", listOf("font", "motion", "animation", "contrast", "dark")),
         SettingSearchEntry("appearance_live_preview", SettingsCategoryId.APPEARANCE, "Live preview", "Appearance preview", "Preview font style, colors, and card shape", listOf("preview", "dark", "theme"), SettingControlKind.PREVIEW),
 
         // Controls & Shortcuts
         SettingSearchEntry("haptics_enabled", SettingsCategoryId.CONTROLS_SHORTCUTS, "Touch gestures", "Haptics & gestures", "Vibration intensity, artwork swipes, and double-tap", listOf("haptic", "vibrate", "gesture", "swipe")),
+        SettingSearchEntry("mini_player_swipe_skip", SettingsCategoryId.CONTROLS_SHORTCUTS, "Touch gestures", "Swipe mini-player to skip tracks", "Swipe the bottom player bar left or right to change songs", listOf("swipe", "mini", "skip", "gesture")),
         SettingSearchEntry("bluetooth_media_buttons", SettingsCategoryId.CONTROLS_SHORTCUTS, "Headphones and hardware controls", "Headphone & media buttons", "Respond to Bluetooth and wired headset controls", listOf("headphone", "bluetooth", "headset")),
         SettingSearchEntry("keyboard_shortcut_editor", SettingsCategoryId.CONTROLS_SHORTCUTS, "Keyboard shortcuts", "Customize keyboard shortcuts", "Edit Play/Pause, Next, Previous, Search, Lyrics, EQ, Settings bindings", listOf("keyboard", "shortcut", "hotkey", "space", "ctrl"), SettingControlKind.SHORTCUT_EDITOR),
 
@@ -642,10 +660,12 @@ object SettingsRegistry {
         SettingSearchEntry("reset_all_settings", SettingsCategoryId.ABOUT_SUPPORT, "Application maintenance", "Reset all settings & Android settings", "Restore defaults or open system app details", listOf("reset", "system settings", "maintenance"))
     )
 
+    private val whitespaceRegex = Regex("\\s+")
+
     fun search(query: String): List<SettingSearchEntry> {
         val clean = query.trim().lowercase()
         if (clean.isEmpty()) return emptyList()
-        val tokens = clean.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val tokens = clean.split(whitespaceRegex).filter { it.isNotEmpty() }
         return allEntries.mapNotNull { entry ->
             val titleMatch = entry.title.lowercase()
             val catMatch = entry.categoryId.title.lowercase()

@@ -113,6 +113,8 @@ fun SettingsScreen(
     eqState: EqualizerState,
     eqPresets: List<EqPresetEntity> = emptyList(),
     signalPath: SignalPathInfo?,
+    replayGainScanState: com.example.player.ReplayGainScanState = com.example.player.ReplayGainScanState(),
+    onScanReplayGain: () -> Unit = {},
     storageBreakdown: StorageUsageBreakdown = StorageUsageBreakdown(),
     scanHistory: List<ScanHistoryRecord> = emptyList(),
     pendingSettingsImport: Pair<SettingsExportBundle, Boolean>? = null,
@@ -338,6 +340,8 @@ fun SettingsScreen(
                         settings = settings,
                         signalPath = signalPath,
                         outputDevices = outputDevices,
+                        replayGainScanState = replayGainScanState,
+                        onScanReplayGain = onScanReplayGain,
                         highlightedSettingId = highlightedSettingId,
                         onUpdate = { transform ->
                             val next = transform(settings)

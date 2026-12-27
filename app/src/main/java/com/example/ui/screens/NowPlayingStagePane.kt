@@ -100,6 +100,7 @@ internal fun StagePlaybackPane(
     progressFlow: StateFlow<PlaybackProgress>?,
     signalPath: SignalPathInfo?,
     ecoMode: Boolean,
+    showEcoBadgeInPlayer: Boolean = false,
     visualizerEnabled: Boolean,
     eqEnabled: Boolean,
     activeEqPresetLabel: String,
@@ -287,41 +288,64 @@ internal fun StagePlaybackPane(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
-                    onClick = onShowSignalPath,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("signal_path_badge")
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(start = 6.dp, end = 12.dp, top = 5.dp, bottom = 5.dp)
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
+                        onClick = onShowSignalPath,
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .minimumInteractiveComponentSize()
+                            .testTag("signal_path_badge")
                     ) {
-                        FormatBadgePill(
-                            codec = signalPath?.codec ?: track.codec,
-                            sampleRateHz = signalPath?.sampleRateHz ?: track.sampleRateHz,
-                            bitDepth = signalPath?.bitDepth ?: track.bitDepth,
-                            bitrateKbps = signalPath?.bitrateKbps ?: track.bitrateKbps,
-                            compact = true,
-                            showTierSuffix = true,
-                            isLive = signalPath?.isLiveFormatDetected == true
-                        )
-                        Icon(
-                            imageVector = routeIcon,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Text(
-                            text = playbackState.outputDeviceLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.padding(start = 6.dp, end = 12.dp, top = 5.dp, bottom = 5.dp)
+                        ) {
+                            FormatBadgePill(
+                                codec = signalPath?.codec ?: track.codec,
+                                sampleRateHz = signalPath?.sampleRateHz ?: track.sampleRateHz,
+                                bitDepth = signalPath?.bitDepth ?: track.bitDepth,
+                                bitrateKbps = signalPath?.bitrateKbps ?: track.bitrateKbps,
+                                compact = true,
+                                showTierSuffix = true,
+                                isLive = signalPath?.isLiveFormatDetected == true
+                            )
+                            Icon(
+                                imageVector = routeIcon,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = playbackState.outputDeviceLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    if (ecoMode && showEcoBadgeInPlayer) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.tertiaryContainer,
+                            modifier = Modifier.testTag("np_single_eco_badge")
+                        ) {
+                            Text(
+                                text = "Eco",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -390,11 +414,7 @@ internal fun StagePlaybackPane(
                 .testTag("np_quick_actions_row")
         ) {
             val eqSelected = eqEnabled && !ecoMode
-            val eqLabel = when {
-                ecoMode -> "Eco"
-                !eqEnabled -> "EQ Off"
-                else -> activeEqPresetLabel
-            }
+            val eqLabel = if (!eqEnabled) "EQ Off" else activeEqPresetLabel
             StageQuickControlPill(
                 icon = Icons.Filled.Tune,
                 label = eqLabel,
@@ -406,11 +426,10 @@ internal fun StagePlaybackPane(
             )
 
             val rgSelected = !ecoMode && playbackState.replayGainMode != ReplayGainMode.OFF
-            val rgLabel = when {
-                ecoMode -> "Eco"
-                playbackState.replayGainMode == ReplayGainMode.TRACK -> "Track"
-                playbackState.replayGainMode == ReplayGainMode.ALBUM -> "Album"
-                else -> "Gain Off"
+            val rgLabel = when (playbackState.replayGainMode) {
+                ReplayGainMode.TRACK -> "Track"
+                ReplayGainMode.ALBUM -> "Album"
+                ReplayGainMode.OFF -> "Gain Off"
             }
             StageQuickControlPill(
                 icon = Icons.Filled.GraphicEq,

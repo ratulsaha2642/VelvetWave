@@ -660,7 +660,9 @@ object DeviceMusicScanner {
             val lrcUri = lrcMap[baseName]
             if (lrcUri != null) {
                 runCatching {
-                    val raw = context.contentResolver.openInputStream(lrcUri)?.bufferedReader()?.use { it.readText() }
+                    val raw = context.contentResolver.openInputStream(lrcUri)?.use {
+                        BoundedStreamReader.readUtf8(it, maxBytes = BoundedStreamReader.LYRICS_MAX_BYTES, truncate = false)
+                    }
                     if (!raw.isNullOrBlank()) {
                         val parsed = com.example.lyrics.LyricsParser.parse(
                             rawText = raw,

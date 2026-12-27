@@ -22,6 +22,7 @@ object LyricsParser {
     private val WORD_TIMESTAMP_REGEX = Regex("""<(\d{1,4}):(\d{2})(?:[.:](\d{1,3}))?>""")
     private val META_TAG_REGEX = Regex("""^\[([a-zA-Z]{2,8}):\s*(.*?)\s*]$""")
     private val SECTION_TAG_REGEX = Regex("""^\[(verse|chorus|bridge|intro|outro|pre-chorus|hook|refrain|interlude|solo)[^]]*]$""", RegexOption.IGNORE_CASE)
+    private val WHITESPACE_REGEX = Regex("""\s+""")
 
     fun parse(
         rawText: String,
@@ -404,5 +405,5 @@ object LyricsParser {
     }
 
     private fun normalizeWhitespace(value: String): String =
-        value.replace(Regex("""\s+"""), " ").trim()
+        value.replace(WHITESPACE_REGEX, " ").trim()
 }

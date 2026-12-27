@@ -17,10 +17,13 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.upstream.DefaultAllocator
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
+import com.google.common.collect.ImmutableList
 import com.example.R
 import com.example.VelvetWaveApp
 import com.example.domain.AudioCodecCatalog
@@ -53,7 +56,7 @@ import kotlinx.coroutines.launch
  * dual-deck overlap crossfade (with low-RAM single-player fallback), background
  * playback lifecycle, notification integration, and system playback resumption.
  */
-class PlaybackService : MediaSessionService() {
+class PlaybackService : MediaLibraryService() {
 
     companion object {
         const val ACTION_CROSSFADE_SKIP_NEXT = "com.example.velvetwave.ACTION_CROSSFADE_SKIP_NEXT"
@@ -85,7 +88,7 @@ class PlaybackService : MediaSessionService() {
         val outputGainDb: Float
     )
 
-    private var mediaSession: MediaSession? = null
+    private var mediaSession: MediaLibrarySession? = null
     private var exoPlayer: ExoPlayer? = null
     private var standbyPlayer: ExoPlayer? = null
     private var activeDeckListener: Player.Listener? = null
@@ -590,12 +593,12 @@ class PlaybackService : MediaSessionService() {
 
         val sessionActivityIntent = MediaNotificationManager.buildSessionActivityIntent(this)
 
-        val callback = object : MediaSession.Callback {
+        val callback = object : MediaLibrarySession.Callback {
             override fun onConnect(
                 session: MediaSession,
                 controller: MediaSession.ControllerInfo
             ): MediaSession.ConnectionResult {
-                val sessionCommands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
+                val sessionCommands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
                     .buildUpon()
                     .add(CMD_CROSSFADE_SKIP_NEXT)
                     .build()
@@ -603,6 +606,106 @@ class PlaybackService : MediaSessionService() {
                     .setAvailablePlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS)
                     .setAvailableSessionCommands(sessionCommands)
                     .build()
+            }
+
+            override fun onGetLibraryRoot(
+                session: MediaLibrarySession,
+                browser: MediaSession.ControllerInfo,
+                params: LibraryParams?
+            ): ListenableFuture<LibraryResult<MediaItem>> {
+                return Futures.immediateFuture(
+                    LibraryResult.ofItem(VelvetMediaBrowseTree.buildRootItem(), params)
+                )
+            }
+
+            override fun onGetChildren(
+                session: MediaLibrarySession,
+                browser: MediaSession.ControllerInfo,
+                parentId: String,
+                page: Int,
+                pageSize: Int,
+                params: LibraryParams?
+            ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+                val future = SettableFuture.create<LibraryResult<ImmutableList<MediaItem>>>()
+                serviceScope.launch(Dispatchers.IO) {
+                    val result = runCatching {
+                        val tracks = app.musicRepository.tracksFlow.first()
+                        val playlists = app.musicRepository.playlistsFlow.first()
+                        val children = VelvetMediaBrowseTree.getChildren(
+                            parentId = parentId,
+                            tracks = tracks,
+                            playlists = playlists,
+                            page = page,
+                            pageSize = pageSize
+                        )
+                        LibraryResult.ofItemList(ImmutableList.copyOf(children), params)
+                    }.getOrElse {
+                        LibraryResult.ofError(SessionError.ERROR_IO)
+                    }
+                    future.set(result)
+                }
+                return future
+            }
+
+            override fun onGetItem(
+                session: MediaLibrarySession,
+                browser: MediaSession.ControllerInfo,
+                mediaId: String
+            ): ListenableFuture<LibraryResult<MediaItem>> {
+                val future = SettableFuture.create<LibraryResult<MediaItem>>()
+                serviceScope.launch(Dispatchers.IO) {
+                    val result = runCatching {
+                        val tracks = app.musicRepository.tracksFlow.first()
+                        val playlists = app.musicRepository.playlistsFlow.first()
+                        val item = VelvetMediaBrowseTree.getItemById(mediaId, tracks, playlists)
+                        if (item != null) LibraryResult.ofItem(item, null)
+                        else LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
+                    }.getOrElse {
+                        LibraryResult.ofError(SessionError.ERROR_IO)
+                    }
+                    future.set(result)
+                }
+                return future
+            }
+
+            override fun onSearch(
+                session: MediaLibrarySession,
+                browser: MediaSession.ControllerInfo,
+                query: String,
+                params: LibraryParams?
+            ): ListenableFuture<LibraryResult<Void>> {
+                val future = SettableFuture.create<LibraryResult<Void>>()
+                serviceScope.launch(Dispatchers.IO) {
+                    val count = runCatching {
+                        val tracks = app.musicRepository.tracksFlow.first()
+                        VelvetMediaBrowseTree.searchTracks(query, tracks).size
+                    }.getOrDefault(0)
+                    runCatching { session.notifySearchResultChanged(browser, query, count, params) }
+                    future.set(LibraryResult.ofVoid(params))
+                }
+                return future
+            }
+
+            override fun onGetSearchResult(
+                session: MediaLibrarySession,
+                browser: MediaSession.ControllerInfo,
+                query: String,
+                page: Int,
+                pageSize: Int,
+                params: LibraryParams?
+            ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+                val future = SettableFuture.create<LibraryResult<ImmutableList<MediaItem>>>()
+                serviceScope.launch(Dispatchers.IO) {
+                    val result = runCatching {
+                        val tracks = app.musicRepository.tracksFlow.first()
+                        val hits = VelvetMediaBrowseTree.searchTracks(query, tracks, pageSize)
+                        LibraryResult.ofItemList(ImmutableList.copyOf(hits), params)
+                    }.getOrElse {
+                        LibraryResult.ofError(SessionError.ERROR_IO)
+                    }
+                    future.set(result)
+                }
+                return future
             }
 
             override fun onCustomCommand(
@@ -646,15 +749,29 @@ class PlaybackService : MediaSessionService() {
                 controller: MediaSession.ControllerInfo,
                 mediaItems: MutableList<MediaItem>
             ): ListenableFuture<MutableList<MediaItem>> {
-                val resolved = mediaItems.map { item ->
-                    val uri = item.localConfiguration?.uri ?: item.requestMetadata.mediaUri
-                    if (uri != null && item.localConfiguration?.uri == null) {
-                        item.buildUpon().setUri(uri).build()
-                    } else {
-                        item
-                    }
-                }.toMutableList()
-                return Futures.immediateFuture(resolved)
+                val future = SettableFuture.create<MutableList<MediaItem>>()
+                val needsDbLookup = mediaItems.any {
+                    it.localConfiguration?.uri == null && it.requestMetadata.mediaUri == null
+                }
+                if (!needsDbLookup) {
+                    val resolved = mediaItems.map { item ->
+                        val uri = item.localConfiguration?.uri ?: item.requestMetadata.mediaUri
+                        if (uri != null && item.localConfiguration?.uri == null) {
+                            item.buildUpon().setUri(uri).build()
+                        } else {
+                            item
+                        }
+                    }.toMutableList()
+                    return Futures.immediateFuture(resolved)
+                }
+                serviceScope.launch(Dispatchers.IO) {
+                    val resolved = runCatching {
+                        val tracks = app.musicRepository.tracksFlow.first()
+                        mediaItems.mapNotNull { VelvetMediaBrowseTree.resolvePlayableItem(it, tracks) }.toMutableList()
+                    }.getOrDefault(mutableListOf())
+                    future.set(resolved)
+                }
+                return future
             }
 
             override fun onPlaybackResumption(
@@ -671,10 +788,17 @@ class PlaybackService : MediaSessionService() {
             }
         }
 
-        mediaSession = MediaSession.Builder(this, initialPlayer)
-            .setSessionActivity(sessionActivityIntent)
-            .setCallback(callback)
-            .build()
+        mediaSession = runCatching {
+            MediaLibrarySession.Builder(this, initialPlayer, callback)
+                .setSessionActivity(sessionActivityIntent)
+                .build()
+        }.onFailure { err ->
+            StorageAndDiagnosticsManager.logEvent(
+                DebugLogLevel.ERRORS,
+                "PlaybackService",
+                "MediaLibrarySession init failed: ${err.javaClass.simpleName}"
+            )
+        }.getOrNull()
     }
 
     private fun needsCrossfadeMonitor(): Boolean {
@@ -790,6 +914,10 @@ class PlaybackService : MediaSessionService() {
         val incoming = try {
             standbyPlayer?.takeIf { it !== outgoing } ?: createDeckPlayer(handleAudioFocus = false)
         } catch (err: Throwable) {
+            if (err is OutOfMemoryError) {
+                runCatching { com.example.domain.AlbumPaletteExtractor.clearCache() }
+                runCatching { com.example.widget.VelvetCassetteWidgetProvider.clearMemoryCaches() }
+            }
             StorageAndDiagnosticsManager.logEvent(
                 DebugLogLevel.ERRORS,
                 "PlaybackService",
@@ -972,10 +1100,10 @@ class PlaybackService : MediaSessionService() {
         return MediaSession.MediaItemsWithStartPosition(mediaItems, localStartIndex, startPositionMs)
     }
 
-    internal val activeMediaSession: MediaSession?
+    internal val activeMediaSession: MediaLibrarySession?
         get() = mediaSession
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? {
         return mediaSession
     }
 

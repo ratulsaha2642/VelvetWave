@@ -189,7 +189,10 @@ data class EqualizerState(
     val virtualizerStrength: Int = 140,
     val preampDb: Float = 0f,
     val loudnessGainMb: Int = 0,
-    val activePresetId: String = "preset_velvet_warmth"
+    val activePresetId: String = "preset_velvet_warmth",
+    val fine10BandMode: Boolean = false,
+    val tenBandLevelsMb: List<Int> = List(10) { 0 },
+    val parametricQ: Float = 1.0f
 )
 
 @Immutable

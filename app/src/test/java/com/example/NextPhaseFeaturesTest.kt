@@ -20,7 +20,7 @@ import com.example.player.CrossfadeEngine
 import com.example.settings.UserSettings
 import com.example.ui.screens.DiscoverScreen
 import com.example.ui.theme.VelvetWaveTheme
-import com.example.widget.VelvetPlaybackWidgetProvider
+import com.example.widget.VelvetCassetteWidgetProvider
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -229,9 +229,9 @@ class NextPhaseFeaturesTest {
     }
 
     @Test
-    fun `home screen 4x2 widget inflates cleanly and binds artwork, metadata, and idle states`() = runBlocking {
+    fun `home screen widget inflates cleanly and binds artwork, metadata, and idle states`() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val inflated = LayoutInflater.from(context).inflate(R.layout.widget_velvet_playback, null, false)
+        val inflated = LayoutInflater.from(context).inflate(R.layout.widget_velvet_cassette, null, false)
         assertNotNull(inflated)
 
         val artFile = File(context.cacheDir, "widget_art_test.png")
@@ -243,65 +243,91 @@ class NextPhaseFeaturesTest {
             bmp.recycle()
 
             val activeTrack = sampleTracks().first().copy(artworkKey = "file://${artFile.absolutePath}")
-            val activeViews = VelvetPlaybackWidgetProvider.buildRemoteViews(
-                context = context,
-                track = activeTrack,
+            val activeState = PlayerPlaybackState(
+                currentTrack = activeTrack,
                 isPlaying = true,
                 positionMs = 60_000L,
                 durationMs = 240_000L
             )
-            assertNotNull(activeViews)
-            assertEquals(R.layout.widget_velvet_playback, activeViews.layoutId)
-
-            val compactViews = VelvetPlaybackWidgetProvider.buildRemoteViews(
+            val activeViews = VelvetCassetteWidgetProvider.buildRemoteViews(
                 context = context,
-                track = activeTrack,
-                isPlaying = true,
-                layoutResId = R.layout.widget_velvet_playback_compact
+                state = activeState,
+                layoutResId = R.layout.widget_velvet_cassette
+            )
+            assertNotNull(activeViews)
+            assertEquals(R.layout.widget_velvet_cassette, activeViews.layoutId)
+
+            val compactViews = VelvetCassetteWidgetProvider.buildRemoteViews(
+                context = context,
+                state = activeState,
+                layoutResId = R.layout.widget_velvet_cassette_compact
             )
             assertNotNull(compactViews)
-            assertEquals(R.layout.widget_velvet_playback_compact, compactViews.layoutId)
+            assertEquals(R.layout.widget_velvet_cassette_compact, compactViews.layoutId)
 
-            val miniViews = VelvetPlaybackWidgetProvider.buildRemoteViews(
+            val miniViews = VelvetCassetteWidgetProvider.buildRemoteViews(
                 context = context,
-                track = activeTrack,
-                isPlaying = false,
-                layoutResId = R.layout.widget_velvet_playback_mini
+                state = activeState.copy(isPlaying = false),
+                layoutResId = R.layout.widget_velvet_cassette_mini
             )
             assertNotNull(miniViews)
-            assertEquals(R.layout.widget_velvet_playback_mini, miniViews.layoutId)
+            assertEquals(R.layout.widget_velvet_cassette_mini, miniViews.layoutId)
 
-            val idleViews = VelvetPlaybackWidgetProvider.buildRemoteViews(
+            val idleViews = VelvetCassetteWidgetProvider.buildRemoteViews(
                 context = context,
-                track = null,
-                isPlaying = false
+                state = PlayerPlaybackState(),
+                layoutResId = R.layout.widget_velvet_cassette
             )
             assertNotNull(idleViews)
-            assertEquals(R.layout.widget_velvet_playback, idleViews.layoutId)
+            assertEquals(R.layout.widget_velvet_cassette, idleViews.layoutId)
 
             val miniOpts = android.os.Bundle().apply {
                 putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 160)
                 putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 64)
             }
             assertEquals(
-                R.layout.widget_velvet_playback_mini,
-                VelvetPlaybackWidgetProvider.selectLayoutForOptions(miniOpts)
+                R.layout.widget_velvet_cassette_mini,
+                VelvetCassetteWidgetProvider.selectLayoutForOptions(miniOpts)
             )
             val compactOpts = android.os.Bundle().apply {
                 putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 240)
                 putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 72)
             }
             assertEquals(
-                R.layout.widget_velvet_playback_compact,
-                VelvetPlaybackWidgetProvider.selectLayoutForOptions(compactOpts)
+                R.layout.widget_velvet_cassette_compact,
+                VelvetCassetteWidgetProvider.selectLayoutForOptions(compactOpts)
+            )
+            val wideOpts = android.os.Bundle().apply {
+                putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 320)
+                putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 72)
+            }
+            assertEquals(
+                R.layout.widget_velvet_cassette_wide,
+                VelvetCassetteWidgetProvider.selectLayoutForOptions(wideOpts)
+            )
+            val squareOpts = android.os.Bundle().apply {
+                putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 150)
+                putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 150)
+            }
+            assertEquals(
+                R.layout.widget_velvet_cassette_square,
+                VelvetCassetteWidgetProvider.selectLayoutForOptions(squareOpts)
             )
             val fullOpts = android.os.Bundle().apply {
                 putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 260)
-                putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 120)
+                putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 140)
             }
             assertEquals(
-                R.layout.widget_velvet_playback,
-                VelvetPlaybackWidgetProvider.selectLayoutForOptions(fullOpts)
+                R.layout.widget_velvet_cassette,
+                VelvetCassetteWidgetProvider.selectLayoutForOptions(fullOpts)
+            )
+            val largeOpts = android.os.Bundle().apply {
+                putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 300)
+                putInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 200)
+            }
+            assertEquals(
+                R.layout.widget_velvet_cassette_large,
+                VelvetCassetteWidgetProvider.selectLayoutForOptions(largeOpts)
             )
         } finally {
             artFile.delete()

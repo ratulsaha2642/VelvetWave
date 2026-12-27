@@ -46,6 +46,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Surface
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -78,7 +94,7 @@ import com.example.home.QuickMixConfig
 import com.example.home.SessionBuilderConfig
 import com.example.home.SessionBuilderResult
 import com.example.settings.UserSettings
-import com.example.ui.components.CassettePlayerWidget
+import com.example.ui.components.AlbumArtwork
 import com.example.ui.components.formatDuration
 import com.example.ui.home.AlbumJourneySection
 import com.example.ui.home.CollectionsPreviewSection
@@ -232,7 +248,7 @@ fun DiscoverScreen(
         }
         val contentMaxWidth = VelvetWindowMetrics.maxContentWidth(widthBand)
         val horizontalPadding = VelvetWindowMetrics.horizontalPadding(widthBand, spacing)
-        val sectionSpacing = if (settings.homeCompactDensity || isCompactHeight) spacing.lg else spacing.sectionGap
+        val sectionSpacing = if (settings.homeCompactDensity || isCompactHeight) spacing.md else spacing.xl - 2.dp
         val useSideBySideHeroAndActions = widthBand >= HomeWidthBand.EXPANDED &&
             !isCompactHeight &&
             effectiveState.continueListening != null &&
@@ -335,25 +351,16 @@ fun DiscoverScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             effectiveState.continueListening?.let { candidate ->
-                                HomeCassetteHeroCard(
+                                HomeContinueHeroCard(
                                     candidate = candidate,
                                     tracks = tracks,
                                     playbackState = playbackState,
-                                    settings = settings,
                                     progressFlow = progressFlow,
                                     onResumeContinueListening = onResumeContinueListening,
                                     onPlayQueue = onPlayQueue,
-                                    onSkipPrevious = onSkipPrevious,
                                     onSkipNext = onSkipNext,
-                                    onSeekTo = onSeekTo,
-                                    onToggleShuffle = onToggleShuffle,
-                                    onCycleRepeat = onCycleRepeat,
                                     onToggleFavorite = onToggleFavorite,
                                     onOpenNowPlaying = onOpenNowPlaying,
-                                    onOpenCollectionDetail = onOpenCollectionDetail,
-                                    onPlayNext = onPlayNext,
-                                    onAddToQueue = onAddToQueue,
-                                    onOpenEqualizer = onOpenEqualizer,
                                     modifier = Modifier.weight(1.1f)
                                 )
                             }
@@ -395,25 +402,16 @@ fun DiscoverScreen(
                         HomeSectionId.CONTINUE_LISTENING -> if (!useSideBySideHeroAndActions) {
                             effectiveState.continueListening?.let { candidate ->
                                 item(key = "sec_continue_listening") {
-                                    HomeCassetteHeroCard(
+                                    HomeContinueHeroCard(
                                         candidate = candidate,
                                         tracks = tracks,
                                         playbackState = playbackState,
-                                        settings = settings,
                                         progressFlow = progressFlow,
                                         onResumeContinueListening = onResumeContinueListening,
                                         onPlayQueue = onPlayQueue,
-                                        onSkipPrevious = onSkipPrevious,
                                         onSkipNext = onSkipNext,
-                                        onSeekTo = onSeekTo,
-                                        onToggleShuffle = onToggleShuffle,
-                                        onCycleRepeat = onCycleRepeat,
                                         onToggleFavorite = onToggleFavorite,
-                                        onOpenNowPlaying = onOpenNowPlaying,
-                                        onOpenCollectionDetail = onOpenCollectionDetail,
-                                        onPlayNext = onPlayNext,
-                                        onAddToQueue = onAddToQueue,
-                                        onOpenEqualizer = onOpenEqualizer
+                                        onOpenNowPlaying = onOpenNowPlaying
                                     )
                                 }
                             }
@@ -777,98 +775,171 @@ fun DiscoverScreen(
 }
 
 @Composable
-private fun HomeCassetteHeroCard(
+private fun HomeContinueHeroCard(
     candidate: ContinueListeningCandidate,
     tracks: List<TrackEntity>,
     playbackState: PlayerPlaybackState,
-    settings: UserSettings,
     progressFlow: StateFlow<PlaybackProgress>?,
     onResumeContinueListening: () -> Unit,
     onPlayQueue: (List<TrackEntity>, Int) -> Unit,
-    onSkipPrevious: () -> Unit,
     onSkipNext: () -> Unit,
-    onSeekTo: (Long, Boolean) -> Unit,
-    onToggleShuffle: () -> Unit,
-    onCycleRepeat: () -> Unit,
     onToggleFavorite: (TrackEntity) -> Unit,
     onOpenNowPlaying: () -> Unit,
-    onOpenCollectionDetail: (String, String, String, List<TrackEntity>) -> Unit,
-    onPlayNext: (TrackEntity) -> Unit,
-    onAddToQueue: (TrackEntity) -> Unit,
-    onOpenEqualizer: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val isCurrentCandidate = playbackState.currentTrack?.id == candidate.track.id
-    val widgetTrack = if (isCurrentCandidate) {
+    val activeTrack = if (isCurrentCandidate) {
         playbackState.currentTrack ?: candidate.track
     } else {
         candidate.track
     }
-    CassettePlayerWidget(
-        track = widgetTrack,
-        isPlaying = isCurrentCandidate && playbackState.isPlaying,
-        positionMs = if (isCurrentCandidate) playbackState.positionMs else candidate.savedPositionMs,
-        durationMs = if (isCurrentCandidate) {
-            playbackState.durationMs.coerceAtLeast(widgetTrack.durationMs)
-        } else {
-            widgetTrack.durationMs
-        },
-        shuffleEnabled = playbackState.shuffleEnabled,
-        repeatMode = playbackState.repeatMode,
-        isFavorite = widgetTrack.isFavorite,
-        isFileAvailable = candidate.isFileAvailable,
-        useDynamicPalette = settings.dynamicColorEnabled || settings.customAccentArgb != null,
-        progressFlow = progressFlow,
-        isCurrentTrack = isCurrentCandidate,
-        compactDensity = settings.homeCompactDensity,
-        onTogglePlayPause = onResumeContinueListening,
-        onSkipPrevious = {
-            if (playbackState.currentTrack != null) {
-                onSkipPrevious()
-            } else {
-                val q = candidate.queueTracks.ifEmpty { tracks }
-                if (q.isNotEmpty()) {
-                    val idx = q.indexOfFirst { it.id == widgetTrack.id }.coerceAtLeast(0)
-                    onPlayQueue(q, (idx - 1 + q.size) % q.size)
-                }
-            }
-        },
-        onSkipNext = {
-            if (playbackState.currentTrack != null) {
-                onSkipNext()
-            } else {
-                val q = candidate.queueTracks.ifEmpty { tracks }
-                if (q.isNotEmpty()) {
-                    val idx = q.indexOfFirst { it.id == widgetTrack.id }.coerceAtLeast(0)
-                    onPlayQueue(q, (idx + 1) % q.size)
-                }
-            }
-        },
-        onSeekTo = { posMs, haptic ->
-            if (isCurrentCandidate) {
-                onSeekTo(posMs, haptic)
-            } else {
-                onResumeContinueListening()
-            }
-        },
-        onToggleShuffle = onToggleShuffle,
-        onCycleRepeat = onCycleRepeat,
-        onToggleFavorite = { onToggleFavorite(widgetTrack) },
-        onOpenPlayer = onOpenNowPlaying,
-        onOpenAlbum = {
-            val albumTracks = tracks.filter { it.album == widgetTrack.album }
-            onOpenCollectionDetail(
-                widgetTrack.album,
-                widgetTrack.artist,
-                widgetTrack.artworkKey,
-                albumTracks.ifEmpty { listOf(widgetTrack) }
-            )
-        },
-        onPlayNext = { onPlayNext(widgetTrack) },
-        onAddToQueue = { onAddToQueue(widgetTrack) },
-        onOpenEqualizer = onOpenEqualizer,
+    val isPlaying = isCurrentCandidate && playbackState.isPlaying
+    val liveProgress = if (isCurrentCandidate) {
+        progressFlow?.collectAsStateWithLifecycle()?.value
+    } else {
+        null
+    }
+    val durationMs = (liveProgress?.durationMs?.takeIf { it > 0L } ?: if (isCurrentCandidate) playbackState.durationMs else activeTrack.durationMs)
+        .coerceAtLeast(activeTrack.durationMs.coerceAtLeast(1L))
+    val positionMs = (liveProgress?.positionMs ?: if (isCurrentCandidate) playbackState.positionMs else candidate.savedPositionMs)
+        .coerceIn(0L, durationMs)
+    val progress = (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+    val eyebrow = when {
+        isPlaying -> "Now Playing"
+        !candidate.isFileAvailable -> "File unavailable"
+        positionMs > 0L -> "Continue Listening"
+        else -> "Up Next"
+    }
+
+    Surface(
+        shape = VelvetShapes.card,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)),
         modifier = modifier
-    )
+            .fillMaxWidth()
+            .clip(VelvetShapes.card)
+            .clickable(role = Role.Button, onClick = onOpenNowPlaying)
+            .testTag("discover_hero_card")
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
+            ) {
+                AlbumArtwork(
+                    artworkKey = activeTrack.artworkKey,
+                    contentDescription = activeTrack.title,
+                    modifier = Modifier.size(64.dp),
+                    shape = VelvetShapes.artworkSmall,
+                    targetSizePx = 192,
+                    animateTransition = false
+                )
+
+                Spacer(Modifier.width(14.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = eyebrow,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = if (!candidate.isFileAvailable) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = activeTrack.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = activeTrack.artist,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                IconButton(
+                    onClick = { onToggleFavorite(activeTrack) },
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("hero_favorite_button")
+                ) {
+                    Icon(
+                        imageVector = if (activeTrack.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        contentDescription = if (activeTrack.isFavorite) "Remove from favorites" else "Add to favorites",
+                        tint = if (activeTrack.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                Surface(
+                    shape = CircleShape,
+                    color = if (candidate.isFileAvailable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .clickable(
+                            enabled = candidate.isFileAvailable,
+                            role = Role.Button,
+                            onClick = onResumeContinueListening
+                        )
+                        .testTag("hero_play_button")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                            contentDescription = if (isPlaying) "Pause" else "Play",
+                            tint = if (candidate.isFileAvailable) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                }
+
+                IconButton(
+                    onClick = {
+                        if (playbackState.currentTrack != null) {
+                            onSkipNext()
+                        } else {
+                            val q = candidate.queueTracks.ifEmpty { tracks }
+                            if (q.isNotEmpty()) {
+                                val idx = q.indexOfFirst { it.id == activeTrack.id }.coerceAtLeast(0)
+                                onPlayQueue(q, (idx + 1) % q.size)
+                            }
+                        }
+                    },
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("hero_next_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.SkipNext,
+                        contentDescription = "Next track",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+
+            if (positionMs > 0L) {
+                LinearProgressIndicator(
+                    progress = { progress },
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                )
+            }
+        }
+    }
 }
 
 @Composable

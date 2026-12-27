@@ -45,6 +45,8 @@ object LyricsMatcher {
     )
     private val COMBINING_MARKS_REGEX = Regex("""\p{Mn}+""")
     private val NON_ALNUM_KEEP_UNICODE = Regex("""[^\p{L}\p{N}\s]+""")
+    private val WHITESPACE_REGEX = Regex("""\s+""")
+    private val TRACK_NUMBER_PREFIX_REGEX = Regex("""^\s*\d{1,3}\s*[-._)]\s*""")
 
     fun evaluate(
         query: LyricsQuery,
@@ -199,7 +201,7 @@ object LyricsMatcher {
             .replace(GENERIC_NOISE_REGEX, " ")
             .replace(REMASTER_REGEX, " ")
             .replace(FEAT_SUFFIX_REGEX, " ")
-            .replace(Regex("""\s+"""), " ")
+            .replace(WHITESPACE_REGEX, " ")
             .trim()
             .ifBlank { title.trim() }
     }
@@ -231,14 +233,14 @@ object LyricsMatcher {
             .replace("‘", "'")
             .replace("'", "")
             .replace(NON_ALNUM_KEEP_UNICODE, " ")
-            .replace(Regex("""\s+"""), " ")
+            .replace(WHITESPACE_REGEX, " ")
             .trim()
     }
 
     fun filenameMatchKey(nameWithoutExt: String): String =
         normalizeText(
             nameWithoutExt
-                .replace(Regex("""^\s*\d{1,3}\s*[-._)]\s*"""), "")
+                .replace(TRACK_NUMBER_PREFIX_REGEX, "")
                 .replace('_', ' ')
         )
 

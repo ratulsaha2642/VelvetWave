@@ -28,7 +28,7 @@ import com.example.ui.screens.DiscoverScreen
 import com.example.ui.screens.NowPlayingSheet
 import com.example.ui.theme.LocalVelvetMotion
 import com.example.ui.theme.VelvetWaveTheme
-import com.example.widget.VelvetPlaybackWidgetProvider
+import com.example.widget.VelvetCassetteWidgetProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -374,7 +374,7 @@ class DeviceOptimizationTest {
     }
 
     @Test
-    fun `discover screen first launch welcome displays highlights, low-end badge, and primary source actions`() {
+    fun `discover screen first launch welcome displays highlights, omits lite mode badge, and shows primary source actions`() {
         composeRule.setContent {
             VelvetWaveTheme(isLowEndDevice = true) {
                 DiscoverScreen(
@@ -399,7 +399,7 @@ class DeviceOptimizationTest {
         }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("home_stage_a_empty").assertIsDisplayed()
-        composeRule.onNodeWithTag("low_end_mode_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("low_end_mode_badge").assertDoesNotExist()
         composeRule.onNodeWithTag("scan_device_audio_button").assertIsDisplayed()
         composeRule.onNodeWithTag("pick_folder_button").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("pick_files_button").performScrollTo().assertIsDisplayed()
@@ -428,7 +428,7 @@ class DeviceOptimizationTest {
             assertEquals("file:///tmp/art_101.jpg", updated[t1.id]?.artworkKey)
             assertEquals("file:///tmp/art_102.jpg", updated[t2.id]?.artworkKey)
 
-            VelvetPlaybackWidgetProvider.clearMemoryCaches()
+            VelvetCassetteWidgetProvider.clearMemoryCaches()
         } finally {
             db.close()
         }

@@ -29,6 +29,8 @@ import java.io.FileOutputStream
 
 object LyricCardRenderer {
 
+    private val safeFilenameRegex = Regex("[^a-z0-9]+")
+
     fun renderAndShareCard(
         context: Context,
         track: TrackEntity,
@@ -78,7 +80,7 @@ object LyricCardRenderer {
     ) {
         val sharedDir = File(context.cacheDir, "shared").apply { mkdirs() }
         pruneOldSharedFiles(sharedDir)
-        val safeName = title.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
+        val safeName = title.lowercase().replace(safeFilenameRegex, "_").trim('_')
             .ifBlank { "mixtape" }
         val file = File(sharedDir, "$safeName.velvetmix.json")
         file.writeText(jsonPayload)

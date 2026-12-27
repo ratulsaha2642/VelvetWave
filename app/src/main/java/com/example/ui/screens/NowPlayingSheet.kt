@@ -41,7 +41,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Headphones
@@ -127,6 +129,7 @@ fun NowPlayingSheet(
     signalPath: SignalPathInfo?,
     outputDevices: List<AudioOutputDeviceInfo> = emptyList(),
     ecoMode: Boolean,
+    showEcoBadgeInPlayer: Boolean = false,
     visualizerEnabled: Boolean = true,
     eqEnabled: Boolean = true,
     activeEqPresetLabel: String = "EQ",
@@ -169,6 +172,11 @@ fun NowPlayingSheet(
     onSetSleepTimerMinutes: (Int) -> Unit = {},
     onSetSleepEndOfTrack: (Boolean) -> Unit = {},
     onCancelSleepTimer: () -> Unit = {},
+    sleepTimerFadeOutSeconds: Int = 15,
+    onSetSleepTimerFadeOutSeconds: (Int) -> Unit = {},
+    bookmarks: List<com.example.data.local.TrackBookmarkEntity> = emptyList(),
+    onAddBookmark: () -> Unit = {},
+    onDeleteBookmark: (Long) -> Unit = {},
     onOpenEqualizer: () -> Unit,
     onCycleReplayGain: () -> Unit = {},
     onOpenTagEditor: (TrackEntity) -> Unit = {},
@@ -269,7 +277,7 @@ fun NowPlayingSheet(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = spacing.xl)
+                            .padding(horizontal = if (isWide) spacing.xl else spacing.lg)
                     ) {
                     if (!showFullscreenLyrics) {
                         Row(
@@ -328,6 +336,7 @@ fun NowPlayingSheet(
                                 progressFlow = progressFlow,
                                 signalPath = signalPath,
                                 ecoMode = ecoMode,
+                                showEcoBadgeInPlayer = showEcoBadgeInPlayer,
                                 visualizerEnabled = visualizerEnabled,
                                 eqEnabled = eqEnabled,
                                 activeEqPresetLabel = activeEqPresetLabel,
@@ -503,6 +512,7 @@ fun NowPlayingSheet(
                                         progressFlow = progressFlow,
                                         signalPath = signalPath,
                                         ecoMode = ecoMode,
+                                        showEcoBadgeInPlayer = showEcoBadgeInPlayer,
                                         visualizerEnabled = visualizerEnabled,
                                         eqEnabled = eqEnabled,
                                         activeEqPresetLabel = activeEqPresetLabel,
@@ -966,6 +976,7 @@ fun NowPlayingSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 560.dp)
+                    .verticalScroll(rememberScrollState())
                     .windowInsetsPadding(WindowInsets.navigationBars)
                     .padding(horizontal = 20.dp)
                     .padding(bottom = 24.dp)
@@ -1016,6 +1027,31 @@ fun NowPlayingSheet(
                         )
                     }
                 }
+                Text(
+                    text = "Fade-Out Before Pause",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    listOf(0 to "Off", 10 to "10s", 20 to "20s", 30 to "30s").forEach { (secs, label) ->
+                        FilterChip(
+                            selected = sleepTimerFadeOutSeconds == secs,
+                            onClick = { onSetSleepTimerFadeOutSeconds(secs) },
+                            shape = CircleShape,
+                            label = {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth()) {
+                                    Text(label, fontWeight = FontWeight.Medium)
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("sleep_fade_${secs}s")
+                        )
+                    }
+                }
                 FilledTonalButton(
                     onClick = {
                         onSetSleepEndOfTrack(true)
@@ -1036,6 +1072,86 @@ fun NowPlayingSheet(
                             text = "Cancel Sleep Timer",
                             color = MaterialTheme.colorScheme.error
                         )
+                    }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Track Bookmarks",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    FilledTonalButton(
+                        onClick = onAddBookmark,
+                        shape = CircleShape,
+                        modifier = Modifier.testTag("np_add_bookmark_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.BookmarkAdd,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("Save Here")
+                    }
+                }
+
+                if (bookmarks.isEmpty()) {
+                    Text(
+                        text = "Save timestamps to jump back to favorite parts or long mixes.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    bookmarks.distinctBy { it.id }.forEach { bm ->
+                        Surface(
+                            shape = VelvetShapes.card,
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        onSeekTo(bm.positionMs, true)
+                                        showSleepDialog = false
+                                    }
+                                    .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = formatDuration(bm.positionMs),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    if (bm.label.isNotBlank()) {
+                                        Text(
+                                            text = bm.label,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                IconButton(
+                                    onClick = { onDeleteBookmark(bm.id) },
+                                    modifier = Modifier.testTag("np_delete_bookmark_${bm.id}")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.DeleteOutline,
+                                        contentDescription = "Delete bookmark"
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

@@ -9,13 +9,15 @@ data class ResolvedDeviceProfile(
 
 object DeviceProfileMatcher {
 
+    private val deviceSlugRegex = Regex("[^a-z0-9]+")
+
     fun buildDeviceKey(deviceName: String?, routeKey: String): String {
         val cleanName = deviceName?.trim().orEmpty()
         if (cleanName.isEmpty() || routeKey == "SPEAKER" || cleanName.equals("Device Speaker", ignoreCase = true)) {
             return routeKey
         }
         val slug = cleanName.lowercase()
-            .replace(Regex("[^a-z0-9]+"), "_")
+            .replace(deviceSlugRegex, "_")
             .trim('_')
             .take(48)
         return if (slug.isEmpty()) routeKey else "dev_${routeKey.lowercase()}_$slug"

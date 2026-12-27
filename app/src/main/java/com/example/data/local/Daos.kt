@@ -214,3 +214,28 @@ interface ListeningEventDao {
     @Query("DELETE FROM listening_events")
     suspend fun clearAllEvents()
 }
+
+@Dao
+interface TrackBookmarkDao {
+    @Query("SELECT * FROM track_bookmarks WHERE trackId = :trackId ORDER BY positionMs ASC")
+    fun observeBookmarksForTrack(trackId: String): Flow<List<TrackBookmarkEntity>>
+
+    @Query("SELECT * FROM track_bookmarks ORDER BY createdAt DESC")
+    suspend fun getAllBookmarksOnce(): List<TrackBookmarkEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertBookmark(bookmark: TrackBookmarkEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertBookmarks(bookmarks: List<TrackBookmarkEntity>)
+
+    @Query("DELETE FROM track_bookmarks WHERE id = :bookmarkId")
+    suspend fun deleteBookmark(bookmarkId: Long)
+
+    @Query("DELETE FROM track_bookmarks WHERE trackId = :trackId")
+    suspend fun deleteBookmarksForTrack(trackId: String)
+
+    @Query("DELETE FROM track_bookmarks WHERE trackId IN (:trackIds)")
+    suspend fun deleteBookmarksForTracks(trackIds: List<String>)
+}
+

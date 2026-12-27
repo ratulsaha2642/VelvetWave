@@ -77,6 +77,7 @@ class AudioDeviceMonitor(context: Context) {
 
     @Volatile
     private var released: Boolean = false
+    private var callbackRegistered: Boolean = false
 
     private val callback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) {
@@ -92,9 +93,12 @@ class AudioDeviceMonitor(context: Context) {
         monitorScope.launch {
             if (released) return@launch
             refresh()
-            if (!released) {
-                runCatching {
-                    audioManager?.registerAudioDeviceCallback(callback, Handler(Looper.getMainLooper()))
+            synchronized(refreshLock) {
+                if (!released && !callbackRegistered) {
+                    runCatching {
+                        audioManager?.registerAudioDeviceCallback(callback, Handler(Looper.getMainLooper()))
+                        callbackRegistered = audioManager != null
+                    }
                 }
             }
         }
@@ -177,9 +181,14 @@ class AudioDeviceMonitor(context: Context) {
     }
 
     fun release() {
-        released = true
-        runCatching {
-            audioManager?.unregisterAudioDeviceCallback(callback)
+        synchronized(refreshLock) {
+            released = true
+            if (callbackRegistered) {
+                callbackRegistered = false
+                runCatching {
+                    audioManager?.unregisterAudioDeviceCallback(callback)
+                }
+            }
         }
         monitorScope.cancel()
     }

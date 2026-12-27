@@ -3,14 +3,18 @@ package com.example.widget
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
 import android.graphics.Canvas
-import android.graphics.LinearGradient
+import android.graphics.Color as AndroidColor
+import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.os.Build
@@ -18,43 +22,58 @@ import android.os.Bundle
 import android.util.SizeF
 import android.widget.RemoteViews
 import androidx.annotation.LayoutRes
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.createBitmap
+import androidx.core.net.toUri
 import com.example.MainActivity
 import com.example.R
 import com.example.VelvetWaveApp
 import com.example.data.local.TrackEntity
 import com.example.data.model.PlayerPlaybackState
 import com.example.data.model.RepeatModeState
+import com.example.domain.AlbumPaletteExtractor
+import com.example.domain.DevicePerformanceManager
 import com.example.player.MediaNotificationManager
-import com.example.ui.components.formatCassetteTime
+import com.example.settings.DebugLogLevel
+import com.example.settings.StorageAndDiagnosticsManager
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.Locale
 
 /**
- * Dedicated lavender cassette-inspired Material 3 Expressive home-screen widget.
- * Renders rounded album artwork, track title/artist, favorite & player actions,
- * a progress-linked cassette tape window with turning 6-tooth reel snapshots,
- * timestamped progress bar, and five circular transport controls (Shuffle, Previous,
- * Play/Pause, Next, Repeat). Shares playback/cold-start transport handling with
- * [VelvetPlaybackWidgetProvider].
+ * VelvetWave's single, unified, resizeable Material 3 Expressive home-screen music widget.
+ * Uses distortion-free XML vector/shape card surfaces, anchored non-stretching corner accents,
+ * a native horizontal ProgressBar (zero oval-thumb distortion), dynamic album-art color palettes,
+ * and six responsive layouts (2x1 mini, 2x2 square, 3x1 compact, 4x1 wide, 4x2 full, 4x3+ large).
  */
 class VelvetCassetteWidgetProvider : AppWidgetProvider() {
 
     override fun onEnabled(context: Context) {
         super.onEnabled(context)
-        VelvetPlaybackWidgetProvider.onProviderEnabled()
+        hasWidgetsCache = true
     }
 
     override fun onDisabled(context: Context) {
         super.onDisabled(context)
-        VelvetPlaybackWidgetProvider.onAnyProviderDisabled(context)
+        hasWidgetsCache = false
+        pendingUpdateJob?.cancel()
+        pendingUpdateJob = null
+        clearMemoryCaches()
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         super.onDeleted(context, appWidgetIds)
-        VelvetPlaybackWidgetProvider.invalidateWidgetPresenceCache()
+        hasWidgetsCache = null
     }
 
     override fun onUpdate(
@@ -63,37 +82,14 @@ class VelvetCassetteWidgetProvider : AppWidgetProvider() {
         appWidgetIds: IntArray
     ) {
         if (appWidgetIds.isEmpty()) {
-            VelvetPlaybackWidgetProvider.invalidateWidgetPresenceCache()
+            hasWidgetsCache = null
             return
         }
-        VelvetPlaybackWidgetProvider.onProviderEnabled()
+        hasWidgetsCache = true
         val pendingResult = goAsync()
-        VelvetPlaybackWidgetProvider.widgetScope.launch {
+        widgetScope.launch {
             try {
-                val app = context.applicationContext as? VelvetWaveApp
-                val state = app?.existingPlaybackController?.state?.value ?: PlayerPlaybackState()
-                val track = state.currentTrack ?: VelvetPlaybackWidgetProvider.resolveFallbackTrack(app)
-                val effectiveState = if (state.currentTrack != null) {
-                    state
-                } else {
-                    state.copy(currentTrack = track, positionMs = 0L, durationMs = track?.durationMs ?: 0L)
-                }
-                withContext(Dispatchers.IO) {
-                    val artBitmap = VelvetPlaybackWidgetProvider.loadRoundedArtwork(
-                        context,
-                        track?.artworkKey.orEmpty()
-                    )
-                    appWidgetIds.forEach { widgetId ->
-                        val options = runCatching { appWidgetManager.getAppWidgetOptions(widgetId) }.getOrNull()
-                        val views = buildResponsiveRemoteViews(
-                            context = context,
-                            state = effectiveState,
-                            options = options,
-                            preloadedArt = artBitmap
-                        )
-                        runCatching { appWidgetManager.updateAppWidget(widgetId, views) }
-                    }
-                }
+                updateWidgetsInternal(context, appWidgetManager, appWidgetIds, overrideOptions = null)
             } finally {
                 runCatching { pendingResult?.finish() }
             }
@@ -108,29 +104,14 @@ class VelvetCassetteWidgetProvider : AppWidgetProvider() {
     ) {
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
         val pendingResult = goAsync()
-        VelvetPlaybackWidgetProvider.widgetScope.launch {
+        widgetScope.launch {
             try {
-                val app = context.applicationContext as? VelvetWaveApp
-                val state = app?.existingPlaybackController?.state?.value ?: PlayerPlaybackState()
-                val track = state.currentTrack ?: VelvetPlaybackWidgetProvider.resolveFallbackTrack(app)
-                val effectiveState = if (state.currentTrack != null) {
-                    state
-                } else {
-                    state.copy(currentTrack = track, positionMs = 0L, durationMs = track?.durationMs ?: 0L)
-                }
-                withContext(Dispatchers.IO) {
-                    val artBitmap = VelvetPlaybackWidgetProvider.loadRoundedArtwork(
-                        context,
-                        track?.artworkKey.orEmpty()
-                    )
-                    val views = buildResponsiveRemoteViews(
-                        context = context,
-                        state = effectiveState,
-                        options = newOptions,
-                        preloadedArt = artBitmap
-                    )
-                    runCatching { appWidgetManager.updateAppWidget(appWidgetId, views) }
-                }
+                updateWidgetsInternal(
+                    context = context,
+                    appWidgetManager = appWidgetManager,
+                    appWidgetIds = intArrayOf(appWidgetId),
+                    overrideOptions = newOptions
+                )
             } finally {
                 runCatching { pendingResult?.finish() }
             }
@@ -139,48 +120,492 @@ class VelvetCassetteWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        VelvetPlaybackWidgetProvider.handleActionIfSupported(this, context, intent)
+        val action = intent.action ?: return
+        if (action !in SUPPORTED_ACTIONS) return
+
+        val pendingResult = goAsync()
+        widgetScope.launch {
+            try {
+                handleAction(context, action)
+            } finally {
+                runCatching { pendingResult?.finish() }
+            }
+        }
     }
 
+    private data class ColdStartQueue(
+        val tracks: List<TrackEntity>,
+        val index: Int,
+        val positionMs: Long
+    )
+
+    data class WidgetDynamicPalette(
+        val surface: Int,
+        val stroke: Int,
+        val waveTop: Int,
+        val waveBottomBack: Int,
+        val waveBottomFront: Int,
+        val title: Int,
+        val subtitle: Int,
+        val primary: Int,
+        val onPrimary: Int,
+        val controlBg: Int,
+        val controlActiveBg: Int,
+        val controlInk: Int,
+        val sliderTrack: Int,
+        val isDark: Boolean,
+        val cacheKey: String
+    )
+
     companion object {
-        private const val COMPACT_HEIGHT_THRESHOLD_DP = 164
-        private const val WINDOW_BITMAP_WIDTH_PX = 200
-        private const val WINDOW_BITMAP_HEIGHT_PX = 52
-        private const val PROGRESS_BUCKET_COUNT = 20
+        const val ACTION_PLAY_PAUSE = "com.example.velvetwave.widget.ACTION_PLAY_PAUSE"
+        const val ACTION_NEXT = "com.example.velvetwave.widget.ACTION_NEXT"
+        const val ACTION_PREVIOUS = "com.example.velvetwave.widget.ACTION_PREVIOUS"
+        const val ACTION_TOGGLE_FAVORITE = "com.example.velvetwave.widget.ACTION_TOGGLE_FAVORITE"
+        const val ACTION_SHUFFLE = "com.example.velvetwave.widget.ACTION_SHUFFLE"
+        const val ACTION_REPEAT = "com.example.velvetwave.widget.ACTION_REPEAT"
 
-        private val windowCacheLock = Any()
+        internal const val MINI_MAX_WIDTH_EXCLUSIVE_DP = 196
+        internal const val WIDE_MIN_WIDTH_DP = 276
+        internal const val SQUARE_MIN_HEIGHT_DP = 128
+        internal const val FULL_MIN_HEIGHT_DP = 132
+        internal const val LARGE_MIN_WIDTH_DP = 260
+        internal const val LARGE_MIN_HEIGHT_DP = 184
+
+        private const val UPDATE_DEBOUNCE_MS = 120L
+
+        private val SUPPORTED_ACTIONS = setOf(
+            ACTION_PLAY_PAUSE,
+            ACTION_NEXT,
+            ACTION_PREVIOUS,
+            ACTION_TOGGLE_FAVORITE,
+            ACTION_SHUFFLE,
+            ACTION_REPEAT
+        )
+
+        private val widgetScope = CoroutineScope(
+            SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, err ->
+                StorageAndDiagnosticsManager.logEvent(
+                    DebugLogLevel.ERRORS,
+                    "VelvetWidget",
+                    "Widget update error: ${err.javaClass.simpleName}: ${err.localizedMessage.orEmpty()}"
+                )
+            }
+        )
+
+        private val artCacheLock = Any()
 
         @Volatile
-        private var cachedWindowKey: String? = null
+        private var hasWidgetsCache: Boolean? = null
 
         @Volatile
-        private var cachedWindowBitmap: Bitmap? = null
+        private var cachedArtKey: String? = null
+
+        @Volatile
+        private var cachedArtBitmap: Bitmap? = null
+
+        @Volatile
+        private var pendingUpdateJob: Job? = null
 
         fun clearMemoryCaches() {
-            synchronized(windowCacheLock) {
-                cachedWindowKey = null
-                cachedWindowBitmap = null
+            synchronized(artCacheLock) {
+                cachedArtKey = null
+                cachedArtBitmap = null
+            }
+        }
+
+        fun requestUpdate(context: Context, state: PlayerPlaybackState) {
+            if (hasWidgetsCache == false) return
+            val appContext = context.applicationContext
+            pendingUpdateJob?.cancel()
+            pendingUpdateJob = widgetScope.launch {
+                delay(UPDATE_DEBOUNCE_MS)
+                withContext(Dispatchers.IO) {
+                    val manager = runCatching { AppWidgetManager.getInstance(appContext) }.getOrNull()
+                    if (manager == null) {
+                        hasWidgetsCache = false
+                        return@withContext
+                    }
+                    val ids = runCatching {
+                        manager.getAppWidgetIds(
+                            ComponentName(appContext, VelvetCassetteWidgetProvider::class.java)
+                        )
+                    }.getOrDefault(intArrayOf())
+                    if (ids.isEmpty()) {
+                        hasWidgetsCache = false
+                        return@withContext
+                    }
+                    hasWidgetsCache = true
+                    val app = appContext as? VelvetWaveApp
+                    val track = state.currentTrack
+                    val dynamicColorsEnabled = runCatching {
+                        app?.preferencesRepository?.settingsFlow?.first()?.widgetDynamicColors ?: true
+                    }.getOrDefault(true)
+                    val artBitmap = loadRoundedArtwork(appContext, track?.artworkKey.orEmpty())
+                    val palette = resolvePaletteForTrack(
+                        context = appContext,
+                        artworkKey = track?.artworkKey.orEmpty(),
+                        dynamicEnabled = dynamicColorsEnabled
+                    )
+                    ids.forEach { widgetId ->
+                        val options = runCatching { manager.getAppWidgetOptions(widgetId) }.getOrNull()
+                        val views = buildResponsiveRemoteViews(
+                            context = appContext,
+                            state = state,
+                            options = options,
+                            preloadedArt = artBitmap,
+                            preloadedPalette = palette
+                        )
+                        runCatching { manager.updateAppWidget(widgetId, views) }
+                    }
+                }
+            }
+        }
+
+        private suspend fun updateWidgetsInternal(
+            context: Context,
+            appWidgetManager: AppWidgetManager,
+            appWidgetIds: IntArray,
+            overrideOptions: Bundle?
+        ) {
+            val app = context.applicationContext as? VelvetWaveApp
+            val state = app?.existingPlaybackController?.state?.value ?: PlayerPlaybackState()
+            val track = state.currentTrack ?: resolveFallbackTrack(app)
+            val effectiveState = if (state.currentTrack != null) {
+                state
+            } else {
+                state.copy(
+                    currentTrack = track,
+                    positionMs = 0L,
+                    durationMs = track?.durationMs ?: 0L
+                )
+            }
+            val dynamicColorsEnabled = runCatching {
+                app?.preferencesRepository?.settingsFlow?.first()?.widgetDynamicColors ?: true
+            }.getOrDefault(true)
+            withContext(Dispatchers.IO) {
+                val artBitmap = loadRoundedArtwork(context, track?.artworkKey.orEmpty())
+                val palette = resolvePaletteForTrack(
+                    context = context,
+                    artworkKey = track?.artworkKey.orEmpty(),
+                    dynamicEnabled = dynamicColorsEnabled
+                )
+                appWidgetIds.forEach { widgetId ->
+                    val options = overrideOptions
+                        ?: runCatching { appWidgetManager.getAppWidgetOptions(widgetId) }.getOrNull()
+                    val views = buildResponsiveRemoteViews(
+                        context = context,
+                        state = effectiveState,
+                        options = options,
+                        preloadedArt = artBitmap,
+                        preloadedPalette = palette
+                    )
+                    runCatching { appWidgetManager.updateAppWidget(widgetId, views) }
+                }
+            }
+        }
+
+        private suspend fun handleAction(context: Context, action: String) {
+            val app = context.applicationContext as? VelvetWaveApp ?: return
+            when (action) {
+                ACTION_PLAY_PAUSE -> {
+                    val controller = app.playbackController
+                    if (controller.state.value.currentTrack != null) {
+                        controller.togglePlayPause()
+                    } else {
+                        val start = withContext(Dispatchers.IO) { resolveColdStartQueue(app) }
+                        if (start != null) {
+                            controller.playQueue(start.tracks, start.index, start.positionMs)
+                        }
+                    }
+                }
+                ACTION_NEXT -> {
+                    val controller = app.playbackController
+                    if (controller.state.value.currentTrack != null) {
+                        controller.skipNext()
+                    } else {
+                        val start = withContext(Dispatchers.IO) { resolveColdStartQueue(app) }
+                        if (start != null && start.tracks.isNotEmpty()) {
+                            val nextIdx = (start.index + 1) % start.tracks.size
+                            controller.playQueue(start.tracks, nextIdx, 0L)
+                        }
+                    }
+                }
+                ACTION_PREVIOUS -> {
+                    val controller = app.playbackController
+                    if (controller.state.value.currentTrack != null) {
+                        controller.skipPrevious()
+                    } else {
+                        val start = withContext(Dispatchers.IO) { resolveColdStartQueue(app) }
+                        if (start != null && start.tracks.isNotEmpty()) {
+                            val prevIdx = (start.index - 1 + start.tracks.size) % start.tracks.size
+                            controller.playQueue(start.tracks, prevIdx, 0L)
+                        }
+                    }
+                }
+                ACTION_TOGGLE_FAVORITE -> {
+                    val existingController = app.existingPlaybackController
+                    val active = existingController?.state?.value?.currentTrack ?: resolveFallbackTrack(app)
+                    if (active != null) {
+                        val nextFav = !active.isFavorite
+                        val updated = active.copy(isFavorite = nextFav)
+                        existingController?.refreshTrackInQueue(updated)
+                        withContext(Dispatchers.IO) {
+                            runCatching { app.musicRepository.toggleFavorite(active.id, nextFav) }
+                        }
+                        val nextState = (existingController?.state?.value ?: PlayerPlaybackState())
+                            .copy(currentTrack = updated)
+                        requestUpdate(context, nextState)
+                    }
+                }
+                ACTION_SHUFFLE -> app.playbackController.toggleShuffle()
+                ACTION_REPEAT -> app.playbackController.cycleRepeatMode()
+            }
+        }
+
+        private suspend fun resolveColdStartQueue(app: VelvetWaveApp): ColdStartQueue? {
+            return runCatching {
+                val tracks = app.musicRepository.tracksFlow.first()
+                if (tracks.isEmpty()) return@runCatching null
+                val settings = app.preferencesRepository.settingsFlow.first()
+                val idx = tracks.indexOfFirst { it.id == settings.lastPlayedTrackId }.takeIf { it >= 0 } ?: 0
+                val pos = if (settings.rememberPlaybackPosition) settings.lastPositionMs.coerceAtLeast(0L) else 0L
+                ColdStartQueue(tracks = tracks, index = idx, positionMs = pos)
+            }.getOrNull()
+        }
+
+        private suspend fun resolveFallbackTrack(app: VelvetWaveApp?): TrackEntity? {
+            if (app == null) return null
+            return withContext(Dispatchers.IO) {
+                runCatching {
+                    val settings = app.preferencesRepository.settingsFlow.first()
+                    val tracks = app.musicRepository.tracksFlow.first()
+                    tracks.firstOrNull { it.id == settings.lastPlayedTrackId } ?: tracks.firstOrNull()
+                }.getOrNull()
+            }
+        }
+
+        internal fun formatWidgetTime(ms: Long): String {
+            val totalSeconds = (ms / 1000L).coerceAtLeast(0L)
+            val hours = totalSeconds / 3600L
+            val minutes = (totalSeconds % 3600L) / 60L
+            val seconds = totalSeconds % 60L
+            return if (hours > 0L) {
+                String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
+            } else {
+                String.format(Locale.US, "%02d:%02d", minutes, seconds)
             }
         }
 
         internal fun selectLayoutForOptions(options: Bundle?): Int {
             if (options == null) return R.layout.widget_velvet_cassette
-            val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 180)
-            return if (minHeight in 1 until COMPACT_HEIGHT_THRESHOLD_DP) {
-                R.layout.widget_velvet_cassette_compact
-            } else {
-                R.layout.widget_velvet_cassette
+            val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+            val maxWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0)
+            val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+            val maxHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+            val width = if (minWidth > 0) minWidth else maxWidth
+            val height = if (minHeight > 0) minHeight else maxHeight
+            if (width <= 0 && height <= 0) return R.layout.widget_velvet_cassette
+            return selectLayoutForDp(
+                widthDp = if (width > 0) width else 250,
+                heightDp = if (height > 0) height else 148
+            )
+        }
+
+        internal fun selectLayoutForDp(widthDp: Int, heightDp: Int): Int {
+            return when {
+                widthDp < MINI_MAX_WIDTH_EXCLUSIVE_DP && heightDp >= SQUARE_MIN_HEIGHT_DP ->
+                    R.layout.widget_velvet_cassette_square
+                widthDp < MINI_MAX_WIDTH_EXCLUSIVE_DP ->
+                    R.layout.widget_velvet_cassette_mini
+                heightDp < FULL_MIN_HEIGHT_DP && widthDp >= WIDE_MIN_WIDTH_DP ->
+                    R.layout.widget_velvet_cassette_wide
+                heightDp < FULL_MIN_HEIGHT_DP ->
+                    R.layout.widget_velvet_cassette_compact
+                widthDp >= LARGE_MIN_WIDTH_DP && heightDp >= LARGE_MIN_HEIGHT_DP ->
+                    R.layout.widget_velvet_cassette_large
+                else ->
+                    R.layout.widget_velvet_cassette
             }
+        }
+
+        internal suspend fun resolvePaletteForTrack(
+            context: Context,
+            artworkKey: String,
+            dynamicEnabled: Boolean
+        ): WidgetDynamicPalette {
+            val isDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+            if (!dynamicEnabled || artworkKey.isBlank()) {
+                return defaultLavenderPalette(context, isDark)
+            }
+            val extracted = runCatching {
+                AlbumPaletteExtractor.extractPalette(context, artworkKey)
+            }.getOrNull() ?: return defaultLavenderPalette(context, isDark)
+            return buildDynamicPalette(
+                accentArgb = extracted.dominant.toArgb(),
+                secondaryArgb = extracted.vibrant.toArgb(),
+                isDark = isDark,
+                sourceKey = artworkKey
+            )
+        }
+
+        internal fun defaultLavenderPalette(context: Context, isDark: Boolean): WidgetDynamicPalette {
+            val surface = ContextCompat.getColor(context, R.color.cassette_widget_surface)
+            val stroke = ContextCompat.getColor(context, R.color.cassette_widget_stroke)
+            // Pre-composite translucent wave colors onto opaque surface so SRC_ATOP setColorFilter matches accurately
+            val waveTop = ColorUtils.compositeColors(
+                ContextCompat.getColor(context, R.color.cassette_widget_wave_top),
+                surface
+            )
+            val waveBottomBack = ColorUtils.compositeColors(
+                ContextCompat.getColor(context, R.color.cassette_widget_wave_bottom_back),
+                surface
+            )
+            val waveBottomFront = ColorUtils.compositeColors(
+                ContextCompat.getColor(context, R.color.cassette_widget_wave_bottom_front),
+                surface
+            )
+            return WidgetDynamicPalette(
+                surface = surface,
+                stroke = stroke,
+                waveTop = waveTop,
+                waveBottomBack = waveBottomBack,
+                waveBottomFront = waveBottomFront,
+                title = ContextCompat.getColor(context, R.color.cassette_widget_title),
+                subtitle = ContextCompat.getColor(context, R.color.cassette_widget_subtitle),
+                primary = ContextCompat.getColor(context, R.color.cassette_widget_primary),
+                onPrimary = ContextCompat.getColor(context, R.color.cassette_widget_on_primary),
+                controlBg = ContextCompat.getColor(context, R.color.cassette_widget_control_bg),
+                controlActiveBg = ContextCompat.getColor(context, R.color.cassette_widget_control_active_bg),
+                controlInk = ContextCompat.getColor(context, R.color.cassette_widget_control_ink),
+                sliderTrack = ContextCompat.getColor(context, R.color.cassette_widget_slider_track),
+                isDark = isDark,
+                cacheKey = "lavender|$isDark"
+            )
+        }
+
+        internal fun buildDynamicPalette(
+            accentArgb: Int,
+            secondaryArgb: Int,
+            isDark: Boolean,
+            sourceKey: String = ""
+        ): WidgetDynamicPalette {
+            val baseSurface = if (isDark) {
+                ColorUtils.blendARGB(0xFF15131B.toInt(), accentArgb, 0.14f)
+            } else {
+                ColorUtils.blendARGB(0xFFFCFBFF.toInt(), accentArgb, 0.11f)
+            }
+            val primary = if (isDark) {
+                ensureContrast(
+                    ColorUtils.blendARGB(accentArgb, AndroidColor.WHITE, 0.28f),
+                    baseSurface,
+                    minRatio = 4.5
+                )
+            } else {
+                ensureContrast(
+                    ColorUtils.blendARGB(accentArgb, 0xFF1B1528.toInt(), 0.26f),
+                    baseSurface,
+                    minRatio = 4.5
+                )
+            }
+            val onPrimary = bestOnColor(primary)
+            val title = ensureContrast(
+                if (isDark) 0xFFF4F1FA.toInt() else 0xFF1C1826.toInt(),
+                baseSurface,
+                minRatio = 7.0
+            )
+            val subtitle = ensureContrast(
+                if (isDark) ColorUtils.blendARGB(0xFFC2BBCF.toInt(), accentArgb, 0.16f)
+                else ColorUtils.blendARGB(0xFF564F67.toInt(), accentArgb, 0.20f),
+                baseSurface,
+                minRatio = 4.5
+            )
+            val controlBg = if (isDark) {
+                ColorUtils.blendARGB(baseSurface, AndroidColor.WHITE, 0.10f)
+            } else {
+                ColorUtils.blendARGB(baseSurface, accentArgb, 0.14f)
+            }
+            val controlActiveBg = if (isDark) {
+                ColorUtils.blendARGB(baseSurface, primary, 0.28f)
+            } else {
+                ColorUtils.blendARGB(baseSurface, primary, 0.22f)
+            }
+            val controlInk = ensureContrast(title, controlBg, minRatio = 4.5)
+            // Keep wave tints opaque (alpha=255) pre-blended against baseSurface for exact SRC_ATOP rendering
+            val waveTop = if (isDark) {
+                ColorUtils.blendARGB(baseSurface, secondaryArgb, 0.22f)
+            } else {
+                ColorUtils.blendARGB(baseSurface, secondaryArgb, 0.18f)
+            }
+            val waveBottomBack = if (isDark) {
+                ColorUtils.blendARGB(baseSurface, accentArgb, 0.18f)
+            } else {
+                ColorUtils.blendARGB(baseSurface, accentArgb, 0.14f)
+            }
+            val waveBottomFront = if (isDark) {
+                ColorUtils.blendARGB(baseSurface, accentArgb, 0.27f)
+            } else {
+                ColorUtils.blendARGB(baseSurface, accentArgb, 0.22f)
+            }
+            val stroke = if (isDark) {
+                ColorUtils.blendARGB(baseSurface, accentArgb, 0.30f)
+            } else {
+                ColorUtils.blendARGB(baseSurface, accentArgb, 0.24f)
+            }
+            val sliderTrack = if (isDark) {
+                ColorUtils.blendARGB(baseSurface, AndroidColor.WHITE, 0.18f)
+            } else {
+                ColorUtils.blendARGB(baseSurface, accentArgb, 0.22f)
+            }
+            return WidgetDynamicPalette(
+                surface = baseSurface,
+                stroke = stroke,
+                waveTop = waveTop,
+                waveBottomBack = waveBottomBack,
+                waveBottomFront = waveBottomFront,
+                title = title,
+                subtitle = subtitle,
+                primary = primary,
+                onPrimary = onPrimary,
+                controlBg = controlBg,
+                controlActiveBg = controlActiveBg,
+                controlInk = controlInk,
+                sliderTrack = sliderTrack,
+                isDark = isDark,
+                cacheKey = "dyn|$sourceKey|$accentArgb|$secondaryArgb|$isDark"
+            )
+        }
+
+        private fun ensureContrast(candidate: Int, background: Int, minRatio: Double): Int {
+            if (ColorUtils.calculateContrast(candidate, background) >= minRatio) return candidate
+            val target = if (ColorUtils.calculateLuminance(background) < 0.5) AndroidColor.WHITE else 0xFF100E16.toInt()
+            var step = 0.15f
+            while (step <= 1.0f) {
+                val blended = ColorUtils.blendARGB(candidate, target, step)
+                if (ColorUtils.calculateContrast(blended, background) >= minRatio) return blended
+                step += 0.15f
+            }
+            return target
+        }
+
+        private fun bestOnColor(background: Int): Int {
+            val whiteContrast = ColorUtils.calculateContrast(AndroidColor.WHITE, background)
+            val dark = 0xFF14111D.toInt()
+            val darkContrast = ColorUtils.calculateContrast(dark, background)
+            return if (whiteContrast >= darkContrast) AndroidColor.WHITE else dark
         }
 
         internal fun buildResponsiveRemoteViews(
             context: Context,
             state: PlayerPlaybackState,
             options: Bundle?,
-            preloadedArt: Bitmap?
+            preloadedArt: Bitmap?,
+            preloadedPalette: WidgetDynamicPalette? = null
         ): RemoteViews {
             val isDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
                 Configuration.UI_MODE_NIGHT_YES
+            val palette = preloadedPalette ?: defaultLavenderPalette(context, isDark)
             val track = state.currentTrack
             val durMs = state.durationMs.coerceAtLeast(track?.durationMs ?: 0L)
             val posMs = if (track != null && durMs > 0L) state.positionMs.coerceIn(0L, durMs) else 0L
@@ -189,62 +614,56 @@ class VelvetCassetteWidgetProvider : AppWidgetProvider() {
             } else {
                 0f
             }
-            val windowBitmap = renderCassetteWindowBitmap(
-                context = context,
-                progressFraction = progressFraction,
-                isDark = isDark
-            )
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val compactViews = populateRemoteViews(
-                    context = context,
-                    state = state,
-                    positionMs = posMs,
-                    durationMs = durMs,
-                    layoutResId = R.layout.widget_velvet_cassette_compact,
-                    artBitmap = preloadedArt,
-                    windowBitmap = windowBitmap
-                )
-                val fullViews = populateRemoteViews(
-                    context = context,
-                    state = state,
-                    positionMs = posMs,
-                    durationMs = durMs,
-                    layoutResId = R.layout.widget_velvet_cassette,
-                    artBitmap = preloadedArt,
-                    windowBitmap = windowBitmap
-                )
-                return RemoteViews(
-                    mapOf(
-                        SizeF(220f, 110f) to compactViews,
-                        SizeF(250f, 175f) to fullViews
+                val sizeMap = linkedMapOf(
+                    SizeF(136f, 56f) to R.layout.widget_velvet_cassette_mini,
+                    SizeF(136f, 128f) to R.layout.widget_velvet_cassette_square,
+                    SizeF(196f, 56f) to R.layout.widget_velvet_cassette_compact,
+                    SizeF(276f, 56f) to R.layout.widget_velvet_cassette_wide,
+                    SizeF(220f, 132f) to R.layout.widget_velvet_cassette,
+                    SizeF(260f, 184f) to R.layout.widget_velvet_cassette_large
+                ).mapValues { (_, layoutId) ->
+                    populateRemoteViews(
+                        context = context,
+                        state = state,
+                        positionMs = posMs,
+                        durationMs = durMs,
+                        progressFraction = progressFraction,
+                        layoutResId = layoutId,
+                        artBitmap = preloadedArt,
+                        palette = palette
                     )
-                )
+                }
+                return RemoteViews(sizeMap)
             }
+
             val layoutResId = selectLayoutForOptions(options)
             return populateRemoteViews(
                 context = context,
                 state = state,
                 positionMs = posMs,
                 durationMs = durMs,
+                progressFraction = progressFraction,
                 layoutResId = layoutResId,
                 artBitmap = preloadedArt,
-                windowBitmap = windowBitmap
+                palette = palette
             )
         }
 
         internal suspend fun buildRemoteViews(
             context: Context,
             state: PlayerPlaybackState,
-            @LayoutRes layoutResId: Int = R.layout.widget_velvet_cassette
+            @LayoutRes layoutResId: Int = R.layout.widget_velvet_cassette,
+            dynamicColorsEnabled: Boolean = true
         ): RemoteViews = withContext(Dispatchers.IO) {
             val track = state.currentTrack
-            val artBitmap = VelvetPlaybackWidgetProvider.loadRoundedArtwork(
-                context,
-                track?.artworkKey.orEmpty()
+            val artBitmap = loadRoundedArtwork(context, track?.artworkKey.orEmpty())
+            val palette = resolvePaletteForTrack(
+                context = context,
+                artworkKey = track?.artworkKey.orEmpty(),
+                dynamicEnabled = dynamicColorsEnabled
             )
-            val isDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-                Configuration.UI_MODE_NIGHT_YES
             val durMs = state.durationMs.coerceAtLeast(track?.durationMs ?: 0L)
             val posMs = if (track != null && durMs > 0L) state.positionMs.coerceIn(0L, durMs) else 0L
             val progressFraction = if (track != null && durMs > 0L) {
@@ -252,8 +671,7 @@ class VelvetCassetteWidgetProvider : AppWidgetProvider() {
             } else {
                 0f
             }
-            val windowBitmap = renderCassetteWindowBitmap(context, progressFraction, isDark)
-            populateRemoteViews(context, state, posMs, durMs, layoutResId, artBitmap, windowBitmap)
+            populateRemoteViews(context, state, posMs, durMs, progressFraction, layoutResId, artBitmap, palette)
         }
 
         private fun populateRemoteViews(
@@ -261,20 +679,28 @@ class VelvetCassetteWidgetProvider : AppWidgetProvider() {
             state: PlayerPlaybackState,
             positionMs: Long,
             durationMs: Long,
+            progressFraction: Float,
             @LayoutRes layoutResId: Int,
             artBitmap: Bitmap?,
-            windowBitmap: Bitmap?
+            palette: WidgetDynamicPalette
         ): RemoteViews {
             val views = RemoteViews(context.packageName, layoutResId)
             val track: TrackEntity? = state.currentTrack
-            val isFull = layoutResId == R.layout.widget_velvet_cassette
+            val isMini = layoutResId == R.layout.widget_velvet_cassette_mini
+            val hasPrev = layoutResId == R.layout.widget_velvet_cassette_square ||
+                layoutResId == R.layout.widget_velvet_cassette_wide ||
+                layoutResId == R.layout.widget_velvet_cassette ||
+                layoutResId == R.layout.widget_velvet_cassette_large
+            val hasFullControls = layoutResId == R.layout.widget_velvet_cassette ||
+                layoutResId == R.layout.widget_velvet_cassette_large
 
-            if (track != null) {
-                views.setTextViewText(R.id.widget_title, track.title)
-                views.setTextViewText(R.id.widget_subtitle, track.artist.ifBlank { context.getString(R.string.app_name) })
-            } else {
-                views.setTextViewText(R.id.widget_title, context.getString(R.string.widget_idle_title))
-                views.setTextViewText(R.id.widget_subtitle, context.getString(R.string.widget_idle_subtitle))
+            // Scale-independent vector/shape card surface & crisp 1dp border (never stretched)
+            views.setInt(R.id.widget_bg_fill, "setColorFilter", palette.surface)
+            views.setInt(R.id.widget_bg_stroke, "setColorFilter", palette.stroke)
+            if (hasFullControls) {
+                views.setInt(R.id.widget_wave_top_right, "setColorFilter", palette.waveTop)
+                views.setInt(R.id.widget_wave_bottom_left, "setColorFilter", palette.waveBottomBack)
+                views.setInt(R.id.widget_wave_bottom_left_front, "setColorFilter", palette.waveBottomFront)
             }
 
             if (artBitmap != null && !artBitmap.isRecycled) {
@@ -282,24 +708,6 @@ class VelvetCassetteWidgetProvider : AppWidgetProvider() {
             } else {
                 views.setImageViewResource(R.id.widget_artwork, R.drawable.ic_velvetwave_mark)
             }
-
-            if (windowBitmap != null && !windowBitmap.isRecycled) {
-                views.setImageViewBitmap(R.id.cassette_widget_window_art, windowBitmap)
-            } else {
-                views.setImageViewResource(R.id.cassette_widget_window_art, R.drawable.ic_cassette_window_static)
-            }
-
-            val progressPermille = if (track != null && durationMs > 0L) {
-                ((positionMs.coerceIn(0L, durationMs) * 1000L) / durationMs).toInt().coerceIn(0, 1000)
-            } else {
-                0
-            }
-            views.setProgressBar(R.id.widget_progress, 1000, progressPermille, false)
-
-            views.setImageViewResource(
-                R.id.widget_btn_play_pause,
-                if (state.isPlaying) R.drawable.ic_cassette_pause else R.drawable.ic_cassette_play
-            )
 
             val openIntent = PendingIntent.getActivity(
                 context,
@@ -314,45 +722,121 @@ class VelvetCassetteWidgetProvider : AppWidgetProvider() {
             )
 
             views.setOnClickPendingIntent(R.id.widget_artwork_frame, openIntent)
-            views.setOnClickPendingIntent(R.id.widget_metadata_area, openIntent)
-            views.setOnClickPendingIntent(R.id.cassette_widget_window_frame, openIntent)
-            views.setOnClickPendingIntent(
-                R.id.widget_btn_prev,
-                VelvetPlaybackWidgetProvider.actionIntent(context, VelvetPlaybackWidgetProvider.ACTION_PREVIOUS, 203)
+
+            // Play/Pause + Next present in all layouts
+            views.setInt(R.id.widget_btn_play_pause_bg, "setColorFilter", palette.primary)
+            views.setImageViewResource(
+                R.id.widget_btn_play_pause,
+                if (state.isPlaying) R.drawable.ic_cassette_pause else R.drawable.ic_cassette_play
             )
+            views.setInt(R.id.widget_btn_play_pause, "setColorFilter", palette.onPrimary)
             views.setOnClickPendingIntent(
                 R.id.widget_btn_play_pause,
-                VelvetPlaybackWidgetProvider.actionIntent(context, VelvetPlaybackWidgetProvider.ACTION_PLAY_PAUSE, 201)
-            )
-            views.setOnClickPendingIntent(
-                R.id.widget_btn_next,
-                VelvetPlaybackWidgetProvider.actionIntent(context, VelvetPlaybackWidgetProvider.ACTION_NEXT, 202)
+                actionIntent(context, ACTION_PLAY_PAUSE, 201)
             )
 
-            if (isFull) {
-                views.setTextViewText(R.id.cassette_widget_time_current, formatCassetteTime(positionMs))
-                views.setTextViewText(R.id.cassette_widget_time_total, formatCassetteTime(durationMs))
+            views.setInt(R.id.widget_btn_next_bg, "setColorFilter", palette.controlBg)
+            views.setInt(R.id.widget_btn_next, "setColorFilter", palette.controlInk)
+            views.setOnClickPendingIntent(
+                R.id.widget_btn_next,
+                actionIntent(context, ACTION_NEXT, 202)
+            )
+
+            if (!isMini) {
+                if (track != null) {
+                    views.setTextViewText(R.id.widget_title, track.title)
+                    views.setTextViewText(
+                        R.id.widget_subtitle,
+                        track.artist.ifBlank { context.getString(R.string.app_name) }
+                    )
+                } else {
+                    views.setTextViewText(R.id.widget_title, context.getString(R.string.widget_idle_title))
+                    views.setTextViewText(R.id.widget_subtitle, context.getString(R.string.widget_idle_subtitle))
+                }
+                views.setTextColor(R.id.widget_title, palette.title)
+                views.setTextColor(R.id.widget_subtitle, palette.subtitle)
+                views.setOnClickPendingIntent(R.id.widget_metadata_area, openIntent)
+
+                val progressPermille = (progressFraction.coerceIn(0f, 1f) * 1000f).toInt().coerceIn(0, 1000)
+                views.setProgressBar(R.id.widget_progress_bar, 1000, progressPermille, false)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    views.setColorStateList(
+                        R.id.widget_progress_bar,
+                        "setProgressTintList",
+                        ColorStateList.valueOf(palette.primary)
+                    )
+                    views.setColorStateList(
+                        R.id.widget_progress_bar,
+                        "setProgressBackgroundTintList",
+                        ColorStateList.valueOf(palette.sliderTrack)
+                    )
+                }
+            }
+
+            if (hasPrev) {
+                views.setInt(R.id.widget_btn_prev_bg, "setColorFilter", palette.controlBg)
+                views.setInt(R.id.widget_btn_prev, "setColorFilter", palette.controlInk)
+                views.setOnClickPendingIntent(
+                    R.id.widget_btn_prev,
+                    actionIntent(context, ACTION_PREVIOUS, 203)
+                )
+            }
+
+            if (hasFullControls) {
+                views.setTextViewText(R.id.cassette_widget_time_current, formatWidgetTime(positionMs))
+                views.setTextViewText(R.id.cassette_widget_time_total, formatWidgetTime(durationMs))
+                views.setTextColor(R.id.cassette_widget_time_current, palette.subtitle)
+                views.setTextColor(R.id.cassette_widget_time_total, palette.subtitle)
+
+                val isFav = track?.isFavorite == true
+                views.setInt(
+                    R.id.widget_btn_favorite_bg,
+                    "setColorFilter",
+                    if (isFav) palette.controlActiveBg else palette.controlBg
+                )
                 views.setImageViewResource(
                     R.id.widget_btn_favorite,
-                    if (track?.isFavorite == true) R.drawable.ic_cassette_favorite_filled else R.drawable.ic_cassette_favorite_border
+                    if (isFav) R.drawable.ic_cassette_favorite_filled else R.drawable.ic_cassette_favorite_border
                 )
                 views.setInt(
-                    R.id.widget_btn_shuffle,
-                    "setBackgroundResource",
-                    if (state.shuffleEnabled) R.drawable.bg_cassette_control_circle_active else R.drawable.bg_cassette_control_circle
+                    R.id.widget_btn_favorite,
+                    "setColorFilter",
+                    if (isFav) palette.primary else palette.subtitle
+                )
+                views.setOnClickPendingIntent(
+                    R.id.widget_btn_favorite,
+                    actionIntent(context, ACTION_TOGGLE_FAVORITE, 204)
+                )
+
+                views.setInt(R.id.widget_btn_more_bg, "setColorFilter", palette.controlBg)
+                views.setInt(R.id.widget_btn_more, "setColorFilter", palette.controlInk)
+                views.setOnClickPendingIntent(R.id.widget_btn_more, openIntent)
+
+                val shuffleActive = state.shuffleEnabled
+                views.setInt(
+                    R.id.widget_btn_shuffle_bg,
+                    "setColorFilter",
+                    if (shuffleActive) palette.controlActiveBg else palette.controlBg
                 )
                 views.setImageViewResource(
                     R.id.widget_btn_shuffle,
-                    if (state.shuffleEnabled) R.drawable.ic_cassette_shuffle_active else R.drawable.ic_cassette_shuffle
+                    if (shuffleActive) R.drawable.ic_cassette_shuffle_active else R.drawable.ic_cassette_shuffle
                 )
                 views.setInt(
-                    R.id.widget_btn_repeat,
-                    "setBackgroundResource",
-                    if (state.repeatMode != RepeatModeState.OFF) {
-                        R.drawable.bg_cassette_control_circle_active
-                    } else {
-                        R.drawable.bg_cassette_control_circle
-                    }
+                    R.id.widget_btn_shuffle,
+                    "setColorFilter",
+                    if (shuffleActive) palette.primary else palette.controlInk
+                )
+                views.setOnClickPendingIntent(
+                    R.id.widget_btn_shuffle,
+                    actionIntent(context, ACTION_SHUFFLE, 205)
+                )
+
+                val repeatActive = state.repeatMode != RepeatModeState.OFF
+                views.setInt(
+                    R.id.widget_btn_repeat_bg,
+                    "setColorFilter",
+                    if (repeatActive) palette.controlActiveBg else palette.controlBg
                 )
                 views.setImageViewResource(
                     R.id.widget_btn_repeat,
@@ -362,161 +846,119 @@ class VelvetCassetteWidgetProvider : AppWidgetProvider() {
                         RepeatModeState.ONE -> R.drawable.ic_cassette_repeat_one_active
                     }
                 )
-                views.setOnClickPendingIntent(
-                    R.id.widget_btn_favorite,
-                    VelvetPlaybackWidgetProvider.actionIntent(context, VelvetPlaybackWidgetProvider.ACTION_TOGGLE_FAVORITE, 204)
-                )
-                views.setOnClickPendingIntent(R.id.widget_btn_more, openIntent)
-                views.setOnClickPendingIntent(
-                    R.id.widget_btn_shuffle,
-                    VelvetPlaybackWidgetProvider.actionIntent(context, VelvetPlaybackWidgetProvider.ACTION_SHUFFLE, 205)
+                views.setInt(
+                    R.id.widget_btn_repeat,
+                    "setColorFilter",
+                    if (repeatActive) palette.primary else palette.controlInk
                 )
                 views.setOnClickPendingIntent(
                     R.id.widget_btn_repeat,
-                    VelvetPlaybackWidgetProvider.actionIntent(context, VelvetPlaybackWidgetProvider.ACTION_REPEAT, 206)
+                    actionIntent(context, ACTION_REPEAT, 206)
                 )
             }
 
             return views
         }
 
-        internal fun renderCassetteWindowBitmap(
-            context: Context,
-            progressFraction: Float,
-            isDark: Boolean
-        ): Bitmap? {
-            val clamped = progressFraction.coerceIn(0f, 1f)
-            val bucket = (clamped * PROGRESS_BUCKET_COUNT).toInt().coerceIn(0, PROGRESS_BUCKET_COUNT)
-            val cacheKey = "$bucket|$isDark"
-            synchronized(windowCacheLock) {
-                val existing = cachedWindowBitmap
-                if (cachedWindowKey == cacheKey && existing != null && !existing.isRecycled) {
+        internal fun actionIntent(context: Context, action: String, requestCode: Int): PendingIntent {
+            val intent = Intent(context, VelvetCassetteWidgetProvider::class.java).apply {
+                this.action = action
+            }
+            return PendingIntent.getBroadcast(
+                context,
+                requestCode,
+                intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+        }
+
+        internal fun loadRoundedArtwork(context: Context, artworkKey: String): Bitmap? {
+            if (artworkKey.isBlank()) return null
+            synchronized(artCacheLock) {
+                val existing = cachedArtBitmap
+                if (cachedArtKey == artworkKey && existing != null && !existing.isRecycled) {
                     return existing
                 }
             }
-
-            val bitmap = runCatching {
-                val w = WINDOW_BITMAP_WIDTH_PX.toFloat()
-                val h = WINDOW_BITMAP_HEIGHT_PX.toFloat()
-                val out = createBitmap(WINDOW_BITMAP_WIDTH_PX, WINDOW_BITMAP_HEIGHT_PX, Bitmap.Config.ARGB_8888)
-                val canvas = Canvas(out)
-
-                val cavityColor = ContextCompat.getColor(context, R.color.cassette_widget_window_cavity)
-                val glowColor = ContextCompat.getColor(context, R.color.cassette_widget_window_glow)
-                val spoolOuterColor = ContextCompat.getColor(context, R.color.cassette_widget_spool_outer)
-                val spoolInnerColor = ContextCompat.getColor(context, R.color.cassette_widget_spool_inner)
-                val hubColor = ContextCompat.getColor(context, R.color.cassette_widget_reel_hub)
-                val cutoutColor = ContextCompat.getColor(context, R.color.cassette_widget_reel_cutout)
-
-                val clipPath = Path().apply {
-                    addRoundRect(RectF(0f, 0f, w, h), h / 2f, h / 2f, Path.Direction.CW)
+            val isLowEnd = DevicePerformanceManager.detect(context).isLowEnd
+            // Keep square center-cropped artwork safely below Binder IPC transaction limits
+            val maxSide = if (isLowEnd) 96 else 144
+            val cornerRadius = if (isLowEnd) 20f else 30f
+            val decoded = try {
+                val opts = BitmapFactory.Options().apply {
+                    inJustDecodeBounds = true
                 }
-                canvas.save()
-                canvas.clipPath(clipPath)
-
-                // Base cavity
-                canvas.drawColor(cavityColor)
-
-                // Horizontal soft center tape bridge glow
-                val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    shader = LinearGradient(
-                        0f, 0f, w, 0f,
-                        intArrayOf(cavityColor, cavityColor, withAlpha(glowColor, 224), cavityColor, cavityColor),
-                        floatArrayOf(0f, 0.28f, 0.50f, 0.72f, 1f),
-                        Shader.TileMode.CLAMP
-                    )
+                openArtworkStream(context, artworkKey)?.use { BitmapFactory.decodeStream(it, null, opts) }
+                if (opts.outWidth <= 0 || opts.outHeight <= 0) return null
+                var sample = 1
+                while ((opts.outWidth / sample) > maxSide * 2 && (opts.outHeight / sample) > maxSide * 2) {
+                    sample *= 2
                 }
-                canvas.drawRect(0f, 0f, w, h, glowPaint)
-
-                val hubInset = (h * 0.50f).coerceAtMost(w * 0.28f)
-                val leftCx = hubInset
-                val rightCx = w - hubInset
-                val cy = h / 2f
-                val hubRadius = h * 0.345f
-                val maxSpoolExtra = h * 0.48f
-                val bucketFraction = bucket.toFloat() / PROGRESS_BUCKET_COUNT.toFloat()
-                val leftSpoolOuter = hubRadius + maxSpoolExtra * (0.28f + 0.62f * (1f - bucketFraction))
-                val rightSpoolOuter = hubRadius + maxSpoolExtra * (0.28f + 0.62f * bucketFraction)
-
-                drawSpoolRings(canvas, leftCx, cy, leftSpoolOuter, hubRadius, spoolInnerColor, spoolOuterColor, cavityColor)
-                drawSpoolRings(canvas, rightCx, cy, rightSpoolOuter, hubRadius, spoolInnerColor, spoolOuterColor, cavityColor)
-
-                // Subtle reel rotation synced to progress bucket
-                val rotationDeg = (bucket * 24f) % 360f
-                drawReelHub(canvas, leftCx, cy, hubRadius, rotationDeg, hubColor, cutoutColor)
-                drawReelHub(canvas, rightCx, cy, hubRadius, rotationDeg, hubColor, cutoutColor)
-
-                canvas.restore()
-                out
-            }.getOrNull()
-
-            if (bitmap != null && !bitmap.isRecycled) {
-                synchronized(windowCacheLock) {
-                    cachedWindowKey = cacheKey
-                    cachedWindowBitmap = bitmap
+                val decodeOpts = BitmapFactory.Options().apply {
+                    inSampleSize = sample
+                    inPreferredConfig = Bitmap.Config.RGB_565
                 }
-                return bitmap
+                openArtworkStream(context, artworkKey)?.use { BitmapFactory.decodeStream(it, null, decodeOpts) }
+            } catch (_: OutOfMemoryError) {
+                clearMemoryCaches()
+                null
+            } catch (_: SecurityException) {
+                null
+            } catch (_: Exception) {
+                null
+            } ?: return null
+
+            val rounded = cropAndRoundBitmap(decoded, maxSide, cornerRadius)
+            if (decoded !== rounded && !decoded.isRecycled) {
+                decoded.recycle()
+            }
+            if (rounded != null && !rounded.isRecycled) {
+                synchronized(artCacheLock) {
+                    cachedArtKey = artworkKey
+                    cachedArtBitmap = rounded
+                }
+                return rounded
             }
             return null
         }
 
-        private fun drawSpoolRings(
-            canvas: Canvas,
-            cx: Float,
-            cy: Float,
-            outerRadius: Float,
-            innerRadius: Float,
-            spoolInnerColor: Int,
-            spoolOuterColor: Int,
-            cavityColor: Int
-        ) {
-            val midRadius = innerRadius + (outerRadius - innerRadius) * 0.60f
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-            paint.color = withAlpha(spoolInnerColor, 88)
-            canvas.drawCircle(cx, cy, outerRadius * 1.18f, paint)
-            paint.color = withAlpha(spoolOuterColor, 218)
-            canvas.drawCircle(cx, cy, outerRadius, paint)
-            paint.color = withAlpha(cavityColor, 230)
-            canvas.drawCircle(cx, cy, midRadius, paint)
-        }
-
-        private fun drawReelHub(
-            canvas: Canvas,
-            cx: Float,
-            cy: Float,
-            outerRadius: Float,
-            rotationDeg: Float,
-            hubColor: Int,
-            cutoutColor: Int
-        ) {
-            val innerHoleRadius = outerRadius * 0.72f
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-            paint.color = hubColor
-            canvas.drawCircle(cx, cy, outerRadius, paint)
-            paint.color = cutoutColor
-            canvas.drawCircle(cx, cy, innerHoleRadius, paint)
-
-            val toothWidth = outerRadius * 0.22f
-            val toothHeight = outerRadius * 0.26f
-            val toothRadius = innerHoleRadius - toothHeight * 0.28f
-            val corner = toothWidth * 0.28f
-            val toothRect = RectF(
-                cx - toothWidth / 2f,
-                cy - toothRadius - toothHeight / 2f,
-                cx + toothWidth / 2f,
-                cy - toothRadius + toothHeight / 2f
-            )
-            paint.color = hubColor
-            for (i in 0 until 6) {
-                canvas.save()
-                canvas.rotate(rotationDeg + i * 60f, cx, cy)
-                canvas.drawRoundRect(toothRect, corner, corner, paint)
-                canvas.restore()
+        private fun openArtworkStream(context: Context, artworkKey: String) = when {
+            artworkKey.startsWith("file://") -> {
+                val path = runCatching { artworkKey.toUri().path }.getOrNull()
+                path?.let { File(it) }?.takeIf { it.exists() && it.canRead() }?.inputStream()
             }
+            artworkKey.startsWith("content://") -> {
+                runCatching { context.contentResolver.openInputStream(artworkKey.toUri()) }.getOrNull()
+            }
+            else -> null
         }
 
-        private fun withAlpha(color: Int, alpha: Int): Int {
-            return (color and 0x00FFFFFF) or ((alpha.coerceIn(0, 255)) shl 24)
+        private fun cropAndRoundBitmap(src: Bitmap, targetPx: Int, radiusPx: Float): Bitmap? {
+            return runCatching {
+                val out = createBitmap(targetPx, targetPx, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(out)
+                val srcMin = minOf(src.width, src.height).coerceAtLeast(1)
+                val scale = targetPx.toFloat() / srcMin.toFloat()
+                val dx = (targetPx - src.width * scale) / 2f
+                val dy = (targetPx - src.height * scale) / 2f
+                val matrix = Matrix().apply {
+                    setScale(scale, scale)
+                    postTranslate(dx, dy)
+                }
+                val shader = BitmapShader(src, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+                    setLocalMatrix(matrix)
+                }
+                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    this.shader = shader
+                }
+                canvas.drawRoundRect(
+                    RectF(0f, 0f, targetPx.toFloat(), targetPx.toFloat()),
+                    radiusPx,
+                    radiusPx,
+                    paint
+                )
+                out
+            }.getOrNull()
         }
     }
 }

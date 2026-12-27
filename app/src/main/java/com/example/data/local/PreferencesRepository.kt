@@ -231,6 +231,7 @@ class PreferencesRepository(private val context: Context) {
                     skipSilenceEnabled = defaults.skipSilenceEnabled,
                     replayGainMode = defaults.replayGainMode,
                     loudnessNormalization = defaults.loudnessNormalization,
+                    sleepTimerFadeOutSeconds = defaults.sleepTimerFadeOutSeconds,
                     pauseOnHeadphoneDisconnect = defaults.pauseOnHeadphoneDisconnect,
                     pauseOnBluetoothDisconnect = defaults.pauseOnBluetoothDisconnect,
                     resumeOnHeadphoneReconnect = defaults.resumeOnHeadphoneReconnect,
@@ -243,12 +244,16 @@ class PreferencesRepository(private val context: Context) {
                     rememberPreferredOutput = defaults.rememberPreferredOutput,
                     outputGainDb = defaults.outputGainDb,
                     softClippingProtection = defaults.softClippingProtection,
-                    ecoHiFiMode = defaults.ecoHiFiMode
+                    ecoHiFiMode = defaults.ecoHiFiMode,
+                    showEcoBadgeInPlayer = defaults.showEcoBadgeInPlayer
                 )
                 SettingsCategoryId.EQUALIZER_EFFECTS -> cur.copy(
                     eqEnabled = defaults.eqEnabled,
                     activeEqPresetId = defaults.activeEqPresetId,
                     customBandLevelsCsv = defaults.customBandLevelsCsv,
+                    eqFine10BandMode = defaults.eqFine10BandMode,
+                    eqTenBandLevelsCsv = defaults.eqTenBandLevelsCsv,
+                    eqParametricQ = defaults.eqParametricQ,
                     bassBoostStrength = defaults.bassBoostStrength,
                     virtualizerStrength = defaults.virtualizerStrength,
                     preampDb = defaults.preampDb,
@@ -319,12 +324,16 @@ class PreferencesRepository(private val context: Context) {
                     fontPreference = defaults.fontPreference,
                     reduceMotion = defaults.reduceMotion,
                     disableAnimations = defaults.disableAnimations,
-                    highContrastAppearance = defaults.highContrastAppearance
+                    highContrastAppearance = defaults.highContrastAppearance,
+                    widgetDynamicColors = defaults.widgetDynamicColors,
+                    showAlphabetIndexRail = defaults.showAlphabetIndexRail,
+                    libraryQuickAlphaSort = defaults.libraryQuickAlphaSort
                 )
                 SettingsCategoryId.CONTROLS_SHORTCUTS -> cur.copy(
                     hapticsEnabled = defaults.hapticsEnabled,
                     hapticIntensity = defaults.hapticIntensity,
                     swipeTrackNavigation = defaults.swipeTrackNavigation,
+                    miniPlayerSwipeSkip = defaults.miniPlayerSwipeSkip,
                     swipePlayerDismiss = defaults.swipePlayerDismiss,
                     doubleTapPlayPause = defaults.doubleTapPlayPause,
                     bluetoothMediaButtons = defaults.bluetoothMediaButtons,
@@ -461,15 +470,21 @@ class PreferencesRepository(private val context: Context) {
         bassBoost: Int,
         virtualizer: Int,
         preampDb: Float,
-        loudnessGainMb: Int = 0
-    ) = update {
-        it.copy(
+        loudnessGainMb: Int = 0,
+        fine10BandMode: Boolean? = null,
+        tenBandLevelsMb: List<Int>? = null,
+        parametricQ: Float? = null
+    ) = update { cur ->
+        cur.copy(
             activeEqPresetId = presetId,
             customBandLevelsCsv = bandLevelsMb.joinToString(","),
             bassBoostStrength = bassBoost,
             virtualizerStrength = virtualizer,
             preampDb = preampDb,
-            loudnessGainMb = loudnessGainMb
+            loudnessGainMb = loudnessGainMb,
+            eqFine10BandMode = fine10BandMode ?: cur.eqFine10BandMode,
+            eqTenBandLevelsCsv = tenBandLevelsMb?.joinToString(",") ?: cur.eqTenBandLevelsCsv,
+            eqParametricQ = parametricQ ?: cur.eqParametricQ
         )
     }
 

@@ -1,9 +1,12 @@
 package com.example.lyrics
 
 import com.example.BuildConfig
+import com.example.domain.BoundedStreamReader
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -80,7 +83,9 @@ class ProviderHttpClient(
             }
             val code = conn.responseCode
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val body = stream?.use {
+                BoundedStreamReader.readUtf8(it, maxBytes = BoundedStreamReader.LYRICS_MAX_BYTES, truncate = false)
+            }.orEmpty()
             val retryAfterMs = if (code == 429) {
                 val hdr = conn.getHeaderField("Retry-After")?.trim()?.toLongOrNull()
                 ((hdr ?: 10L) * 1000L).coerceIn(1_000L, 120_000L).also {
@@ -180,12 +185,18 @@ class LrcLibProvider(
                 429 -> ProviderResult.RateLimited(resp.retryAfterMs, "LRCLIB rate limit reached")
                 else -> ProviderResult.Error("LRCLIB returned HTTP ${resp.code}", isNetworkError = false)
             }
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (_: SocketTimeoutException) {
             ProviderResult.Error("LRCLIB request timed out")
         } catch (_: IOException) {
             ProviderResult.Error("Offline or unable to reach LRCLIB")
-        } catch (t: Throwable) {
+        } catch (_: OutOfMemoryError) {
+            ProviderResult.Error("Insufficient memory to parse LRCLIB response", isNetworkError = false)
+        } catch (_: SerializationException) {
             ProviderResult.Error("Could not parse LRCLIB response", isNetworkError = false)
+        } catch (_: IllegalArgumentException) {
+            ProviderResult.Error("LRCLIB response was invalid or too large", isNetworkError = false)
         }
     }
 
@@ -205,12 +216,18 @@ class LrcLibProvider(
                 429 -> ProviderResult.RateLimited(resp.retryAfterMs, "LRCLIB rate limit reached")
                 else -> ProviderResult.Error("LRCLIB returned HTTP ${resp.code}", isNetworkError = false)
             }
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (_: SocketTimeoutException) {
             ProviderResult.Error("LRCLIB search timed out")
         } catch (_: IOException) {
             ProviderResult.Error("Offline or unable to reach LRCLIB")
-        } catch (_: Throwable) {
+        } catch (_: OutOfMemoryError) {
+            ProviderResult.Error("Insufficient memory to parse LRCLIB search response", isNetworkError = false)
+        } catch (_: SerializationException) {
             ProviderResult.Error("Could not parse LRCLIB search response", isNetworkError = false)
+        } catch (_: IllegalArgumentException) {
+            ProviderResult.Error("LRCLIB search response was invalid or too large", isNetworkError = false)
         }
     }
 
@@ -339,12 +356,18 @@ class LyricsOvhProvider(
                 429 -> ProviderResult.RateLimited(resp.retryAfterMs, "Lyrics.ovh rate limit reached")
                 else -> ProviderResult.Error("Lyrics.ovh returned HTTP ${resp.code}", isNetworkError = false)
             }
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (_: SocketTimeoutException) {
             ProviderResult.Error("Lyrics.ovh request timed out")
         } catch (_: IOException) {
             ProviderResult.Error("Offline or unable to reach Lyrics.ovh")
-        } catch (_: Throwable) {
+        } catch (_: OutOfMemoryError) {
+            ProviderResult.Error("Insufficient memory to parse Lyrics.ovh response", isNetworkError = false)
+        } catch (_: SerializationException) {
             ProviderResult.Error("Could not parse Lyrics.ovh response", isNetworkError = false)
+        } catch (_: IllegalArgumentException) {
+            ProviderResult.Error("Lyrics.ovh response was invalid or too large", isNetworkError = false)
         }
     }
 

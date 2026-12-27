@@ -17,11 +17,16 @@ import com.example.player.AudioDeviceMonitor
 import com.example.player.AudioEffectsManager
 import com.example.player.HapticEngine
 import com.example.player.PlaybackController
+import com.example.settings.CrashSafetyGuard
 import com.example.widget.VelvetCassetteWidgetProvider
-import com.example.widget.VelvetPlaybackWidgetProvider
 import java.io.File
 
 class VelvetWaveApp : Application(), ImageLoaderFactory {
+
+    override fun onCreate() {
+        super.onCreate()
+        CrashSafetyGuard.install(this)
+    }
 
     val performanceProfile: DevicePerformanceProfile by lazy {
         DevicePerformanceManager.detect(this)
@@ -32,7 +37,12 @@ class VelvetWaveApp : Application(), ImageLoaderFactory {
     val audioEffectsManager by lazy { AudioEffectsManager() }
     val audioDeviceMonitor by lazy { AudioDeviceMonitor(this) }
     val hapticEngine by lazy { HapticEngine(this) }
-    val lyricsDiscoveryEngine by lazy { LyricsDiscoveryEngine(this) }
+    @Volatile
+    private var lyricsEngineInitialized = false
+    val lyricsDiscoveryEngine by lazy {
+        lyricsEngineInitialized = true
+        LyricsDiscoveryEngine(this)
+    }
     @Volatile
     private var playbackControllerInitialized = false
 
@@ -77,29 +87,33 @@ class VelvetWaveApp : Application(), ImageLoaderFactory {
     }
 
     fun clearImageMemoryCache() {
-        appImageLoader?.memoryCache?.clear()
+        runCatching { appImageLoader?.memoryCache?.clear() }
     }
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        AlbumPaletteExtractor.trimMemory(level)
+        runCatching { AlbumPaletteExtractor.trimMemory(level) }
+        if (lyricsEngineInitialized) {
+            runCatching { lyricsDiscoveryEngine.cacheStore.trimMemory(level) }
+        }
         @Suppress("DEPRECATION")
         val shouldClearCaches = level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN ||
             level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
             level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
         if (shouldClearCaches) {
-            appImageLoader?.memoryCache?.clear()
-            VelvetPlaybackWidgetProvider.clearMemoryCaches()
-            VelvetCassetteWidgetProvider.clearMemoryCaches()
+            runCatching { appImageLoader?.memoryCache?.clear() }
+            runCatching { VelvetCassetteWidgetProvider.clearMemoryCaches() }
         }
     }
 
     override fun onLowMemory() {
         super.onLowMemory()
-        AlbumPaletteExtractor.clearCache()
-        appImageLoader?.memoryCache?.clear()
-        VelvetPlaybackWidgetProvider.clearMemoryCaches()
-        VelvetCassetteWidgetProvider.clearMemoryCaches()
+        runCatching { AlbumPaletteExtractor.clearCache() }
+        if (lyricsEngineInitialized) {
+            runCatching { lyricsDiscoveryEngine.cacheStore.clearMemory() }
+        }
+        runCatching { appImageLoader?.memoryCache?.clear() }
+        runCatching { VelvetCassetteWidgetProvider.clearMemoryCaches() }
     }
 }
 

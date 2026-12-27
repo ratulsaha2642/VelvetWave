@@ -478,11 +478,14 @@ fun LibraryContentHeader(
     activeFilterCount: Int = 0,
     showFilterButton: Boolean = false,
     showLayoutToggle: Boolean = false,
+    showAlphaQuickToggle: Boolean = false,
+    isAlphaSorted: Boolean = false,
     isGridOrCompactActive: Boolean = false,
     isAlbumsLayout: Boolean = false,
     onOpenSortSheet: () -> Unit,
     onOpenFilterSheet: () -> Unit = {},
     onToggleLayout: () -> Unit = {},
+    onToggleAlphaSort: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -513,6 +516,18 @@ fun LibraryContentHeader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
+            if (showAlphaQuickToggle) {
+                FilterChip(
+                    selected = isAlphaSorted,
+                    onClick = onToggleAlphaSort,
+                    shape = VelvetShapes.chip,
+                    label = { Text("A–Z", maxLines = 1) },
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("library_quick_alpha_button")
+                )
+            }
+
             TextButton(
                 onClick = onOpenSortSheet,
                 modifier = Modifier

@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -216,7 +217,7 @@ fun LazyListScope.songsCategoryItems(
     }
 
     items(
-        items = songs,
+        items = songs.distinctBy { it.id },
         key = { "song_${it.id}" },
         contentType = { "song_row" }
     ) { track ->
@@ -351,11 +352,11 @@ fun LazyListScope.albumsCategoryItems(
     }
 
     if (layoutMode == CollectionLayoutMode.GRID) {
-        items(
+        itemsIndexed(
             items = albumRows,
-            key = { row -> "album_row_${row.first().name}_${row.first().artist}_${row.size}" },
-            contentType = { "album_grid_row" }
-        ) { rowAlbums ->
+            key = { idx, row -> "album_row_${idx}_${row.first().name}_${row.first().artist}_${row.size}" },
+            contentType = { _, _ -> "album_grid_row" }
+        ) { _, rowAlbums ->
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier
@@ -383,7 +384,7 @@ fun LazyListScope.albumsCategoryItems(
         }
     } else {
         items(
-            items = albums,
+            items = albums.distinctBy { "${it.name}_${it.artist}" },
             key = { "album_list_${it.name}_${it.artist}" },
             contentType = { "album_list_row" }
         ) { album ->
@@ -474,7 +475,7 @@ fun LazyListScope.artistsCategoryItems(
         return
     }
     items(
-        items = artists,
+        items = artists.distinctBy { it.name },
         key = { "artist_${it.name}" },
         contentType = { "artist_row" }
     ) { artist ->
@@ -600,7 +601,7 @@ fun LazyListScope.playlistsCategoryItems(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.padding(bottom = 10.dp)
             ) {
-                items(visibleSmart, key = { it.definition.id }) { sp ->
+                items(visibleSmart.distinctBy { it.definition.id }, key = { it.definition.id }) { sp ->
                     Surface(
                         shape = VelvetShapes.card,
                         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -662,7 +663,7 @@ fun LazyListScope.playlistsCategoryItems(
         }
     } else {
         items(
-            items = playlists,
+            items = playlists.distinctBy { it.playlist.id },
             key = { "playlist_${it.playlist.id}" },
             contentType = { "playlist_card" }
         ) { item ->
@@ -829,11 +830,11 @@ fun LazyListScope.genresCategoryItems(
         }
         return
     }
-    items(
+    itemsIndexed(
         items = genreRows,
-        key = { row -> "genre_row_${row.first().name}_${row.size}" },
-        contentType = { "genre_grid_row" }
-    ) { rowGenres ->
+        key = { idx, row -> "genre_row_${idx}_${row.first().name}_${row.size}" },
+        contentType = { _, _ -> "genre_grid_row" }
+    ) { _, rowGenres ->
         Row(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier
@@ -913,7 +914,7 @@ fun LazyListScope.foldersCategoryItems(
         return
     }
     items(
-        items = folders,
+        items = folders.distinctBy { it.path },
         key = { "folder_${it.path}" },
         contentType = { "folder_row" }
     ) { folder ->
@@ -1021,7 +1022,7 @@ fun LazyListScope.unifiedSearchResultItems(
                 modifier = Modifier.padding(bottom = 8.dp)
             )
         }
-        items(results.songs.take(25), key = { "search_song_${it.id}" }, contentType = { "song_row" }) { track ->
+        items(results.songs.distinctBy { it.id }.take(25), key = { "search_song_${it.id}" }, contentType = { "song_row" }) { track ->
             val isCurrent = playbackState.currentTrack?.id == track.id
             SongListRow(
                 track = track,
@@ -1054,7 +1055,7 @@ fun LazyListScope.unifiedSearchResultItems(
                 modifier = Modifier.padding(bottom = 8.dp)
             )
         }
-        items(results.albums.take(10), key = { "search_alb_${it.name}_${it.artist}" }, contentType = { "search_row" }) { alb ->
+        items(results.albums.distinctBy { "${it.name}_${it.artist}" }.take(10), key = { "search_alb_${it.name}_${it.artist}" }, contentType = { "search_row" }) { alb ->
             Box(modifier = Modifier.padding(bottom = 8.dp)) {
                 CompactSearchResultRow(
                     artworkKey = alb.artworkKey,
@@ -1074,7 +1075,7 @@ fun LazyListScope.unifiedSearchResultItems(
                 modifier = Modifier.padding(bottom = 8.dp)
             )
         }
-        items(results.artists.take(10), key = { "search_art_${it.name}" }, contentType = { "search_row" }) { art ->
+        items(results.artists.distinctBy { it.name }.take(10), key = { "search_art_${it.name}" }, contentType = { "search_row" }) { art ->
             Box(modifier = Modifier.padding(bottom = 8.dp)) {
                 CompactSearchResultRow(
                     artworkKey = art.artworkKey,
@@ -1094,7 +1095,7 @@ fun LazyListScope.unifiedSearchResultItems(
                 modifier = Modifier.padding(bottom = 8.dp)
             )
         }
-        items(results.playlists.take(10), key = { "search_pl_${it.playlist.id}" }, contentType = { "search_row" }) { pl ->
+        items(results.playlists.distinctBy { it.playlist.id }.take(10), key = { "search_pl_${it.playlist.id}" }, contentType = { "search_row" }) { pl ->
             Box(modifier = Modifier.padding(bottom = 8.dp)) {
                 CompactSearchResultRow(
                     artworkKey = pl.entries.firstOrNull { it.track?.artworkKey?.isNotBlank() == true }?.track?.artworkKey.orEmpty(),
@@ -1114,7 +1115,7 @@ fun LazyListScope.unifiedSearchResultItems(
                 modifier = Modifier.padding(bottom = 8.dp)
             )
         }
-        items(results.genres.take(10), key = { "search_gen_${it.name}" }, contentType = { "search_row" }) { gen ->
+        items(results.genres.distinctBy { it.name }.take(10), key = { "search_gen_${it.name}" }, contentType = { "search_row" }) { gen ->
             Box(modifier = Modifier.padding(bottom = 8.dp)) {
                 CompactSearchResultRow(
                     artworkKey = gen.artworkKey,
@@ -1268,7 +1269,7 @@ fun SongsFilterSheetContent(
         if (genres.isNotEmpty()) {
             Text("Genre", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(genres, key = { it.name }) { gen ->
+                items(genres.distinctBy { it.name }, key = { it.name }) { gen ->
                     val selected = filter.genreFilter.equals(gen.name, ignoreCase = true)
                     FilterChip(
                         selected = selected,
@@ -1281,7 +1282,7 @@ fun SongsFilterSheetContent(
         if (artists.isNotEmpty()) {
             Text("Artist", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(artists, key = { it.name }) { art ->
+                items(artists.distinctBy { it.name }, key = { it.name }) { art ->
                     val selected = filter.artistFilter.equals(art.name, ignoreCase = true)
                     FilterChip(
                         selected = selected,
@@ -1294,7 +1295,7 @@ fun SongsFilterSheetContent(
         if (albums.isNotEmpty()) {
             Text("Album", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(albums, key = { "${it.name}_${it.artist}" }) { alb ->
+                items(albums.distinctBy { "${it.name}_${it.artist}" }, key = { "${it.name}_${it.artist}" }) { alb ->
                     val selected = filter.albumFilter.equals(alb.name, ignoreCase = true)
                     FilterChip(
                         selected = selected,
@@ -1307,7 +1308,7 @@ fun SongsFilterSheetContent(
         if (folders.isNotEmpty()) {
             Text("Folder", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(folders, key = { it.path }) { folder ->
+                items(folders.distinctBy { it.path }, key = { it.path }) { folder ->
                     val selected = filter.folderFilter.equals(folder.path, ignoreCase = true)
                     FilterChip(
                         selected = selected,

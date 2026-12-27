@@ -419,7 +419,7 @@ fun LibraryScreen(
                 }
             }
         }
-        val showScroller = alphaIndex.sections.size >= 2
+        val showScroller = userSettings.showAlphabetIndexRail && alphaIndex.sections.size >= 2
         val scrollerEndPadding = if (showScroller) 30.dp else 0.dp
 
         Row(modifier = Modifier.fillMaxSize()) {
@@ -611,6 +611,21 @@ fun LibraryScreen(
                                 LibraryFilterTab.FOLDERS -> folderSort.label
                             }
 
+                            val isAlphaSortedForTab = when (activeTab) {
+                                LibraryFilterTab.TRACKS -> sortOption == LibrarySortOption.TITLE_ASC ||
+                                    sortOption == LibrarySortOption.ARTIST_ASC ||
+                                    sortOption == LibrarySortOption.ALBUM_ASC
+                                LibraryFilterTab.ALBUMS -> albumSort == AlbumSortOption.TITLE_ASC ||
+                                    albumSort == AlbumSortOption.ARTIST_ASC
+                                LibraryFilterTab.ARTISTS -> artistSort == ArtistSortOption.NAME_ASC
+                                else -> false
+                            }
+                            val canQuickAlpha = userSettings.libraryQuickAlphaSort && (
+                                activeTab == LibraryFilterTab.TRACKS ||
+                                    activeTab == LibraryFilterTab.ALBUMS ||
+                                    activeTab == LibraryFilterTab.ARTISTS
+                                )
+
                             LibraryContentHeader(
                                 title = activeTab.label,
                                 countText = headerCountText,
@@ -618,6 +633,8 @@ fun LibraryScreen(
                                 activeFilterCount = songFilter.activeCount,
                                 showFilterButton = activeTab == LibraryFilterTab.TRACKS,
                                 showLayoutToggle = activeTab == LibraryFilterTab.TRACKS || activeTab == LibraryFilterTab.ALBUMS,
+                                showAlphaQuickToggle = canQuickAlpha,
+                                isAlphaSorted = isAlphaSortedForTab,
                                 isGridOrCompactActive = when (activeTab) {
                                     LibraryFilterTab.TRACKS -> songsLayoutMode == SongsLayoutMode.COMPACT_LIST
                                     LibraryFilterTab.ALBUMS -> albumsLayoutMode == CollectionLayoutMode.GRID
@@ -626,6 +643,32 @@ fun LibraryScreen(
                                 isAlbumsLayout = activeTab == LibraryFilterTab.ALBUMS,
                                 onOpenSortSheet = { showSortSheet = true },
                                 onOpenFilterSheet = { showFilterSheet = true },
+                                onToggleAlphaSort = {
+                                    when (activeTab) {
+                                        LibraryFilterTab.TRACKS -> {
+                                            if (isAlphaSortedForTab) {
+                                                onSetLibrarySort(LibrarySortOption.ADDED_DESC, false)
+                                            } else {
+                                                onSetLibrarySort(LibrarySortOption.TITLE_ASC, true)
+                                            }
+                                        }
+                                        LibraryFilterTab.ALBUMS -> {
+                                            if (isAlphaSortedForTab) {
+                                                onSetAlbumSort(AlbumSortOption.YEAR_DESC, false)
+                                            } else {
+                                                onSetAlbumSort(AlbumSortOption.TITLE_ASC, true)
+                                            }
+                                        }
+                                        LibraryFilterTab.ARTISTS -> {
+                                            if (isAlphaSortedForTab) {
+                                                onSetArtistSort(ArtistSortOption.TRACK_COUNT_DESC, false)
+                                            } else {
+                                                onSetArtistSort(ArtistSortOption.NAME_ASC, true)
+                                            }
+                                        }
+                                        else -> Unit
+                                    }
+                                },
                                 onToggleLayout = {
                                     if (activeTab == LibraryFilterTab.TRACKS) {
                                         val next = if (songsLayoutMode == SongsLayoutMode.LIST) SongsLayoutMode.COMPACT_LIST else SongsLayoutMode.LIST

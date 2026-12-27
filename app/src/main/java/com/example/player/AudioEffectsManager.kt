@@ -211,6 +211,104 @@ class AudioEffectsManager {
         scheduleHardwareApply()
     }
 
+    fun setFine10BandMode(enabled: Boolean) {
+        _state.update { current ->
+            if (current.fine10BandMode == enabled) return@update current
+            val nextTen = if (enabled && current.tenBandLevelsMb.all { it == 0 } && current.bandLevelsMb.any { it != 0 }) {
+                ParametricEqResampler.interpolateToTenBands(
+                    sourceFrequenciesHz = current.bandFrequenciesHz,
+                    sourceLevelsMb = current.bandLevelsMb,
+                    minMb = current.minLevelMb,
+                    maxMb = current.maxLevelMb
+                )
+            } else {
+                current.tenBandLevelsMb
+            }
+            current.copy(
+                fine10BandMode = enabled,
+                tenBandLevelsMb = nextTen
+            )
+        }
+        scheduleHardwareApply()
+    }
+
+    fun setTenBandLevel(bandIndex: Int, levelMb: Int) {
+        _state.update { current ->
+            val updatedTen = if (current.tenBandLevelsMb.size == 10) {
+                current.tenBandLevelsMb.toMutableList()
+            } else {
+                MutableList(10) { idx -> current.tenBandLevelsMb.getOrElse(idx) { 0 } }
+            }
+            if (bandIndex in updatedTen.indices) {
+                updatedTen[bandIndex] = levelMb.coerceIn(current.minLevelMb, current.maxLevelMb)
+            }
+            val mappedHardware = ParametricEqResampler.resampleToHardwareBands(
+                tenBandLevelsMb = updatedTen,
+                hardwareFrequenciesHz = current.bandFrequenciesHz,
+                qFactor = current.parametricQ,
+                minMb = current.minLevelMb,
+                maxMb = current.maxLevelMb
+            )
+            current.copy(
+                fine10BandMode = true,
+                tenBandLevelsMb = updatedTen,
+                bandLevelsMb = mappedHardware,
+                activePresetId = "custom"
+            )
+        }
+        scheduleHardwareApply()
+    }
+
+    fun setParametricQ(q: Float) {
+        val clamped = q.takeIf { it.isFinite() }?.coerceIn(ParametricEqResampler.MIN_Q, ParametricEqResampler.MAX_Q)
+            ?: ParametricEqResampler.DEFAULT_Q
+        _state.update { current ->
+            val mappedHardware = if (current.fine10BandMode) {
+                ParametricEqResampler.resampleToHardwareBands(
+                    tenBandLevelsMb = current.tenBandLevelsMb,
+                    hardwareFrequenciesHz = current.bandFrequenciesHz,
+                    qFactor = clamped,
+                    minMb = current.minLevelMb,
+                    maxMb = current.maxLevelMb
+                )
+            } else {
+                current.bandLevelsMb
+            }
+            current.copy(
+                parametricQ = clamped,
+                bandLevelsMb = mappedHardware
+            )
+        }
+        scheduleHardwareApply()
+    }
+
+    fun hydrateTenBandState(enabled: Boolean, tenBandLevelsMb: List<Int>, parametricQ: Float) {
+        val normalizedTen = List(10) { idx -> tenBandLevelsMb.getOrElse(idx) { 0 } }
+        val safeQ = parametricQ.takeIf { it.isFinite() }?.coerceIn(ParametricEqResampler.MIN_Q, ParametricEqResampler.MAX_Q)
+            ?: ParametricEqResampler.DEFAULT_Q
+        _state.update { current ->
+            val clampedTen = normalizedTen.map { it.coerceIn(current.minLevelMb, current.maxLevelMb) }
+            val mapped = if (enabled) {
+                ParametricEqResampler.resampleToHardwareBands(
+                    tenBandLevelsMb = clampedTen,
+                    hardwareFrequenciesHz = current.bandFrequenciesHz,
+                    qFactor = safeQ,
+                    minMb = current.minLevelMb,
+                    maxMb = current.maxLevelMb
+                )
+            } else {
+                current.bandLevelsMb
+            }
+            current.copy(
+                fine10BandMode = enabled,
+                tenBandLevelsMb = clampedTen,
+                parametricQ = safeQ,
+                bandLevelsMb = mapped
+            )
+        }
+        scheduleHardwareApply()
+    }
+
     fun setBassBoost(strength: Int) {
         _state.update { it.copy(bassBoostStrength = strength.coerceIn(0, 1000), activePresetId = "custom") }
         scheduleHardwareApply()
@@ -235,9 +333,21 @@ class AudioEffectsManager {
         loudnessGainMb: Int = _state.value.loudnessGainMb
     ) {
         _state.update { current ->
+            val resized = resizeBands(bandLevelsMb, current.bandFrequenciesHz.size)
+            val tenMapped = if (current.fine10BandMode) {
+                ParametricEqResampler.interpolateToTenBands(
+                    sourceFrequenciesHz = current.bandFrequenciesHz,
+                    sourceLevelsMb = resized,
+                    minMb = current.minLevelMb,
+                    maxMb = current.maxLevelMb
+                )
+            } else {
+                current.tenBandLevelsMb
+            }
             current.copy(
                 activePresetId = presetId,
-                bandLevelsMb = resizeBands(bandLevelsMb, current.bandFrequenciesHz.size),
+                bandLevelsMb = resized,
+                tenBandLevelsMb = tenMapped,
                 bassBoostStrength = bassBoostStrength.coerceIn(0, 1000),
                 virtualizerStrength = virtualizerStrength.coerceIn(0, 1000),
                 preampDb = preampDb.coerceIn(-6f, 6f),
@@ -278,12 +388,23 @@ class AudioEffectsManager {
             equalizer?.let { eq ->
                 eq.enabled = s.enabled
                 val numBands = cachedEqBandCount.coerceAtLeast(0)
-                val peakBand = (s.bandLevelsMb.maxOrNull() ?: 0).coerceAtLeast(0)
+                val targetBands = if (s.fine10BandMode) {
+                    ParametricEqResampler.resampleToHardwareBands(
+                        tenBandLevelsMb = s.tenBandLevelsMb,
+                        hardwareFrequenciesHz = s.bandFrequenciesHz,
+                        qFactor = s.parametricQ,
+                        minMb = s.minLevelMb,
+                        maxMb = s.maxLevelMb
+                    )
+                } else {
+                    s.bandLevelsMb
+                }
+                val peakBand = (targetBands.maxOrNull() ?: 0).coerceAtLeast(0)
                 val softCeilingMb = if (softClippingProtection && peakBand + preampMb > s.maxLevelMb) {
                     (s.maxLevelMb - peakBand).coerceAtMost(preampMb)
                 } else preampMb
                 for (i in 0 until numBands) {
-                    val raw = s.bandLevelsMb.getOrElse(i) { 0 } + softCeilingMb
+                    val raw = targetBands.getOrElse(i) { 0 } + softCeilingMb
                     val clamped = raw.coerceIn(s.minLevelMb, s.maxLevelMb).toShort()
                     eq.setBandLevel(i.toShort(), clamped)
                 }

@@ -16,6 +16,8 @@ object StorageAndDiagnosticsManager {
 
     private val logBuffer = ArrayDeque<String>(120)
     private val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.US)
+    private val invalidPathCharsRegex = Regex("[\\\\/:*?\"<>|]")
+    private const val MAX_STORAGE_SCAN_DEPTH = 8
 
     @Synchronized
     fun logEvent(level: DebugLogLevel, tag: String, message: String) {
@@ -72,7 +74,7 @@ object StorageAndDiagnosticsManager {
         appendLine("Generated: ${Date()}")
         appendLine("App Version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
         appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} • Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
-        appendLine("Database Schema: VelvetWaveDatabase v6 • Settings Schema v${settings.schemaVersion}")
+        appendLine("Database Schema: VelvetWaveDatabase v7 • Settings Schema v${settings.schemaVersion}")
         appendLine("Indexed Library Tracks: $indexedTrackCount")
         appendLine("Storage (App DB): ${formatMb(storage.databaseBytes)}")
         appendLine("Storage (Artwork Cache): ${formatMb(storage.artworkCacheBytes)}")
@@ -140,14 +142,14 @@ object StorageAndDiagnosticsManager {
     }
 
     private fun sanitizePathPart(raw: String): String =
-        raw.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim().ifBlank { "Unknown" }
+        raw.replace(invalidPathCharsRegex, "_").trim().ifBlank { "Unknown" }
 
-    private fun dirOrFileSize(file: File?): Long {
-        if (file == null || !file.exists()) return 0L
+    private fun dirOrFileSize(file: File?, depth: Int = 0): Long {
+        if (file == null || !file.exists() || depth > MAX_STORAGE_SCAN_DEPTH) return 0L
         if (file.isFile) return file.length()
         var sum = 0L
         file.listFiles()?.forEach { child ->
-            sum += dirOrFileSize(child)
+            sum += dirOrFileSize(child, depth + 1)
         }
         return sum
     }

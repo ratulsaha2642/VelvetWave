@@ -51,6 +51,7 @@ object PlaylistCodec {
         ignoreUnknownKeys = true
         prettyPrint = true
     }
+    private val lrcTimeRegex = Regex("""\[(\d{1,4}):(\d{2})(?:[.:](\d{1,3}))?]""")
 
     fun parseM3U(rawText: String, fallbackName: String): ParsedPlaylistImport {
         val lines = rawText.lines().map { it.trim() }.filter { it.isNotEmpty() }
@@ -353,12 +354,11 @@ object PlaylistCodec {
     }
 
     fun parseLrc(trackId: String, rawLrc: String): List<LyricLineEntity> {
-        val timeRegex = Regex("""\[(\d{1,4}):(\d{2})(?:[.:](\d{1,3}))?]""")
         val lines = mutableListOf<LyricLineEntity>()
         rawLrc.lines().forEach { rawLine ->
-            val matches = timeRegex.findAll(rawLine).toList()
+            val matches = lrcTimeRegex.findAll(rawLine).toList()
             if (matches.isNotEmpty()) {
-                val lyricText = rawLine.replace(timeRegex, "").trim()
+                val lyricText = rawLine.replace(lrcTimeRegex, "").trim()
                 if (lyricText.isNotEmpty()) {
                     for (m in matches) {
                         val min = m.groupValues[1].toLongOrNull() ?: 0L

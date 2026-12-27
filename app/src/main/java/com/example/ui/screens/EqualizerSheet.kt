@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -76,6 +77,7 @@ import com.example.R
 import com.example.data.local.EqPresetEntity
 import com.example.data.model.EqualizerState
 import com.example.player.DeviceProfileMatcher
+import com.example.player.ParametricEqResampler
 import com.example.settings.DeviceAudioProfile
 import com.example.ui.components.VelvetBottomSheetHeader
 import com.example.ui.theme.LocalVelvetSpacing
@@ -100,6 +102,9 @@ fun EqualizerSheet(
     onDismiss: () -> Unit,
     onSetEnabled: (Boolean) -> Unit,
     onSetBandLevel: (Int, Int, Boolean) -> Unit,
+    onSetFine10BandMode: (Boolean) -> Unit = {},
+    onSetTenBandLevel: (Int, Int, Boolean) -> Unit = { _, _, _ -> },
+    onSetParametricQ: (Float) -> Unit = {},
     onSetBassBoost: (Int) -> Unit,
     onSetVirtualizer: (Int) -> Unit,
     onSetPreamp: (Float) -> Unit,
@@ -139,6 +144,7 @@ fun EqualizerSheet(
             title = stringResource(R.string.eq_title),
             subtitle = when {
                 ecoMode -> "Bypassed in Eco Battery Mode"
+                eqState.enabled && eqState.fine10BandMode -> "Active • 10-band parametric"
                 eqState.enabled -> "Active • ${eqState.bandFrequenciesHz.size} bands"
                 else -> "Off"
             },
@@ -185,7 +191,7 @@ fun EqualizerSheet(
             horizontalArrangement = Arrangement.spacedBy(spacing.sm),
             contentPadding = PaddingValues(vertical = spacing.xs)
         ) {
-            items(presets, key = { it.id }) { preset ->
+            items(presets.distinctBy { it.id }, key = { it.id }) { preset ->
                 FilterChip(
                     selected = eqState.activePresetId == preset.id,
                     onClick = { onSelectPreset(preset) },
@@ -230,6 +236,35 @@ fun EqualizerSheet(
 
         Spacer(Modifier.height(spacing.md))
 
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            FilterChip(
+                selected = !eqState.fine10BandMode,
+                onClick = { onSetFine10BandMode(false) },
+                label = { Text("Standard (${eqState.bandFrequenciesHz.size})") },
+                shape = VelvetShapes.chip,
+                modifier = Modifier
+                    .weight(1f)
+                    .minimumInteractiveComponentSize()
+                    .testTag("eq_mode_standard_chip")
+            )
+            FilterChip(
+                selected = eqState.fine10BandMode,
+                onClick = { onSetFine10BandMode(true) },
+                label = { Text("10-Band Fine") },
+                shape = VelvetShapes.chip,
+                modifier = Modifier
+                    .weight(1f)
+                    .minimumInteractiveComponentSize()
+                    .testTag("eq_mode_10band_chip")
+            )
+        }
+
+        Spacer(Modifier.height(spacing.sm))
+
         Surface(
             shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -238,7 +273,7 @@ fun EqualizerSheet(
                 .height(148.dp)
         ) {
             EqResponseCurveCanvas(
-                bandLevelsMb = eqState.bandLevelsMb,
+                bandLevelsMb = if (eqState.fine10BandMode) eqState.tenBandLevelsMb else eqState.bandLevelsMb,
                 minMb = eqState.minLevelMb,
                 maxMb = eqState.maxLevelMb,
                 preampDb = eqState.preampDb,
@@ -255,31 +290,79 @@ fun EqualizerSheet(
             color = MaterialTheme.colorScheme.surfaceContainer,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 16.dp)
-            ) {
-                eqState.bandFrequenciesHz.forEachIndexed { idx, freqHz ->
-                    val levelMb = eqState.bandLevelsMb.getOrElse(idx) { 0 }
-                    EqBandFader(
-                        frequencyLabel = formatHz(freqHz),
-                        levelMb = levelMb,
-                        minMb = eqState.minLevelMb,
-                        maxMb = eqState.maxLevelMb,
-                        enabled = eqState.enabled,
-                        onLevelChanged = { nextMb ->
-                            val crossedZero = (levelMb > 0 && nextMb <= 0) ||
-                                (levelMb < 0 && nextMb >= 0) ||
-                                (abs(nextMb) < 55 && abs(levelMb) >= 55)
-                            val snapped = if (abs(nextMb) < 55) 0 else nextMb
-                            onSetBandLevel(idx, snapped, crossedZero)
-                        },
+            if (eqState.fine10BandMode) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
                         modifier = Modifier
-                            .weight(1f)
-                            .testTag("eq_band_$idx")
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 8.dp, vertical = 14.dp)
+                    ) {
+                        ParametricEqResampler.TEN_BAND_LABELS.forEachIndexed { idx, label ->
+                            val levelMb = eqState.tenBandLevelsMb.getOrElse(idx) { 0 }
+                            EqBandFader(
+                                frequencyLabel = label,
+                                levelMb = levelMb,
+                                minMb = eqState.minLevelMb,
+                                maxMb = eqState.maxLevelMb,
+                                enabled = eqState.enabled,
+                                onLevelChanged = { nextMb ->
+                                    val crossedZero = (levelMb > 0 && nextMb <= 0) ||
+                                        (levelMb < 0 && nextMb >= 0) ||
+                                        (abs(nextMb) < 55 && abs(levelMb) >= 55)
+                                    val snapped = if (abs(nextMb) < 55) 0 else nextMb
+                                    onSetTenBandLevel(idx, snapped, crossedZero)
+                                },
+                                modifier = Modifier
+                                    .width(50.dp)
+                                    .testTag("eq_band_fine_$idx")
+                            )
+                        }
+                    }
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                        modifier = Modifier.padding(horizontal = 16.dp)
                     )
+                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                        EffectSliderRow(
+                            label = "Band Width (Q)",
+                            valueText = String.format(Locale.getDefault(), "Q %.2f", eqState.parametricQ),
+                            value = eqState.parametricQ,
+                            valueRange = ParametricEqResampler.MIN_Q..ParametricEqResampler.MAX_Q,
+                            enabled = eqState.enabled,
+                            onValueChange = onSetParametricQ,
+                            testTag = "eq_parametric_q_slider"
+                        )
+                    }
+                }
+            } else {
+                Row(
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 16.dp)
+                ) {
+                    eqState.bandFrequenciesHz.forEachIndexed { idx, freqHz ->
+                        val levelMb = eqState.bandLevelsMb.getOrElse(idx) { 0 }
+                        EqBandFader(
+                            frequencyLabel = formatHz(freqHz),
+                            levelMb = levelMb,
+                            minMb = eqState.minLevelMb,
+                            maxMb = eqState.maxLevelMb,
+                            enabled = eqState.enabled,
+                            onLevelChanged = { nextMb ->
+                                val crossedZero = (levelMb > 0 && nextMb <= 0) ||
+                                    (levelMb < 0 && nextMb >= 0) ||
+                                    (abs(nextMb) < 55 && abs(levelMb) >= 55)
+                                val snapped = if (abs(nextMb) < 55) 0 else nextMb
+                                onSetBandLevel(idx, snapped, crossedZero)
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("eq_band_$idx")
+                        )
+                    }
                 }
             }
         }

@@ -1,7 +1,9 @@
 package com.example.lyrics
 
+import android.content.ComponentCallbacks2
 import android.content.Context
 import android.util.LruCache
+import com.example.domain.BoundedStreamReader
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -38,9 +40,9 @@ class LyricsCacheStore(context: Context) {
         if (trackId.isBlank()) return null
         memoryCache.get(trackId)?.let { return it }
         val file = docFile(trackId)
-        if (!file.exists()) return null
+        val raw = BoundedStreamReader.readFileUtf8OrNull(file, BoundedStreamReader.LYRICS_MAX_BYTES) ?: return null
         return runCatching {
-            val doc = json.decodeFromString<LyricsDocument>(file.readText(Charsets.UTF_8))
+            val doc = json.decodeFromString<LyricsDocument>(raw)
             memoryCache.put(trackId, doc)
             doc
         }.getOrNull()
@@ -55,8 +57,31 @@ class LyricsCacheStore(context: Context) {
             val target = docFile(document.trackId)
             val tmp = File(rootDir, "${target.name}.tmp")
             tmp.writeText(json.encodeToString(document), Charsets.UTF_8)
-            if (target.exists()) target.delete()
-            tmp.renameTo(target)
+            if (target.exists() && !target.delete()) {
+                tmp.delete()
+                return@runCatching
+            }
+            if (!tmp.renameTo(target)) {
+                tmp.delete()
+            }
+        }
+    }
+
+    fun clearMemory() {
+        memoryCache.evictAll()
+    }
+
+    fun trimMemory(level: Int) {
+        @Suppress("DEPRECATION")
+        when {
+            level >= ComponentCallbacks2.TRIM_MEMORY_MODERATE ||
+                level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL -> {
+                memoryCache.evictAll()
+            }
+            level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
+                level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> {
+                memoryCache.trimToSize((memoryCache.size() / 2).coerceAtLeast(0))
+            }
         }
     }
 
@@ -74,10 +99,10 @@ class LyricsCacheStore(context: Context) {
     }
 
     fun hasFreshNegativeMiss(trackId: String, nowMs: Long = System.currentTimeMillis()): Boolean {
-        val file = missFile(trackId)
-        if (!file.exists()) return false
+        val raw = BoundedStreamReader.readFileUtf8OrNull(missFile(trackId), BoundedStreamReader.MISS_ENTRY_MAX_BYTES)
+            ?: return false
         val entry = runCatching {
-            json.decodeFromString<NegativeLyricsCacheEntry>(file.readText(Charsets.UTF_8))
+            json.decodeFromString<NegativeLyricsCacheEntry>(raw)
         }.getOrNull() ?: return false
         return (nowMs - entry.recordedAtMs) in 0L until NEGATIVE_TTL_MS
     }
@@ -104,9 +129,10 @@ class LyricsCacheStore(context: Context) {
         var deleted = 0
         rootDir.listFiles()?.forEach { file ->
             if (file.isFile && file.extension == "json") {
-                val doc = runCatching {
-                    json.decodeFromString<LyricsDocument>(file.readText(Charsets.UTF_8))
-                }.getOrNull()
+                val raw = BoundedStreamReader.readFileUtf8OrNull(file, BoundedStreamReader.LYRICS_MAX_BYTES)
+                val doc = if (raw != null) {
+                    runCatching { json.decodeFromString<LyricsDocument>(raw) }.getOrNull()
+                } else null
                 if (doc == null || doc.sourceType == LyricsSourceType.ONLINE_PROVIDER || doc.sourceType == LyricsSourceType.CACHE) {
                     if (doc != null) memoryCache.remove(doc.trackId)
                     if (file.delete()) deleted++
@@ -139,6 +165,14 @@ class LyricsCacheStore(context: Context) {
 
     private fun sha256Short(raw: String): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
-        return digest.take(12).joinToString("") { "%02x".format(it) }
+        val hexChars = "0123456789abcdef"
+        val len = minOf(12, digest.size)
+        val out = CharArray(len * 2)
+        for (i in 0 until len) {
+            val v = digest[i].toInt() and 0xFF
+            out[i * 2] = hexChars[v ushr 4]
+            out[i * 2 + 1] = hexChars[v and 0x0F]
+        }
+        return String(out)
     }
 }

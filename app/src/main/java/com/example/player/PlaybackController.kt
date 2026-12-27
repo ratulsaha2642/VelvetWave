@@ -21,7 +21,7 @@ import com.example.data.model.RepeatModeState
 import com.example.domain.DevicePerformanceManager
 import com.example.domain.DevicePerformanceProfile
 import com.example.settings.ReplayGainMode
-import com.example.widget.VelvetPlaybackWidgetProvider
+import com.example.widget.VelvetCassetteWidgetProvider
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -74,7 +74,8 @@ class PlaybackController(
         val softClippingProtection: Boolean,
         val playbackSpeed: Float,
         val playbackPitch: Float,
-        val skipSilenceEnabled: Boolean
+        val skipSilenceEnabled: Boolean,
+        val sleepTimerFadeOutSeconds: Int
     )
 
     private data class WidgetStateKey(
@@ -122,6 +123,7 @@ class PlaybackController(
     private var fadeInEnabled: Boolean = false
     private var fadeOutEnabled: Boolean = false
     private var fadeDurationSeconds: Int = 2
+    private var sleepTimerFadeOutSeconds: Int = 15
     private var preservePitch: Boolean = true
     private var stopWhenQueueEnds: Boolean = false
     private var autoplayNextTrack: Boolean = true
@@ -173,6 +175,22 @@ class PlaybackController(
         }
     }
 
+    object SleepTimerPolicy {
+        /**
+         * Returns a smooth equal-power-like volume multiplier in [0f, 1f] during the
+         * configured fade-out window at the end of a sleep timer. Returns 1f when outside
+         * the fade window or when fade-out is disabled (0 seconds).
+         */
+        fun fadeMultiplier(remainingMs: Long, fadeOutSeconds: Int): Float {
+            if (fadeOutSeconds <= 0) return 1f
+            val windowMs = fadeOutSeconds.coerceIn(1, 60) * 1_000L
+            if (remainingMs >= windowMs) return 1f
+            if (remainingMs <= 0L) return 0f
+            val linear = (remainingMs.toFloat() / windowMs.toFloat()).coerceIn(0f, 1f)
+            return linear * linear
+        }
+    }
+
     internal object QueueWindowPolicy {
         const val BINDER_CHUNK_SIZE = 25
         const val MAX_RESUMPTION_WINDOW = 60
@@ -220,7 +238,8 @@ class PlaybackController(
                         softClippingProtection = s.softClippingProtection,
                         playbackSpeed = s.playbackSpeed,
                         playbackPitch = s.playbackPitch,
-                        skipSilenceEnabled = s.skipSilenceEnabled
+                        skipSilenceEnabled = s.skipSilenceEnabled,
+                        sleepTimerFadeOutSeconds = s.sleepTimerFadeOutSeconds
                     )
                 }
                 .distinctUntilChanged()
@@ -231,6 +250,7 @@ class PlaybackController(
                 fadeInEnabled = settings.fadeInEnabled
                 fadeOutEnabled = settings.fadeOutEnabled
                 fadeDurationSeconds = settings.fadeDurationSeconds
+                sleepTimerFadeOutSeconds = settings.sleepTimerFadeOutSeconds
                 preservePitch = settings.preservePitch
                 stopWhenQueueEnds = settings.stopWhenQueueEnds
                 autoplayNextTrack = settings.autoplayNextTrack
@@ -387,7 +407,7 @@ class PlaybackController(
                 }
                 .distinctUntilChanged()
                 .collect {
-                    VelvetPlaybackWidgetProvider.requestUpdate(context, _state.value)
+                    VelvetCassetteWidgetProvider.requestUpdate(context, _state.value)
                 }
         }
     }
@@ -558,15 +578,17 @@ class PlaybackController(
             val totalDelay = secs * 320L
             val stepDelay = (totalDelay / steps).coerceAtLeast(30L)
             for (i in 1..steps) {
-                val sleepFading = sleepTimerJob?.isActive == true &&
-                    (sleepEndTimeMs - System.currentTimeMillis()) <= 5_000L
+                val fadeWindowMs = sleepTimerFadeOutSeconds.coerceIn(0, 60) * 1_000L
+                val sleepFading = sleepTimerJob?.isActive == true && fadeWindowMs > 0L &&
+                    (sleepEndTimeMs - System.currentTimeMillis()) <= fadeWindowMs
                 val playing = runCatching { mc.isPlaying }.getOrDefault(false)
                 if (!playing || isMuted || sleepFading) break
                 runCatching { mc.volume = effectiveTargetVolumeForCurrent() * (i.toFloat() / steps) }
                 delay(stepDelay)
             }
-            val sleepFading = sleepTimerJob?.isActive == true &&
-                (sleepEndTimeMs - System.currentTimeMillis()) <= 5_000L
+            val fadeWindowMs = sleepTimerFadeOutSeconds.coerceIn(0, 60) * 1_000L
+            val sleepFading = sleepTimerJob?.isActive == true && fadeWindowMs > 0L &&
+                (sleepEndTimeMs - System.currentTimeMillis()) <= fadeWindowMs
             if (!isMuted && !sleepFading) {
                 val target = effectiveTargetVolumeForCurrent()
                 runCatching {
@@ -1228,9 +1250,11 @@ class PlaybackController(
             while (isActive) {
                 val rem = (sleepEndTimeMs - System.currentTimeMillis()).coerceAtLeast(0L)
                 _progress.update { it.copy(sleepTimerRemainingMs = rem, sleepAtEndOfTrack = false) }
-                if (rem <= 5_000L && rem > 0L && !isMuted) {
+                val fadeWindowMs = sleepTimerFadeOutSeconds.coerceIn(0, 60) * 1_000L
+                if (fadeWindowMs > 0L && rem <= fadeWindowMs && rem > 0L && !isMuted) {
                     fadeInJob?.cancel()
-                    runCatching { controller?.volume = effectiveTargetVolumeForCurrent() * (rem / 5_000f) }
+                    val mult = SleepTimerPolicy.fadeMultiplier(rem, sleepTimerFadeOutSeconds)
+                    runCatching { controller?.volume = effectiveTargetVolumeForCurrent() * mult }
                 }
                 if (rem == 0L) {
                     val resetVol = effectiveTargetVolumeForCurrent()
@@ -1243,7 +1267,7 @@ class PlaybackController(
                     _state.update { it.copy(sleepTimerRemainingMs = 0L, sleepAtEndOfTrack = false) }
                     break
                 }
-                delay(1_000L)
+                delay(if (fadeWindowMs > 0L && rem <= fadeWindowMs) 250L else 1_000L)
             }
         }
     }

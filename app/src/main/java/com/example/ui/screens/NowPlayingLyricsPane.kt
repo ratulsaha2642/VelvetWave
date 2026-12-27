@@ -10,19 +10,21 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Edit
@@ -123,10 +125,6 @@ internal fun SyncedLyricsPane(
     onAdjustFontSize: (Int) -> Unit,
     onShareLyricLine: (LyricLineEntity) -> Unit
 ) {
-    val liveProgress = progressFlow?.collectAsStateWithLifecycle()?.value
-    val livePosMs = liveProgress?.positionMs ?: fallbackPositionMs
-    val effectiveDurationMs = (liveProgress?.durationMs ?: durationMs).coerceAtLeast(1L)
-
     val readyDoc = (lyricsState as? LyricsLoadState.Ready)?.document
         ?.takeIf { it.trackId == track.id }
 
@@ -139,7 +137,9 @@ internal fun SyncedLyricsPane(
     }
 
     val docIsSynced = readyDoc?.isSynced ?: lyrics.isNotEmpty()
-    val docHasTranslation = readyDoc?.hasTranslation == true || richLines.any { !it.translationText.isNullOrBlank() }
+    val docHasTranslation = remember(readyDoc, richLines) {
+        readyDoc?.hasTranslation == true || richLines.any { !it.translationText.isNullOrBlank() }
+    }
     val docIsInstrumental = readyDoc?.isInstrumental == true
 
     var plainMode by remember(track.id, plainModeDefault) { mutableStateOf(plainModeDefault) }
@@ -147,24 +147,6 @@ internal fun SyncedLyricsPane(
     var lyricSearch by remember(track.id) { mutableStateOf("") }
 
     val effectiveSynced = docIsSynced && !plainMode && !docIsInstrumental
-    val syncFrame = remember(richLines, livePosMs, lyricOffsetMs, readyDoc?.perTrackOffsetMs, effectiveSynced) {
-        LyricsSyncEngine.computeFrame(
-            lines = richLines,
-            playbackPositionMs = livePosMs,
-            globalOffsetMs = lyricOffsetMs,
-            perTrackOffsetMs = readyDoc?.perTrackOffsetMs ?: 0L,
-            isSynced = effectiveSynced
-        )
-    }
-    val activeIndex = syncFrame.activeLineIndex
-    val listState = rememberLazyListState()
-
-    LaunchedEffect(activeIndex, lyricSearch, synchronizedScrolling, effectiveSynced, richLines.size) {
-        if (synchronizedScrolling && effectiveSynced && activeIndex >= 0 && richLines.isNotEmpty() && lyricSearch.isBlank()) {
-            listState.animateScrollToItem((activeIndex - 1).coerceIn(0, (richLines.size - 1).coerceAtLeast(0)))
-        }
-    }
-
     val displayedLines = remember(richLines, lyricSearch) {
         if (lyricSearch.isBlank()) richLines
         else richLines.filter {
@@ -173,10 +155,8 @@ internal fun SyncedLyricsPane(
         }
     }
 
-    val motion = LocalVelvetMotion.current
-
     Column(modifier = Modifier.fillMaxSize()) {
-        // Header row: track/source info + actions
+        // Header row: track/source info + actions (never recomposes on playback ticks)
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -257,14 +237,14 @@ internal fun SyncedLyricsPane(
             }
         }
 
-        // Utility chips (Sync offset, Synced/Plain mode, Translation toggle, Font size)
+        // Utility chips (never recompose on playback ticks)
         if (richLines.isNotEmpty() && !docIsInstrumental) {
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.padding(vertical = 8.dp)
             ) {
                 if (docIsSynced) {
-                    item {
+                    item(key = "lyrics_mode_chip") {
                         FilterChip(
                             selected = plainMode,
                             onClick = { plainMode = !plainMode },
@@ -275,7 +255,7 @@ internal fun SyncedLyricsPane(
                     }
                 }
                 if (effectiveSynced) {
-                    item {
+                    item(key = "lyrics_offset_minus") {
                         FilterChip(
                             selected = false,
                             onClick = { onAdjustOffset(lyricOffsetMs - 200L) },
@@ -283,7 +263,7 @@ internal fun SyncedLyricsPane(
                             label = { Text("-0.2s") }
                         )
                     }
-                    item {
+                    item(key = "lyrics_offset_reset") {
                         FilterChip(
                             selected = lyricOffsetMs != 0L,
                             onClick = { onAdjustOffset(0L) },
@@ -291,7 +271,7 @@ internal fun SyncedLyricsPane(
                             label = { Text(String.format(Locale.getDefault(), "Sync %+.1fs", lyricOffsetMs / 1000f)) }
                         )
                     }
-                    item {
+                    item(key = "lyrics_offset_plus") {
                         FilterChip(
                             selected = false,
                             onClick = { onAdjustOffset(lyricOffsetMs + 200L) },
@@ -301,7 +281,7 @@ internal fun SyncedLyricsPane(
                     }
                 }
                 if (docHasTranslation) {
-                    item {
+                    item(key = "lyrics_translate_chip") {
                         FilterChip(
                             selected = showTranslation,
                             onClick = { showTranslation = !showTranslation },
@@ -311,7 +291,7 @@ internal fun SyncedLyricsPane(
                         )
                     }
                 }
-                item {
+                item(key = "lyrics_font_chip") {
                     FilterChip(
                         selected = lyricFontSizeSp != 22,
                         onClick = {
@@ -368,6 +348,9 @@ internal fun SyncedLyricsPane(
                 }
 
                 lyricsState is LyricsLoadState.LowConfidence && richLines.isEmpty() -> {
+                    val safeCandidates = remember(lyricsState.candidates) {
+                        lyricsState.candidates.distinctBy { it.id }
+                    }
                     Column(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier
@@ -381,7 +364,7 @@ internal fun SyncedLyricsPane(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         LazyColumn(modifier = Modifier.weight(1f)) {
-                            items(lyricsState.candidates, key = { it.id }) { candidate ->
+                            items(safeCandidates, key = { it.id }) { candidate ->
                                 LyricsCandidateRow(
                                     candidate = candidate,
                                     trackDurationMs = track.durationMs,
@@ -491,215 +474,309 @@ internal fun SyncedLyricsPane(
                 }
 
                 else -> {
-                    LazyColumn(
-                        state = listState,
-                        contentPadding = PaddingValues(vertical = if (isFullscreen) 28.dp else 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(lyricsLineSpacingDp.dp),
-                        modifier = Modifier.fillMaxSize()
+                    LyricsLinesList(
+                        trackId = track.id,
+                        richLines = richLines,
+                        displayedLines = displayedLines,
+                        progressFlow = progressFlow,
+                        fallbackPositionMs = fallbackPositionMs,
+                        lyricOffsetMs = lyricOffsetMs,
+                        perTrackOffsetMs = readyDoc?.perTrackOffsetMs ?: 0L,
+                        attributionText = readyDoc?.attributionText,
+                        effectiveSynced = effectiveSynced,
+                        isSearching = lyricSearch.isNotBlank(),
+                        lyricFontSizeSp = lyricFontSizeSp,
+                        lyricsAlignment = lyricsAlignment,
+                        lyricsLineSpacingDp = lyricsLineSpacingDp,
+                        highlightCurrentLyric = highlightCurrentLyric,
+                        synchronizedScrolling = synchronizedScrolling,
+                        wordByWordEnabled = wordByWordEnabled,
+                        showTranslation = showTranslation,
+                        isFullscreen = isFullscreen,
+                        onSeekToLine = onSeekToLine,
+                        onShareLyricLine = onShareLyricLine
+                    )
+                }
+            }
+        }
+
+        // Fullscreen mini playback bar isolated so only this footer tracks tick updates
+        if (isFullscreen) {
+            FullscreenLyricsControls(
+                progressFlow = progressFlow,
+                fallbackPositionMs = fallbackPositionMs,
+                fallbackDurationMs = durationMs,
+                isPlaying = isPlaying,
+                onSeekToPosition = onSeekToPosition,
+                onTogglePlayPause = onTogglePlayPause
+            )
+        }
+    }
+}
+
+@Composable
+private fun LyricsLinesList(
+    trackId: String,
+    richLines: List<RichLyricLine>,
+    displayedLines: List<RichLyricLine>,
+    progressFlow: StateFlow<PlaybackProgress>?,
+    fallbackPositionMs: Long,
+    lyricOffsetMs: Long,
+    perTrackOffsetMs: Long,
+    attributionText: String?,
+    effectiveSynced: Boolean,
+    isSearching: Boolean,
+    lyricFontSizeSp: Int,
+    lyricsAlignment: LyricsTextAlignment,
+    lyricsLineSpacingDp: Int,
+    highlightCurrentLyric: Boolean,
+    synchronizedScrolling: Boolean,
+    wordByWordEnabled: Boolean,
+    showTranslation: Boolean,
+    isFullscreen: Boolean,
+    onSeekToLine: (LyricLineEntity) -> Unit,
+    onShareLyricLine: (LyricLineEntity) -> Unit
+) {
+    val liveProgress = progressFlow?.collectAsStateWithLifecycle()?.value
+    val livePosMs = liveProgress?.positionMs ?: fallbackPositionMs
+    val syncFrame = remember(richLines, livePosMs, lyricOffsetMs, perTrackOffsetMs, effectiveSynced) {
+        LyricsSyncEngine.computeFrame(
+            lines = richLines,
+            playbackPositionMs = livePosMs,
+            globalOffsetMs = lyricOffsetMs,
+            perTrackOffsetMs = perTrackOffsetMs,
+            isSynced = effectiveSynced
+        )
+    }
+    val activeIndex = syncFrame.activeLineIndex
+    val listState = rememberLazyListState()
+    val motion = LocalVelvetMotion.current
+
+    LaunchedEffect(activeIndex, isSearching, synchronizedScrolling, effectiveSynced, richLines.size) {
+        if (synchronizedScrolling && effectiveSynced && activeIndex >= 0 && richLines.isNotEmpty() && !isSearching) {
+            val targetIdx = (activeIndex - 1).coerceIn(0, (richLines.size - 1).coerceAtLeast(0))
+            if (motion.isReduced || motion.isLowEndDevice) {
+                listState.scrollToItem(targetIdx)
+            } else {
+                listState.animateScrollToItem(targetIdx)
+            }
+        }
+    }
+
+    val align = if (lyricsAlignment == LyricsTextAlignment.CENTER) TextAlign.Center else TextAlign.Start
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val inactiveWordColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f)
+
+    LazyColumn(
+        state = listState,
+        contentPadding = PaddingValues(vertical = if (isFullscreen) 28.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(lyricsLineSpacingDp.dp),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        itemsIndexed(
+            items = displayedLines,
+            key = { idx, line -> "${line.timestampMs}_${idx}_${line.text.hashCode()}" },
+            contentType = { _, _ -> "lyric_line" }
+        ) { index, line ->
+            val isActive = highlightCurrentLyric && effectiveSynced && !isSearching && index == activeIndex
+            val isPast = effectiveSynced && !isSearching && activeIndex >= 0 && index < activeIndex
+            val scale = if (motion.isReduced || motion.isLowEndDevice || !effectiveSynced) {
+                1.0f
+            } else {
+                animateFloatAsState(
+                    targetValue = if (isActive) 1.02f else 0.985f,
+                    animationSpec = motion.spatialSpring(),
+                    label = "lyricScale"
+                ).value
+            }
+            val targetTextColor = when {
+                !effectiveSynced -> MaterialTheme.colorScheme.onBackground.copy(alpha = 0.92f)
+                isActive -> MaterialTheme.colorScheme.onBackground
+                isPast -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.48f)
+                else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+            }
+            val textColor = if (motion.isReduced || motion.isLowEndDevice) {
+                targetTextColor
+            } else {
+                animateColorAsState(
+                    targetValue = targetTextColor,
+                    animationSpec = motion.fastTween(180),
+                    label = "lyricColor"
+                ).value
+            }
+
+            val entityBridge = remember(trackId, line) {
+                LyricLineEntity(
+                    trackId = trackId,
+                    timestampMs = line.timestampMs,
+                    text = line.text,
+                    sectionTag = line.sectionTag
+                )
+            }
+
+            val styledText = if (
+                isActive &&
+                wordByWordEnabled &&
+                line.words.isNotEmpty() &&
+                !motion.isLowEndDevice
+            ) {
+                remember(line.words, syncFrame.activeWordIndex, primaryColor, inactiveWordColor) {
+                    buildAnnotatedString {
+                        line.words.forEachIndexed { wIdx, word ->
+                            val style = if (wIdx <= syncFrame.activeWordIndex) {
+                                SpanStyle(
+                                    color = primaryColor,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            } else {
+                                SpanStyle(
+                                    color = inactiveWordColor,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            pushStyle(style)
+                            append(word.text)
+                            pop()
+                        }
+                    }
+                }
+            } else {
+                null
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .scale(scale)
+                    .clip(VelvetShapes.card)
+                    .background(
+                        if (isActive) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
+                        else Color.Transparent
+                    )
+                    .clickable(enabled = effectiveSynced) { onSeekToLine(entityBridge) }
+                    .padding(horizontal = 16.dp, vertical = if (isFullscreen) 12.dp else 10.dp)
+                    .testTag("lyric_line_$index")
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    if (styledText != null) {
+                        Text(
+                            text = styledText,
+                            textAlign = align,
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontSize = lyricFontSizeSp.sp,
+                                lineHeight = (lyricFontSizeSp + 8).sp
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else {
+                        Text(
+                            text = line.text,
+                            textAlign = align,
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontSize = lyricFontSizeSp.sp,
+                                lineHeight = (lyricFontSizeSp + 8).sp
+                            ),
+                            fontWeight = if (isActive || !effectiveSynced) FontWeight.SemiBold else FontWeight.Medium,
+                            color = textColor,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    if (showTranslation && !line.translationText.isNullOrBlank()) {
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = line.translationText,
+                            textAlign = align,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = (lyricFontSizeSp - 5).coerceAtLeast(13).sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                alpha = if (isActive) 0.92f else 0.65f
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+                if (!isFullscreen) {
+                    IconButton(
+                        onClick = { onShareLyricLine(entityBridge) },
+                        modifier = Modifier.minimumInteractiveComponentSize()
                     ) {
-                        itemsIndexed(
-                            items = displayedLines,
-                            key = { idx, line -> "${line.timestampMs}_${idx}_${line.text.hashCode()}" },
-                            contentType = { _, _ -> "lyric_line" }
-                        ) { index, line ->
-                            val isActive = highlightCurrentLyric && effectiveSynced && lyricSearch.isBlank() && index == activeIndex
-                            val isPast = effectiveSynced && lyricSearch.isBlank() && activeIndex >= 0 && index < activeIndex
-                            val scale = if (motion.isReduced || motion.isLowEndDevice || !effectiveSynced) {
-                                1.0f
-                            } else {
-                                animateFloatAsState(
-                                    targetValue = if (isActive) 1.025f else 0.98f,
-                                    animationSpec = motion.spatialSpring(),
-                                    label = "lyricScale"
-                                ).value
-                            }
-                            val targetTextColor = when {
-                                !effectiveSynced -> MaterialTheme.colorScheme.onBackground.copy(alpha = 0.92f)
-                                isActive -> MaterialTheme.colorScheme.onBackground
-                                isPast -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.48f)
-                                else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
-                            }
-                            val textColor = if (motion.isReduced || motion.isLowEndDevice) {
-                                targetTextColor
-                            } else {
-                                animateColorAsState(
-                                    targetValue = targetTextColor,
-                                    animationSpec = motion.fastTween(180),
-                                    label = "lyricColor"
-                                ).value
-                            }
-
-                            val entityBridge = remember(track.id, line) {
-                                LyricLineEntity(
-                                    trackId = track.id,
-                                    timestampMs = line.timestampMs,
-                                    text = line.text,
-                                    sectionTag = line.sectionTag
-                                )
-                            }
-
-                            val primaryColor = MaterialTheme.colorScheme.primary
-                            val inactiveWordColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f)
-                            val styledText = if (
-                                isActive &&
-                                wordByWordEnabled &&
-                                line.words.isNotEmpty() &&
-                                !motion.isLowEndDevice
-                            ) {
-                                remember(line.words, syncFrame.activeWordIndex, primaryColor, inactiveWordColor) {
-                                    buildAnnotatedString {
-                                        line.words.forEachIndexed { wIdx, word ->
-                                            val style = when {
-                                                wIdx < syncFrame.activeWordIndex -> SpanStyle(
-                                                    color = primaryColor,
-                                                    fontWeight = FontWeight.ExtraBold
-                                                )
-                                                wIdx == syncFrame.activeWordIndex -> SpanStyle(
-                                                    color = primaryColor,
-                                                    fontWeight = FontWeight.ExtraBold
-                                                )
-                                                else -> SpanStyle(
-                                                    color = inactiveWordColor,
-                                                    fontWeight = FontWeight.SemiBold
-                                                )
-                                            }
-                                            pushStyle(style)
-                                            append(word.text)
-                                            pop()
-                                        }
-                                    }
-                                }
-                            } else {
-                                null
-                            }
-
-                            val align = if (lyricsAlignment == LyricsTextAlignment.CENTER) TextAlign.Center else TextAlign.Start
-
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .scale(scale)
-                                    .clip(VelvetShapes.card)
-                                    .background(
-                                        if (isActive) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
-                                        else Color.Transparent
-                                    )
-                                    .clickable(enabled = effectiveSynced) { onSeekToLine(entityBridge) }
-                                    .padding(horizontal = 16.dp, vertical = if (isFullscreen) 12.dp else 10.dp)
-                                    .testTag("lyric_line_$index")
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    if (styledText != null) {
-                                        Text(
-                                            text = styledText,
-                                            textAlign = align,
-                                            style = MaterialTheme.typography.titleLarge.copy(
-                                                fontSize = lyricFontSizeSp.sp,
-                                                lineHeight = (lyricFontSizeSp + 8).sp
-                                            ),
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                    } else {
-                                        Text(
-                                            text = line.text,
-                                            textAlign = align,
-                                            style = MaterialTheme.typography.titleLarge.copy(
-                                                fontSize = lyricFontSizeSp.sp,
-                                                lineHeight = (lyricFontSizeSp + 8).sp
-                                            ),
-                                            fontWeight = if (isActive || !effectiveSynced) FontWeight.SemiBold else FontWeight.Medium,
-                                            color = textColor,
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                    }
-                                    if (showTranslation && !line.translationText.isNullOrBlank()) {
-                                        Spacer(Modifier.height(3.dp))
-                                        Text(
-                                            text = line.translationText,
-                                            textAlign = align,
-                                            style = MaterialTheme.typography.bodyMedium.copy(
-                                                fontSize = (lyricFontSizeSp - 5).coerceAtLeast(13).sp
-                                            ),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                                                alpha = if (isActive) 0.92f else 0.65f
-                                            ),
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                    }
-                                }
-                                if (!isFullscreen) {
-                                    IconButton(
-                                        onClick = { onShareLyricLine(entityBridge) },
-                                        modifier = Modifier.minimumInteractiveComponentSize()
-                                    ) {
-                                        Icon(
-                                            Icons.Filled.FormatQuote,
-                                            contentDescription = "Share lyric quote",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        if (!readyDoc?.attributionText.isNullOrBlank()) {
-                            item(key = "lyrics_attribution") {
-                                Text(
-                                    text = readyDoc?.attributionText.orEmpty(),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 12.dp, bottom = 4.dp)
-                                )
-                            }
-                        }
+                        Icon(
+                            Icons.Filled.FormatQuote,
+                            contentDescription = "Share lyric quote",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                 }
             }
         }
 
-        // Fullscreen mini playback bar driven directly by actual playback position
-        if (isFullscreen) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp, bottom = 4.dp)
-                    .testTag("lyrics_fullscreen_controls")
-            ) {
+        if (!attributionText.isNullOrBlank()) {
+            item(key = "lyrics_attribution") {
                 Text(
-                    text = formatDuration(livePosMs),
+                    text = attributionText,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp, bottom = 4.dp)
                 )
-                Slider(
-                    value = livePosMs.toFloat().coerceIn(0f, effectiveDurationMs.toFloat()),
-                    onValueChange = { onSeekToPosition(it.toLong()) },
-                    valueRange = 0f..effectiveDurationMs.toFloat(),
-                    colors = velvetSliderColors(),
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    text = formatDuration(effectiveDurationMs),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                FilledIconButton(
-                    onClick = onTogglePlayPause,
-                    modifier = Modifier.minimumInteractiveComponentSize()
-                ) {
-                    Icon(
-                        imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                        contentDescription = if (isPlaying) "Pause" else "Play"
-                    )
-                }
             }
+        }
+    }
+}
+
+@Composable
+private fun FullscreenLyricsControls(
+    progressFlow: StateFlow<PlaybackProgress>?,
+    fallbackPositionMs: Long,
+    fallbackDurationMs: Long,
+    isPlaying: Boolean,
+    onSeekToPosition: (Long) -> Unit,
+    onTogglePlayPause: () -> Unit
+) {
+    val liveProgress = progressFlow?.collectAsStateWithLifecycle()?.value
+    val livePosMs = liveProgress?.positionMs ?: fallbackPositionMs
+    val effectiveDurationMs = (liveProgress?.durationMs ?: fallbackDurationMs).coerceAtLeast(1L)
+
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(top = 8.dp, bottom = 4.dp)
+            .testTag("lyrics_fullscreen_controls")
+    ) {
+        Text(
+            text = formatDuration(livePosMs),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Slider(
+            value = livePosMs.toFloat().coerceIn(0f, effectiveDurationMs.toFloat()),
+            onValueChange = { onSeekToPosition(it.toLong()) },
+            valueRange = 0f..effectiveDurationMs.toFloat(),
+            colors = velvetSliderColors(),
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = formatDuration(effectiveDurationMs),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        FilledIconButton(
+            onClick = onTogglePlayPause,
+            modifier = Modifier.minimumInteractiveComponentSize()
+        ) {
+            Icon(
+                imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                contentDescription = if (isPlaying) "Pause" else "Play"
+            )
         }
     }
 }

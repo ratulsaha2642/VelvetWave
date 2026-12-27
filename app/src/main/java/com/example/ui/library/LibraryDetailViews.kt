@@ -232,7 +232,7 @@ fun LibraryDetailSheetContent(
                     Text("Albums", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.height(6.dp))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(artistAlbums, key = { "${it.name}_${it.artist}" }) { alb ->
+                        items(artistAlbums.distinctBy { "${it.name}_${it.artist}" }, key = { "${it.name}_${it.artist}" }) { alb ->
                             Surface(
                                 shape = VelvetShapes.artworkSmall,
                                 color = MaterialTheme.colorScheme.surfaceContainer,

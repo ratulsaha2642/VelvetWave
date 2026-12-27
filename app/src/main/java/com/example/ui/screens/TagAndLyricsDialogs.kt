@@ -82,6 +82,7 @@ fun TrackTagEditorSheet(
     var rating by remember(track.id) { mutableIntStateOf(track.rating) }
     var pendingArtworkUri by remember(track.id) { mutableStateOf<Uri?>(null) }
     var clearArtwork by remember(track.id) { mutableStateOf(false) }
+    var artworkPickerError by remember(track.id) { mutableStateOf<String?>(null) }
     var showRemoveConfirm by remember { mutableStateOf(false) }
 
     val artworkPicker = rememberLauncherForActivityResult(
@@ -160,7 +161,14 @@ fun TrackTagEditorSheet(
                 Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                     OutlinedButton(
                         onClick = {
-                            artworkPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            artworkPickerError = null
+                            runCatching {
+                                artworkPicker.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            }.onFailure {
+                                artworkPickerError = "No photo picker available on this device"
+                            }
                         },
                         shape = MaterialTheme.shapes.small,
                         modifier = Modifier
@@ -176,10 +184,18 @@ fun TrackTagEditorSheet(
                             onClick = {
                                 clearArtwork = true
                                 pendingArtworkUri = null
+                                artworkPickerError = null
                             },
                             modifier = Modifier.minimumInteractiveComponentSize()
                         ) { Text("Clear") }
                     }
+                }
+                artworkPickerError?.let { msg ->
+                    Text(
+                        text = msg,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     (1..5).forEach { star ->

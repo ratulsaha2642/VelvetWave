@@ -357,7 +357,7 @@ internal fun VelvetWaveRoot(
     VelvetWaveTheme(
         themeMode = settings.themeMode,
         artworkPalette = albumPalette,
-        ecoMode = settings.ecoHiFiMode || vm.isSystemPowerSaver || vm.performanceProfile.isLowEnd,
+        ecoMode = settings.ecoHiFiMode,
         dynamicColorEnabled = settings.dynamicColorEnabled,
         customAccentArgb = settings.customAccentArgb,
         cardShapeStyle = settings.cardShapeStyle,
@@ -434,7 +434,8 @@ internal fun VelvetWaveRoot(
                 onSkipNext = { vm.skipNext(view) },
                 onSkipPrevious = { vm.skipPrevious(view) },
                 onToggleQueuePane = { showSupportingQueuePane = !showSupportingQueuePane },
-                onJumpToQueueIndex = { idx -> vm.playQueue(playbackState.queue, idx, view) }
+                onJumpToQueueIndex = { idx -> vm.playQueue(playbackState.queue, idx, view) },
+                miniPlayerSwipeSkip = settings.miniPlayerSwipeSkip
             ) { widthBand, floatingBarPadding ->
                 val instantNav = motion.isReduced || motion.isLowEndDevice
                 NavHost(
@@ -611,6 +612,7 @@ internal fun VelvetWaveRoot(
                         val eqState by vm.equalizerState.collectAsStateWithLifecycle()
                         val eqPresets by vm.eqPresets.collectAsStateWithLifecycle()
                         val signalPath by vm.signalPathInfo.collectAsStateWithLifecycle()
+                        val replayGainScanState by vm.replayGainScanState.collectAsStateWithLifecycle()
                         val storageBreakdown by vm.storageBreakdown.collectAsStateWithLifecycle()
                         val scanHistory by vm.scanHistory.collectAsStateWithLifecycle()
                         val pendingSettingsImport by vm.pendingSettingsImport.collectAsStateWithLifecycle()
@@ -626,6 +628,8 @@ internal fun VelvetWaveRoot(
                             eqState = eqState,
                             eqPresets = eqPresets,
                             signalPath = signalPath,
+                            replayGainScanState = replayGainScanState,
+                            onScanReplayGain = { vm.scanLibraryReplayGain(forceRescan = false) },
                             storageBreakdown = storageBreakdown,
                             scanHistory = scanHistory,
                             pendingSettingsImport = pendingSettingsImport,
@@ -700,6 +704,7 @@ internal fun VelvetWaveRoot(
                 val isSearchingLyrics by vm.isSearchingLyrics.collectAsStateWithLifecycle()
                 val signalPath by vm.signalPathInfo.collectAsStateWithLifecycle()
                 val outputDevices by vm.outputDevices.collectAsStateWithLifecycle()
+                val currentBookmarks by vm.currentTrackBookmarks.collectAsStateWithLifecycle()
                 val activePresetLabel = remember(eqPresets, eqState.activePresetId) {
                     eqPresets.firstOrNull { it.id == eqState.activePresetId }?.name ?: "EQ"
                 }
@@ -714,7 +719,8 @@ internal fun VelvetWaveRoot(
                     plainModeDefault = settings.lyricsPlainModeDefault,
                     signalPath = signalPath,
                     outputDevices = outputDevices,
-                    ecoMode = settings.ecoHiFiMode || vm.isSystemPowerSaver || vm.performanceProfile.isLowEnd,
+                    ecoMode = settings.ecoHiFiMode,
+                    showEcoBadgeInPlayer = settings.showEcoBadgeInPlayer,
                     visualizerEnabled = settings.visualizerEnabled && !vm.performanceProfile.disableContinuousEffects,
                     eqEnabled = settings.eqEnabled,
                     activeEqPresetLabel = activePresetLabel,
@@ -754,6 +760,11 @@ internal fun VelvetWaveRoot(
                     onSetSleepTimerMinutes = vm::setSleepTimerMinutes,
                     onSetSleepEndOfTrack = vm::setSleepEndOfTrack,
                     onCancelSleepTimer = vm::cancelSleepTimer,
+                    sleepTimerFadeOutSeconds = settings.sleepTimerFadeOutSeconds,
+                    onSetSleepTimerFadeOutSeconds = vm::setSleepTimerFadeOutSeconds,
+                    bookmarks = currentBookmarks,
+                    onAddBookmark = { vm.addBookmarkForCurrentTrack(view = view) },
+                    onDeleteBookmark = { id -> vm.deleteBookmark(id, view) },
                     onOpenEqualizer = { showEqualizer = true },
                     onCycleReplayGain = { vm.cycleReplayGainMode(view) },
                     onOpenTagEditor = vm::openTagEditor,
@@ -799,6 +810,9 @@ internal fun VelvetWaveRoot(
                         onDismiss = { showEqualizer = false },
                         onSetEnabled = { enabled -> vm.setEqEnabled(enabled, view) },
                         onSetBandLevel = { idx, mb, crossed -> vm.setEqBandLevel(idx, mb, crossed, view) },
+                        onSetFine10BandMode = { enabled -> vm.setEqFine10BandMode(enabled, view) },
+                        onSetTenBandLevel = { idx, mb, crossed -> vm.setEqTenBandLevel(idx, mb, crossed, view) },
+                        onSetParametricQ = vm::setEqParametricQ,
                         onSetBassBoost = vm::setBassBoost,
                         onSetVirtualizer = vm::setVirtualizer,
                         onSetPreamp = vm::setPreamp,
@@ -934,6 +948,7 @@ internal fun VelvetWaveNavChromeScaffold(
     onToggleQueuePane: () -> Unit = {},
     onJumpToQueueIndex: (Int) -> Unit = {},
     progressFlow: StateFlow<PlaybackProgress>? = null,
+    miniPlayerSwipeSkip: Boolean = true,
     content: @Composable (HomeWidthBand, androidx.compose.ui.unit.Dp) -> Unit
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -953,7 +968,7 @@ internal fun VelvetWaveNavChromeScaffold(
 
         Scaffold(
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-            contentWindowInsets = WindowInsets.statusBars,
+            contentWindowInsets = WindowInsets.statusBars.union(WindowInsets.displayCutout),
             bottomBar = {
                 if (chromeMode == NavChromeMode.BOTTOM_BAR && !showNowPlaying) {
                     Column(modifier = Modifier.fillMaxWidth()) {
@@ -964,8 +979,9 @@ internal fun VelvetWaveNavChromeScaffold(
                                 onTogglePlayPause = onTogglePlayPause,
                                 onSkipNext = onSkipNext,
                                 onSkipPrevious = onSkipPrevious,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                progressFlow = progressFlow
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                                progressFlow = progressFlow,
+                                swipeToSkipEnabled = miniPlayerSwipeSkip
                             )
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f))
@@ -1144,7 +1160,8 @@ internal fun VelvetWaveNavChromeScaffold(
                                 .widthIn(max = 560.dp)
                                 .padding(horizontal = 24.dp, vertical = 16.dp)
                                 .windowInsetsPadding(WindowInsets.navigationBars),
-                            progressFlow = progressFlow
+                            progressFlow = progressFlow,
+                            swipeToSkipEnabled = miniPlayerSwipeSkip
                         )
                     }
                 }

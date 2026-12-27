@@ -191,7 +191,7 @@ internal fun LyricsSearchSheet(
                         .fillMaxWidth()
                         .heightIn(max = 360.dp)
                 ) {
-                    items(displayed, key = { it.id }) { candidate ->
+                    items(displayed.distinctBy { it.id }, key = { it.id }) { candidate ->
                         LyricsCandidateRow(
                             candidate = candidate,
                             trackDurationMs = track.durationMs,

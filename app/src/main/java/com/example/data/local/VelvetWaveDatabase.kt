@@ -13,9 +13,10 @@ import androidx.room.RoomDatabase
         PlaylistTrackEntity::class,
         SmartPlaylistEntity::class,
         EqPresetEntity::class,
-        ListeningEventEntity::class
+        ListeningEventEntity::class,
+        TrackBookmarkEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class VelvetWaveDatabase : RoomDatabase() {
@@ -25,6 +26,7 @@ abstract class VelvetWaveDatabase : RoomDatabase() {
     abstract fun smartPlaylistDao(): SmartPlaylistDao
     abstract fun eqPresetDao(): EqPresetDao
     abstract fun listeningEventDao(): ListeningEventDao
+    abstract fun trackBookmarkDao(): TrackBookmarkDao
 
     companion object {
         @Volatile
@@ -38,6 +40,24 @@ abstract class VelvetWaveDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_6_7 = object : androidx.room.migration.Migration(6, 7) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `track_bookmarks` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `trackId` TEXT NOT NULL,
+                        `positionMs` INTEGER NOT NULL,
+                        `label` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_track_bookmarks_trackId` ON `track_bookmarks` (`trackId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_track_bookmarks_trackId_positionMs` ON `track_bookmarks` (`trackId`, `positionMs`)")
+            }
+        }
+
         fun getInstance(context: Context): VelvetWaveDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -45,7 +65,7 @@ abstract class VelvetWaveDatabase : RoomDatabase() {
                     VelvetWaveDatabase::class.java,
                     "velvetwave.db"
                 )
-                    .addMigrations(MIGRATION_5_6)
+                    .addMigrations(MIGRATION_5_6, MIGRATION_6_7)
                     .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()

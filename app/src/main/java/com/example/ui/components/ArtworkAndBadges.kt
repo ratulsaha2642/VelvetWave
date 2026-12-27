@@ -459,7 +459,8 @@ fun MiniPlayerBar(
     onSkipNext: () -> Unit,
     onSkipPrevious: () -> Unit,
     modifier: Modifier = Modifier,
-    progressFlow: StateFlow<PlaybackProgress>? = null
+    progressFlow: StateFlow<PlaybackProgress>? = null,
+    swipeToSkipEnabled: Boolean = true
 ) {
     val track = playbackState.currentTrack ?: return
     val motion = LocalVelvetMotion.current
@@ -484,7 +485,7 @@ fun MiniPlayerBar(
     }
 
     val accentTarget = if (albumPalette.vibrant != Color.Unspecified) {
-        lerp(MaterialTheme.colorScheme.primary, albumPalette.vibrant, 0.35f)
+        lerp(MaterialTheme.colorScheme.primary, albumPalette.vibrant, 0.38f)
     } else {
         MaterialTheme.colorScheme.primary
     }
@@ -513,19 +514,20 @@ fun MiniPlayerBar(
     }
 
     Surface(
-        shape = MaterialTheme.shapes.large,
-        tonalElevation = 0.dp,
-        shadowElevation = if (motion.isLowEndDevice || motion.disableAnimations) 0.dp else if (isHovered) 2.dp else 1.dp,
+        shape = MaterialTheme.shapes.extraLarge,
+        tonalElevation = 1.dp,
+        shadowElevation = if (motion.isLowEndDevice || motion.disableAnimations) 0.dp else if (isHovered) 3.dp else 1.5.dp,
         color = surfaceContainer,
         border = BorderStroke(
             VelvetDimensions.hairline,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.36f)
+            accentTint.copy(alpha = 0.22f)
         ),
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer { translationX = animatedOffset }
             .then(if (motion.isLowEndDevice) Modifier else Modifier.hoverable(interactionSource = interactionSource))
             .draggable(
+                enabled = swipeToSkipEnabled,
                 orientation = Orientation.Horizontal,
                 state = rememberDraggableState { delta ->
                     dragOffsetX = (dragOffsetX + delta).coerceIn(-140f, 140f)
@@ -538,7 +540,7 @@ fun MiniPlayerBar(
                     dragOffsetX = 0f
                 }
             )
-            .clip(MaterialTheme.shapes.large)
+            .clip(MaterialTheme.shapes.extraLarge)
             .clickable(interactionSource = interactionSource, indication = androidx.compose.material3.ripple(), role = Role.Button, onClick = onExpand)
             .semantics {
                 contentDescription = "Now playing ${track.title} by ${track.artist}. Tap to open player."
@@ -550,13 +552,13 @@ fun MiniPlayerBar(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = spacing.md - 2.dp, end = spacing.xs + 2.dp, top = spacing.sm, bottom = spacing.sm)
+                    .padding(start = spacing.sm + 2.dp, end = spacing.xs + 2.dp, top = spacing.sm, bottom = spacing.sm)
             ) {
                 AlbumArtwork(
                     artworkKey = track.artworkKey,
                     contentDescription = "${track.title} cover",
-                    modifier = Modifier.size(44.dp),
-                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.size(46.dp),
+                    shape = MaterialTheme.shapes.medium,
                     targetSizePx = 144,
                     animateTransition = !motion.isReduced && !motion.isLowEndDevice
                 )
@@ -615,9 +617,11 @@ fun MiniPlayerBar(
                     }
                 }
 
+                Spacer(Modifier.width(spacing.xs))
+
                 Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = MaterialTheme.shapes.large,
+                    color = accentTint.copy(alpha = 0.16f),
                     modifier = Modifier.padding(end = 2.dp)
                 ) {
                     IconButton(
@@ -629,7 +633,7 @@ fun MiniPlayerBar(
                         Icon(
                             imageVector = if (playbackState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                             contentDescription = if (playbackState.isPlaying) "Pause" else "Play",
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            tint = accentTint,
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -676,10 +680,15 @@ private fun MiniPlayerProgressBar(
     LinearProgressIndicator(
         progress = { progress },
         color = accentTint,
-        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.45f),
+        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
+        drawStopIndicator = {},
+        gapSize = 0.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .height(2.5.dp)
+            .padding(horizontal = 14.dp)
+            .padding(bottom = 3.dp)
+            .height(3.dp)
+            .clip(androidx.compose.foundation.shape.CircleShape)
     )
 }
 

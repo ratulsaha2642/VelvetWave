@@ -16,6 +16,7 @@ import com.example.data.VelvetLibraryBackup
 import com.example.data.local.EqPresetEntity
 import com.example.data.local.LyricLineEntity
 import com.example.data.local.SmartPlaylistEntity
+import com.example.data.local.TrackBookmarkEntity
 import com.example.data.local.TrackEntity
 import com.example.data.model.AlbumSummary
 import com.example.data.model.ArtistSummary
@@ -61,6 +62,9 @@ import com.example.library.LibraryGroupingEngine
 import com.example.library.PlaylistSortOption
 import com.example.library.SongsLayoutMode
 import com.example.player.DeviceProfileMatcher
+import com.example.player.ParametricEqResampler
+import com.example.player.ReplayGainScanState
+import com.example.player.ReplayGainScanner
 import com.example.settings.AppStartBehavior
 import com.example.settings.ReplayGainMode
 import com.example.settings.RestoreStrategy
@@ -72,7 +76,7 @@ import com.example.settings.StorageUsageBreakdown
 import com.example.settings.UserSettings
 import com.example.social.LyricCardRenderer
 import com.example.ui.theme.AlbumAccentPalette
-import com.example.widget.VelvetPlaybackWidgetProvider
+import com.example.widget.VelvetCassetteWidgetProvider
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -253,6 +257,20 @@ class VelvetWaveViewModel(application: Application) : AndroidViewModel(applicati
     val equalizerState: StateFlow<EqualizerState> = effects.state
 
     val outputDevices: StateFlow<List<AudioOutputDeviceInfo>> = deviceMonitor.devices
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val currentTrackBookmarks: StateFlow<List<TrackBookmarkEntity>> = playbackState
+        .map { it.currentTrack?.id }
+        .distinctUntilChanged()
+        .flatMapLatest { trackId ->
+            if (trackId.isNullOrBlank()) flowOf(emptyList())
+            else repository.observeBookmarksForTrack(trackId)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val _replayGainScanState = MutableStateFlow(ReplayGainScanState())
+    val replayGainScanState: StateFlow<ReplayGainScanState> = _replayGainScanState.asStateFlow()
+    private var replayGainScanJob: Job? = null
 
     val personalizedMixes: StateFlow<List<RecommendationMix>> = combine(
         tracks,
@@ -595,6 +613,13 @@ class VelvetWaveViewModel(application: Application) : AndroidViewModel(applicati
                             loudnessGainMb = initial.loudnessGainMb
                         )
                     }
+                }
+                runCatching {
+                    effects.hydrateTenBandState(
+                        enabled = initial.eqFine10BandMode,
+                        tenBandLevelsMb = ParametricEqResampler.parseTenBandCsv(initial.eqTenBandLevelsCsv),
+                        parametricQ = initial.eqParametricQ
+                    )
                 }
 
                 if (existing.isEmpty()) {
@@ -1201,6 +1226,50 @@ class VelvetWaveViewModel(application: Application) : AndroidViewModel(applicati
     }
     fun cancelSleepTimer() = playback.cancelSleepTimer()
 
+    fun setSleepTimerFadeOutSeconds(seconds: Int) {
+        val safe = seconds.coerceIn(0, 60)
+        launchSafe { prefs.update { it.copy(sleepTimerFadeOutSeconds = safe) } }
+    }
+
+    fun addBookmarkForCurrentTrack(label: String = "", view: View? = null) {
+        val curTrack = playbackState.value.currentTrack ?: return
+        val posMs = playbackProgress.value.positionMs.coerceAtLeast(0L)
+        haptics.tick(view)
+        launchSafe {
+            repository.addBookmark(curTrack.id, posMs, label)
+            val secs = (posMs / 1000L)
+            emitMessage("Bookmarked at ${secs / 60}:${(secs % 60).toString().padStart(2, '0')}")
+        }
+    }
+
+    fun deleteBookmark(bookmarkId: Long, view: View? = null) {
+        haptics.tick(view)
+        launchSafe { repository.deleteBookmark(bookmarkId) }
+    }
+
+    fun scanLibraryReplayGain(forceRescan: Boolean = false) {
+        if (replayGainScanJob?.isActive == true) return
+        replayGainScanJob = viewModelScope.launch(Dispatchers.IO + vmExceptionHandler) {
+            val allTracks = tracks.value
+            val summary = ReplayGainScanner.scanTracks(
+                context = app,
+                tracks = allTracks,
+                forceRescan = forceRescan,
+                onProgress = { state -> _replayGainScanState.value = state },
+                onTagFound = { trackId, info ->
+                    repository.updateTrackReplayGain(
+                        trackId = trackId,
+                        trackDb = info.trackGainDb,
+                        albumDb = info.albumGainDb,
+                        peak = info.peakLinear
+                    )
+                }
+            )
+            _replayGainScanState.value = summary
+            emitMessage(summary.lastSummary)
+        }
+    }
+
     fun toggleFavorite(track: TrackEntity, view: View? = null) {
         haptics.toggleConfirm(view)
         val next = !track.isFavorite
@@ -1243,17 +1312,55 @@ class VelvetWaveViewModel(application: Application) : AndroidViewModel(applicati
         launchSafe {
             var finalTrack = updated
             if (customArtUri != null) {
-                val savedKey = withContext(Dispatchers.IO) {
+                val savedResult = withContext(Dispatchers.IO) {
                     runCatching {
                         val artDir = File(app.filesDir, "artworks").apply { mkdirs() }
                         val target = File(artDir, "custom_${updated.id}_${System.currentTimeMillis()}.jpg")
+                        val bounds = android.graphics.BitmapFactory.Options().apply {
+                            inJustDecodeBounds = true
+                        }
                         app.contentResolver.openInputStream(customArtUri)?.use { input ->
-                            target.outputStream().use { output -> input.copyTo(output) }
+                            android.graphics.BitmapFactory.decodeStream(input, null, bounds)
+                        }
+                        val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
+                        var sample = 1
+                        while (maxDim / sample > 1024) {
+                            sample *= 2
+                        }
+                        val decodeOpts = android.graphics.BitmapFactory.Options().apply {
+                            inSampleSize = sample.coerceAtLeast(1)
+                            inPreferredConfig = if (performanceProfile.isLowEnd) {
+                                android.graphics.Bitmap.Config.RGB_565
+                            } else {
+                                android.graphics.Bitmap.Config.ARGB_8888
+                            }
+                        }
+                        val bitmap = app.contentResolver.openInputStream(customArtUri)?.use { input ->
+                            android.graphics.BitmapFactory.decodeStream(input, null, decodeOpts)
+                        } ?: throw IllegalStateException("Could not decode image")
+                        try {
+                            target.outputStream().use { output ->
+                                bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, output)
+                            }
+                        } finally {
+                            bitmap.recycle()
+                        }
+                        // Clean up previous custom artwork file if replaced
+                        val prevPath = updated.artworkKey.removePrefix("file://")
+                        if (updated.artworkKey.startsWith("file://") && prevPath.contains("/artworks/custom_")) {
+                            runCatching {
+                                val old = File(prevPath)
+                                if (old.exists() && old.absolutePath != target.absolutePath) old.delete()
+                            }
                         }
                         "file://${target.absolutePath}"
-                    }.getOrNull()
+                    }
                 }
-                if (savedKey != null) finalTrack = finalTrack.copy(artworkKey = savedKey)
+                savedResult.onSuccess { savedKey ->
+                    finalTrack = finalTrack.copy(artworkKey = savedKey)
+                }.onFailure {
+                    emitMessage("Could not load selected cover image")
+                }
             }
             repository.updateTrackTags(finalTrack)
             playback.refreshTrackInQueue(finalTrack)
@@ -1439,8 +1546,13 @@ class VelvetWaveViewModel(application: Application) : AndroidViewModel(applicati
             val resultMessage = withContext(Dispatchers.IO) {
                 runCatching {
                     val fileName = resolveFileName(uri)
-                    val rawText = app.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                        ?: return@runCatching "Unable to read selected playlist file"
+                    val rawText = app.contentResolver.openInputStream(uri)?.use {
+                        com.example.domain.BoundedStreamReader.readUtf8(
+                            it,
+                            maxBytes = com.example.domain.BoundedStreamReader.PLAYLIST_IMPORT_MAX_BYTES,
+                            truncate = false
+                        )
+                    } ?: return@runCatching "Unable to read selected playlist file"
                     val fallbackName = fileName.substringBeforeLast(".").ifBlank { "Imported Playlist" }
                     val trimmed = rawText.trimStart()
 
@@ -1858,6 +1970,23 @@ class VelvetWaveViewModel(application: Application) : AndroidViewModel(applicati
         persistCurrentEq()
     }
 
+    fun setEqFine10BandMode(enabled: Boolean, view: View? = null) {
+        haptics.toggleConfirm(view)
+        effects.setFine10BandMode(enabled)
+        persistCurrentEq()
+    }
+
+    fun setEqTenBandLevel(index: Int, levelMb: Int, crossedZero: Boolean, view: View? = null) {
+        if (crossedZero) haptics.eqDetent(view)
+        effects.setTenBandLevel(index, levelMb)
+        persistCurrentEq()
+    }
+
+    fun setEqParametricQ(q: Float) {
+        effects.setParametricQ(q)
+        persistCurrentEq()
+    }
+
     fun setBassBoost(strength: Int) {
         effects.setBassBoost(strength)
         persistCurrentEq()
@@ -2028,7 +2157,10 @@ class VelvetWaveViewModel(application: Application) : AndroidViewModel(applicati
                 bassBoost = eq.bassBoostStrength,
                 virtualizer = eq.virtualizerStrength,
                 preampDb = eq.preampDb,
-                loudnessGainMb = eq.loudnessGainMb
+                loudnessGainMb = eq.loudnessGainMb,
+                fine10BandMode = eq.fine10BandMode,
+                tenBandLevelsMb = eq.tenBandLevelsMb,
+                parametricQ = eq.parametricQ
             )
         }
     }
@@ -2158,8 +2290,13 @@ class VelvetWaveViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             val msg = withContext(Dispatchers.IO) {
                 runCatching {
-                    val raw = app.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                        ?: return@runCatching "Unable to read backup file"
+                    val raw = app.contentResolver.openInputStream(uri)?.use {
+                        com.example.domain.BoundedStreamReader.readUtf8(
+                            it,
+                            maxBytes = com.example.domain.BoundedStreamReader.BACKUP_IMPORT_MAX_BYTES,
+                            truncate = false
+                        )
+                    } ?: return@runCatching "Unable to read backup file"
                     val parsed = PlaylistCodec.tryParseFullBackup(raw)
                         ?: return@runCatching "Invalid VelvetWave backup JSON"
                     repository.restoreFullBackup(parsed)
@@ -2173,8 +2310,13 @@ class VelvetWaveViewModel(application: Application) : AndroidViewModel(applicati
 
     // Complete Adaptive Settings Actions
     fun updateSettings(transform: (UserSettings) -> UserSettings) {
+        val prevWidgetDynamic = settings.value.widgetDynamicColors
         viewModelScope.launch {
             prefs.update(transform)
+            val nextWidgetDynamic = transform(settings.value).widgetDynamicColors
+            if (nextWidgetDynamic != prevWidgetDynamic) {
+                VelvetCassetteWidgetProvider.requestUpdate(app, playbackState.value)
+            }
         }
     }
 
@@ -2261,7 +2403,7 @@ class VelvetWaveViewModel(application: Application) : AndroidViewModel(applicati
         launchSafe {
             app.clearImageMemoryCache()
             AlbumPaletteExtractor.clearCache()
-            VelvetPlaybackWidgetProvider.clearMemoryCaches()
+            VelvetCassetteWidgetProvider.clearMemoryCaches()
             val removed = withContext(Dispatchers.IO) {
                 runCatching { StorageAndDiagnosticsManager.clearArtworkCache(app) }.getOrDefault(0)
             }
@@ -2327,8 +2469,13 @@ class VelvetWaveViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             val res = withContext(Dispatchers.IO) {
                 runCatching {
-                    val raw = app.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                        ?: throw IllegalStateException("Empty file")
+                    val raw = app.contentResolver.openInputStream(uri)?.use {
+                        com.example.domain.BoundedStreamReader.readUtf8(
+                            it,
+                            maxBytes = com.example.domain.BoundedStreamReader.SETTINGS_IMPORT_MAX_BYTES,
+                            truncate = false
+                        )
+                    } ?: throw IllegalStateException("Empty file")
                     prefs.parseAndValidateSettingsBundle(raw).getOrThrow()
                 }
             }
@@ -2357,8 +2504,13 @@ class VelvetWaveViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             val parsed = withContext(Dispatchers.IO) {
                 runCatching {
-                    val raw = app.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                        ?: return@runCatching null
+                    val raw = app.contentResolver.openInputStream(uri)?.use {
+                        com.example.domain.BoundedStreamReader.readUtf8(
+                            it,
+                            maxBytes = com.example.domain.BoundedStreamReader.BACKUP_IMPORT_MAX_BYTES,
+                            truncate = false
+                        )
+                    } ?: return@runCatching null
                     PlaylistCodec.tryParseFullBackup(raw)
                 }.getOrNull()
             }

@@ -143,7 +143,7 @@ object AlbumPaletteExtractor {
         maxTargetPx: Int = 0
     ): Bitmap? {
         if (artworkKey.isBlank()) return null
-        return runCatching {
+        return try {
             val computedSample = if (maxTargetPx > 0) {
                 computeBoundsSampleSize(context, artworkKey, maxTargetPx).coerceAtLeast(sampleSize)
             } else {
@@ -154,7 +154,14 @@ object AlbumPaletteExtractor {
                 inPreferredConfig = if (preferRgb565) Bitmap.Config.RGB_565 else Bitmap.Config.ARGB_8888
             }
             decodeBitmap(context, artworkKey, opts)
-        }.getOrNull()
+        } catch (_: OutOfMemoryError) {
+            clearCache()
+            null
+        } catch (_: SecurityException) {
+            null
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun computeBoundsSampleSize(

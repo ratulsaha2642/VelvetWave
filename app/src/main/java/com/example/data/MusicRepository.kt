@@ -10,6 +10,7 @@ import com.example.data.local.PlaylistTrackEntity
 import com.example.data.local.PreferencesRepository
 import com.example.data.local.SeedCatalog
 import com.example.data.local.SmartPlaylistEntity
+import com.example.data.local.TrackBookmarkEntity
 import com.example.data.local.TrackEntity
 import com.example.data.local.VelvetWaveDatabase
 import com.example.data.model.PlaylistEntryResolved
@@ -35,7 +36,8 @@ data class VelvetLibraryBackup(
     val playlists: List<PlaylistEntity> = emptyList(),
     val playlistTracks: List<PlaylistTrackEntity> = emptyList(),
     val smartPlaylists: List<SmartPlaylistEntity> = emptyList(),
-    val eqPresets: List<EqPresetEntity> = emptyList()
+    val eqPresets: List<EqPresetEntity> = emptyList(),
+    val bookmarks: List<TrackBookmarkEntity> = emptyList()
 )
 
 class MusicRepository(
@@ -49,6 +51,7 @@ class MusicRepository(
     private val smartPlaylistDao = db.smartPlaylistDao()
     private val eqPresetDao = db.eqPresetDao()
     private val listeningEventDao = db.listeningEventDao()
+    private val trackBookmarkDao = db.trackBookmarkDao()
 
     val tracksFlow: Flow<List<TrackEntity>> = trackDao.observeAllTracks()
     val smartPlaylistsFlow: Flow<List<SmartPlaylistEntity>> = smartPlaylistDao.observeSmartPlaylists()
@@ -79,6 +82,22 @@ class MusicRepository(
 
     suspend fun getLyricsOnce(trackId: String): List<LyricLineEntity> =
         lyricDao.getLyricsForTrackOnce(trackId)
+
+    fun observeBookmarksForTrack(trackId: String): Flow<List<TrackBookmarkEntity>> =
+        trackBookmarkDao.observeBookmarksForTrack(trackId)
+
+    suspend fun addBookmark(trackId: String, positionMs: Long, label: String = ""): Long =
+        trackBookmarkDao.insertBookmark(
+            TrackBookmarkEntity(
+                trackId = trackId,
+                positionMs = positionMs.coerceAtLeast(0L),
+                label = label.trim()
+            )
+        )
+
+    suspend fun deleteBookmark(bookmarkId: Long) {
+        trackBookmarkDao.deleteBookmark(bookmarkId)
+    }
 
     suspend fun ensureSeeded() {
         if (trackDao.hasBundledTracks()) {
@@ -187,6 +206,7 @@ class MusicRepository(
         db.withTransaction {
             trackDao.deleteTrack(trackId)
             lyricDao.deleteLyricsForTrack(trackId)
+            trackBookmarkDao.deleteBookmarksForTrack(trackId)
         }
     }
 
@@ -196,6 +216,7 @@ class MusicRepository(
             trackIds.chunked(500).forEach { batch ->
                 trackDao.deleteTracks(batch)
                 lyricDao.deleteLyricsForTracks(batch)
+                trackBookmarkDao.deleteBookmarksForTracks(batch)
             }
         }
     }
@@ -424,7 +445,8 @@ class MusicRepository(
             playlists = playlistDao.getPlaylistsOnce(),
             playlistTracks = playlistDao.getAllPlaylistTracksOnce(),
             smartPlaylists = smartPlaylistDao.getSmartPlaylistsOnce(),
-            eqPresets = eqPresetDao.getAllPresetsOnce()
+            eqPresets = eqPresetDao.getAllPresetsOnce(),
+            bookmarks = trackBookmarkDao.getAllBookmarksOnce()
         )
     }
 
@@ -456,6 +478,9 @@ class MusicRepository(
                 if (backup.tracks.isNotEmpty()) upsertDeviceTracks(backup.tracks)
                 if (backup.lyrics.isNotEmpty()) {
                     backup.lyrics.chunked(500).forEach { lyricDao.insertLyrics(it) }
+                }
+                if (backup.bookmarks.isNotEmpty()) {
+                    backup.bookmarks.chunked(500).forEach { trackBookmarkDao.insertBookmarks(it) }
                 }
             }
             if (includePlaylists) {

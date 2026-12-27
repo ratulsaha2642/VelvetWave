@@ -41,6 +41,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
 import com.example.player.MediaNotificationManager
+import com.example.player.ReplayGainScanState
 import com.example.data.local.EqPresetEntity
 import com.example.data.model.AudioOutputDeviceInfo
 import com.example.data.model.EqualizerState
@@ -336,6 +337,17 @@ fun PlaybackCategoryPage(
                 onCheckedChange = { v -> onUpdate { it.copy(loudnessNormalization = v) } },
                 highlightedSettingId = highlightedSettingId
             )
+            SettingsSliderRow(
+                settingId = "sleep_timer_fade_out",
+                title = "Sleep timer fade-out",
+                subtitle = "Gradually soften audio before pausing (0s turns fade off)",
+                value = settings.sleepTimerFadeOutSeconds.toFloat(),
+                valueRange = 0f..30f,
+                steps = 5,
+                valueLabel = if (settings.sleepTimerFadeOutSeconds <= 0) "Off" else "${settings.sleepTimerFadeOutSeconds}s",
+                onValueChange = { s -> onUpdate { it.copy(sleepTimerFadeOutSeconds = s.roundToInt()) } },
+                highlightedSettingId = highlightedSettingId
+            )
         }
 
         SettingsSectionCard(title = "Audio Interruptions & Headphones", density = settings.interfaceDensity) {
@@ -373,6 +385,8 @@ fun AudioOutputCategoryPage(
     settings: UserSettings,
     signalPath: SignalPathInfo?,
     outputDevices: List<AudioOutputDeviceInfo>,
+    replayGainScanState: ReplayGainScanState = ReplayGainScanState(),
+    onScanReplayGain: () -> Unit = {},
     highlightedSettingId: String?,
     onUpdate: ((UserSettings) -> UserSettings) -> Unit,
     onOpenDiagnostics: () -> Unit,
@@ -420,6 +434,16 @@ fun AudioOutputCategoryPage(
                 onCheckedChange = { v -> onUpdate { it.copy(ecoHiFiMode = v) } },
                 highlightedSettingId = highlightedSettingId
             )
+            SettingsConditionalBlock(visible = settings.ecoHiFiMode) {
+                SettingsSwitchRow(
+                    settingId = "show_eco_badge_in_player",
+                    title = "Show Eco indicator in player",
+                    subtitle = "Display a single subtle Eco pill beside audio details when active",
+                    checked = settings.showEcoBadgeInPlayer,
+                    onCheckedChange = { v -> onUpdate { it.copy(showEcoBadgeInPlayer = v) } },
+                    highlightedSettingId = highlightedSettingId
+                )
+            }
         }
 
         SettingsSectionCard(title = "Gain, Protection & Details", density = settings.interfaceDensity) {
@@ -439,6 +463,23 @@ fun AudioOutputCategoryPage(
                 subtitle = "Prevents distortion when EQ and preamp are boosted",
                 checked = settings.softClippingProtection,
                 onCheckedChange = { v -> onUpdate { it.copy(softClippingProtection = v) } },
+                highlightedSettingId = highlightedSettingId
+            )
+            SettingsActionRow(
+                settingId = "replaygain_library_scan",
+                title = "Scan ReplayGain tags",
+                subtitle = replayGainScanState.lastSummary.ifBlank {
+                    "Read ReplayGain & R128 loudness tags from local FLAC, MP3, and Ogg files"
+                },
+                icon = Icons.Filled.Tune,
+                badge = if (replayGainScanState.isScanning) {
+                    "${replayGainScanState.scannedCount}/${replayGainScanState.totalCount}"
+                } else if (replayGainScanState.taggedCount > 0) {
+                    "${replayGainScanState.taggedCount} tagged"
+                } else {
+                    "Scan"
+                },
+                onClick = onScanReplayGain,
                 highlightedSettingId = highlightedSettingId
             )
             SettingsActionRow(
@@ -561,6 +602,14 @@ fun AppearanceCategoryPage(
                 onSelectAccent = { c -> onUpdate { it.copy(customAccentArgb = c) } },
                 highlightedSettingId = highlightedSettingId
             )
+            SettingsSwitchRow(
+                settingId = "widget_dynamic_colors",
+                title = "Widget dynamic music colors",
+                subtitle = "Tint the home-screen widget using the active album cover palette",
+                checked = settings.widgetDynamicColors,
+                onCheckedChange = { v -> onUpdate { it.copy(widgetDynamicColors = v) } },
+                highlightedSettingId = highlightedSettingId
+            )
         }
 
         SettingsSectionCard(title = "Interface Layout & Player Stage", density = settings.interfaceDensity) {
@@ -606,6 +655,22 @@ fun AppearanceCategoryPage(
                 subtitle = "Display codec, bit-depth & sample rate pills on track rows",
                 checked = settings.showMetadataLabels,
                 onCheckedChange = { v -> onUpdate { it.copy(showMetadataLabels = v) } },
+                highlightedSettingId = highlightedSettingId
+            )
+            SettingsSwitchRow(
+                settingId = "show_alphabet_index_rail",
+                title = "Alphabetical A–Z index rail",
+                subtitle = "Show the fast-scroll A–Z rail when browsing alphabetically",
+                checked = settings.showAlphabetIndexRail,
+                onCheckedChange = { v -> onUpdate { it.copy(showAlphabetIndexRail = v) } },
+                highlightedSettingId = highlightedSettingId
+            )
+            SettingsSwitchRow(
+                settingId = "library_quick_alpha_sort",
+                title = "Quick A–Z sort chip in Library",
+                subtitle = "Show a one-tap A–Z sort toggle in the Library header",
+                checked = settings.libraryQuickAlphaSort,
+                onCheckedChange = { v -> onUpdate { it.copy(libraryQuickAlphaSort = v) } },
                 highlightedSettingId = highlightedSettingId
             )
             SettingsSwitchRow(
@@ -741,6 +806,14 @@ fun ControlsShortcutsCategoryPage(
                 subtitle = "Drag album sleeve horizontally in Now Playing",
                 checked = settings.swipeTrackNavigation,
                 onCheckedChange = { v -> onUpdate { it.copy(swipeTrackNavigation = v) } },
+                highlightedSettingId = highlightedSettingId
+            )
+            SettingsSwitchRow(
+                settingId = "mini_player_swipe_skip",
+                title = "Swipe mini-player to skip tracks",
+                subtitle = "Swipe the bottom player bar left or right to change songs",
+                checked = settings.miniPlayerSwipeSkip,
+                onCheckedChange = { v -> onUpdate { it.copy(miniPlayerSwipeSkip = v) } },
                 highlightedSettingId = highlightedSettingId
             )
             SettingsSwitchRow(

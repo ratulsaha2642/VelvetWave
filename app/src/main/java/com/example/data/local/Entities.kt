@@ -165,3 +165,20 @@ data class ListeningEventEntity(
     val hourOfDay: Int = 20,
     val durationListenedMs: Long = 0L
 )
+
+@Serializable
+@Entity(
+    tableName = "track_bookmarks",
+    indices = [
+        Index(value = ["trackId"]),
+        Index(value = ["trackId", "positionMs"])
+    ]
+)
+data class TrackBookmarkEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val trackId: String,
+    val positionMs: Long,
+    val label: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
+

@@ -1,29 +1,20 @@
 package com.example
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.width
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.unit.dp
 import com.example.data.local.TrackEntity
-import com.example.data.model.PlaybackProgress
-import com.example.data.model.RepeatModeState
+import com.example.data.model.PlayerPlaybackState
 import com.example.data.model.ThemeMode
-import com.example.ui.components.CassettePlayerWidget
-import com.example.ui.components.CassetteWidgetColors
-import com.example.ui.components.formatCassetteTime
-import com.example.ui.components.rememberCassetteWidgetColors
+import com.example.settings.UserSettings
+import com.example.ui.screens.DiscoverScreen
+import com.example.ui.screens.StagePlaybackPane
 import com.example.ui.theme.VelvetWaveTheme
-import com.example.ui.theme.wcagContrastRatio
-import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -62,210 +53,159 @@ class CassettePlayerWidgetTest {
     )
 
     @Test
-    fun formatCassetteTime_formatsZeroPaddedMinutesAndHours() {
-        assertEquals("00:00", formatCassetteTime(-500L))
-        assertEquals("00:00", formatCassetteTime(0L))
-        assertEquals("01:24", formatCassetteTime(84_000L))
-        assertEquals("03:37", formatCassetteTime(217_000L))
-        assertEquals("1:02:05", formatCassetteTime(3_725_000L))
+    fun settingsDefaults_ecoOffAndDynamicWidgetAndAlphaRailOn() {
+        val defaults = UserSettings()
+        assertFalse(defaults.ecoHiFiMode)
+        assertFalse(defaults.showEcoBadgeInPlayer)
+        assertTrue(defaults.widgetDynamicColors)
+        assertTrue(defaults.showAlphabetIndexRail)
+        assertTrue(defaults.libraryQuickAlphaSort)
+        assertTrue(defaults.miniPlayerSwipeSkip)
     }
 
     @Test
-    fun allTransportAndMenuControls_fireCallbacksAndUpdateProgressFlow() {
-        var playPauseClicks = 0
-        var prevClicks = 0
-        var nextClicks = 0
-        var shuffleClicks = 0
-        var repeatClicks = 0
-        var favClicks = 0
+    fun discoverScreen_replacesInAppCassetteWithCleanHeroCard() {
+        var playClicks = 0
         var openPlayerClicks = 0
-        var openAlbumClicks = 0
-        var playNextClicks = 0
-        var addQueueClicks = 0
-        var eqClicks = 0
-
-        val progressFlow = MutableStateFlow(
-            PlaybackProgress(positionMs = 84_000L, durationMs = 217_000L)
+        val track = sampleTrack()
+        val playbackState = PlayerPlaybackState(
+            currentTrack = track,
+            queue = listOf(track),
+            currentIndex = 0,
+            isPlaying = false,
+            positionMs = 45_000L,
+            durationMs = track.durationMs
         )
 
-        composeRule.mainClock.autoAdvance = false
-        try {
-            composeRule.setContent {
-                VelvetWaveTheme(themeMode = ThemeMode.LIGHT) {
-                    CassettePlayerWidget(
-                        track = sampleTrack(),
-                        isPlaying = true,
-                        positionMs = 0L,
-                        durationMs = 217_000L,
-                        shuffleEnabled = true,
-                        repeatMode = RepeatModeState.ONE,
-                        progressFlow = progressFlow,
-                        onTogglePlayPause = { playPauseClicks++ },
-                        onSkipPrevious = { prevClicks++ },
-                        onSkipNext = { nextClicks++ },
-                        onSeekTo = { _, _ -> },
-                        onToggleShuffle = { shuffleClicks++ },
-                        onCycleRepeat = { repeatClicks++ },
-                        onToggleFavorite = { favClicks++ },
-                        onOpenPlayer = { openPlayerClicks++ },
-                        onOpenAlbum = { openAlbumClicks++ },
-                        onPlayNext = { playNextClicks++ },
-                        onAddToQueue = { addQueueClicks++ },
-                        onOpenEqualizer = { eqClicks++ }
-                    )
-                }
-            }
-
-            composeRule.mainClock.advanceTimeBy(160L)
-            composeRule.onNodeWithTag("cassette_time_current").assertTextEquals("01:24")
-            composeRule.onNodeWithTag("cassette_time_total").assertTextEquals("03:37")
-            composeRule.onNodeWithTag("cassette_window_visual").assertIsDisplayed()
-            composeRule.onNodeWithTag("cassette_shuffle_button").assertIsSelected()
-            composeRule.onNodeWithTag("cassette_repeat_button").assertIsSelected()
-
-            composeRule.onNodeWithTag("cassette_shuffle_button").performClick()
-            composeRule.onNodeWithTag("cassette_prev_button").performClick()
-            composeRule.onNodeWithTag("hero_play_button").performClick()
-            composeRule.onNodeWithTag("cassette_next_button").performClick()
-            composeRule.onNodeWithTag("cassette_repeat_button").performClick()
-            composeRule.onNodeWithTag("cassette_favorite_button").performClick()
-            composeRule.onNodeWithTag("cassette_artwork_button").performClick()
-            composeRule.mainClock.advanceTimeBy(200L)
-
-            assertEquals(1, shuffleClicks)
-            assertEquals(1, prevClicks)
-            assertEquals(1, playPauseClicks)
-            assertEquals(1, nextClicks)
-            assertEquals(1, repeatClicks)
-            assertEquals(1, favClicks)
-            assertEquals(1, openPlayerClicks)
-
-            // Verify live progress update reflects without restarting widget
-            progressFlow.value = PlaybackProgress(positionMs = 135_000L, durationMs = 217_000L)
-            composeRule.mainClock.advanceTimeBy(100L)
-            composeRule.onNodeWithTag("cassette_time_current").assertTextEquals("02:15")
-
-            // Verify More Options menu actions
-            composeRule.onNodeWithTag("cassette_more_button").performClick()
-            composeRule.mainClock.advanceTimeBy(150L)
-            composeRule.onNodeWithText("Open album").performClick()
-            composeRule.mainClock.advanceTimeBy(150L)
-            composeRule.onNodeWithTag("cassette_more_button").performClick()
-            composeRule.mainClock.advanceTimeBy(150L)
-            composeRule.onNodeWithText("Play next").performClick()
-            composeRule.mainClock.advanceTimeBy(150L)
-            composeRule.onNodeWithTag("cassette_more_button").performClick()
-            composeRule.mainClock.advanceTimeBy(150L)
-            composeRule.onNodeWithText("Add to queue").performClick()
-            composeRule.mainClock.advanceTimeBy(150L)
-            composeRule.onNodeWithTag("cassette_more_button").performClick()
-            composeRule.mainClock.advanceTimeBy(150L)
-            composeRule.onNodeWithText("Equalizer").performClick()
-            composeRule.mainClock.advanceTimeBy(150L)
-
-            assertEquals(1, openAlbumClicks)
-            assertEquals(1, playNextClicks)
-            assertEquals(1, addQueueClicks)
-            assertEquals(1, eqClicks)
-        } finally {
-            composeRule.mainClock.autoAdvance = true
-        }
-    }
-
-    @Test
-    @Config(qualifiers = "w320dp-h640dp")
-    fun narrowPhoneWithLongTitle_rendersAllControlsWithoutClipping() {
-        val longTrack = sampleTrack(
-            title = "An Extraordinarily Long Cassette Track Title That Should Ellipsize Cleanly",
-            artist = "Collaborative Ensemble With A Very Long Artist Name"
-        )
-        composeRule.setContent {
-            VelvetWaveTheme(themeMode = ThemeMode.DARK) {
-                Box(modifier = Modifier.width(300.dp)) {
-                    CassettePlayerWidget(
-                        track = longTrack,
-                        isPlaying = false,
-                        positionMs = 30_000L,
-                        durationMs = 240_000L,
-                        shuffleEnabled = false,
-                        repeatMode = RepeatModeState.OFF,
-                        onTogglePlayPause = {},
-                        onSkipPrevious = {},
-                        onSkipNext = {},
-                        onSeekTo = { _, _ -> },
-                        onToggleShuffle = {},
-                        onCycleRepeat = {},
-                        onToggleFavorite = {},
-                        onOpenPlayer = {}
-                    )
-                }
-            }
-        }
-
-        composeRule.onNodeWithTag("discover_hero_card").assertIsDisplayed()
-        composeRule.onNodeWithTag("cassette_window_visual").assertIsDisplayed()
-        composeRule.onNodeWithTag("cassette_progress_slider").assertIsDisplayed()
-        composeRule.onNodeWithTag("cassette_shuffle_button").assertIsDisplayed()
-        composeRule.onNodeWithTag("hero_play_button").assertIsDisplayed()
-        composeRule.onNodeWithTag("cassette_repeat_button").assertIsDisplayed()
-    }
-
-    @Test
-    @Config(qualifiers = "w840dp-h900dp")
-    fun unavailableFile_disablesPlaybackSliderAndShowsStatus() {
         composeRule.setContent {
             VelvetWaveTheme(themeMode = ThemeMode.LIGHT) {
-                CassettePlayerWidget(
-                    track = sampleTrack(),
-                    isPlaying = false,
-                    positionMs = 0L,
-                    durationMs = 180_000L,
-                    shuffleEnabled = false,
-                    repeatMode = RepeatModeState.OFF,
-                    isFileAvailable = false,
-                    onTogglePlayPause = {},
-                    onSkipPrevious = {},
-                    onSkipNext = {},
-                    onSeekTo = { _, _ -> },
-                    onToggleShuffle = {},
-                    onCycleRepeat = {},
+                DiscoverScreen(
+                    tracks = listOf(track),
+                    recentlyPlayed = listOf(track),
+                    mixes = emptyList(),
+                    playbackState = playbackState,
+                    hasAudioPermission = true,
+                    isScanning = false,
+                    onRequestAudioPermission = {},
+                    onScanDeviceAudio = {},
+                    onImportSafFolder = {},
+                    onImportAudioFiles = {},
+                    onPlayQueue = { _, _ -> },
+                    onPlayOrToggleTrack = { _, _ -> playClicks++ },
                     onToggleFavorite = {},
-                    onOpenPlayer = {}
+                    onOpenNowPlaying = { openPlayerClicks++ },
+                    onOpenEqualizer = {},
+                    onOpenStats = {}
                 )
             }
         }
 
-        composeRule.onNodeWithText("File unavailable").assertIsDisplayed()
-        composeRule.onNodeWithTag("cassette_progress_slider").assertIsNotEnabled()
+        composeRule.onNodeWithTag("discover_hero_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("hero_play_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("cassette_window_visual").assertDoesNotExist()
+
+        composeRule.onNodeWithTag("hero_play_button").performClick()
+        composeRule.onNodeWithTag("discover_hero_card").performClick()
+        assertEquals(1, playClicks)
+        assertEquals(1, openPlayerClicks)
     }
 
     @Test
-    fun widgetPalette_maintainsAccessibleContrastInLightAndDarkModes() {
-        lateinit var lightColors: CassetteWidgetColors
-        lateinit var darkColors: CassetteWidgetColors
-        lateinit var dynamicLightColors: CassetteWidgetColors
+    fun stagePlaybackPane_neverShowsTwoEcoPillsAndRespectsOptionalBadgeSetting() {
+        val track = sampleTrack()
+        val playbackState = PlayerPlaybackState(
+            currentTrack = track,
+            queue = listOf(track),
+            currentIndex = 0,
+            isPlaying = true,
+            positionMs = 30_000L,
+            durationMs = track.durationMs
+        )
 
+        // Eco enabled, optional badge OFF (default)
         composeRule.setContent {
             VelvetWaveTheme(themeMode = ThemeMode.LIGHT) {
-                lightColors = rememberCassetteWidgetColors(useDynamicPalette = false)
-                dynamicLightColors = rememberCassetteWidgetColors(useDynamicPalette = true)
-            }
-            VelvetWaveTheme(themeMode = ThemeMode.DARK) {
-                darkColors = rememberCassetteWidgetColors(useDynamicPalette = false)
+                StagePlaybackPane(
+                    track = track,
+                    playbackState = playbackState,
+                    progressFlow = null,
+                    signalPath = null,
+                    ecoMode = true,
+                    showEcoBadgeInPlayer = false,
+                    visualizerEnabled = false,
+                    eqEnabled = true,
+                    activeEqPresetLabel = "Studio",
+                    onTogglePlayPause = {},
+                    onSkipNext = {},
+                    onSkipPrevious = {},
+                    onSeekTo = { _, _ -> },
+                    onToggleShuffle = {},
+                    onCycleRepeat = {},
+                    onToggleFavorite = {},
+                    onOpenEqualizer = {},
+                    onCycleReplayGain = {},
+                    onShowSignalPath = {},
+                    onShowAudioControls = {},
+                    onShowSleepTimer = {},
+                    onOpenTrackMenu = {},
+                    onOpenFullscreenArtwork = {},
+                    onOpenLyricCardStudio = {},
+                    onHapticTick = {}
+                )
             }
         }
 
-        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("np_single_eco_badge").assertDoesNotExist()
+        composeRule.onAllNodesWithText("Eco").assertCountEquals(0)
+        composeRule.onNodeWithTag("np_pill_eq").assertIsDisplayed()
+        composeRule.onNodeWithTag("np_pill_replaygain").assertIsDisplayed()
+    }
 
-        assertTrue(wcagContrastRatio(lightColors.titleInk, lightColors.containerSurface) >= 4.5f)
-        assertTrue(wcagContrastRatio(lightColors.subtitleInk, lightColors.containerSurface) >= 4.5f)
-        assertTrue(wcagContrastRatio(lightColors.onPrimary, lightColors.primary) >= 4.5f)
+    @Test
+    fun stagePlaybackPane_showsAtMostOneEcoBadgeWhenOptedIn() {
+        val track = sampleTrack()
+        val playbackState = PlayerPlaybackState(
+            currentTrack = track,
+            queue = listOf(track),
+            currentIndex = 0,
+            isPlaying = true,
+            positionMs = 30_000L,
+            durationMs = track.durationMs
+        )
 
-        assertTrue(wcagContrastRatio(darkColors.titleInk, darkColors.containerSurface) >= 4.5f)
-        assertTrue(wcagContrastRatio(darkColors.subtitleInk, darkColors.containerSurface) >= 4.5f)
-        assertTrue(wcagContrastRatio(darkColors.onPrimary, darkColors.primary) >= 4.5f)
+        composeRule.setContent {
+            VelvetWaveTheme(themeMode = ThemeMode.DARK) {
+                StagePlaybackPane(
+                    track = track,
+                    playbackState = playbackState,
+                    progressFlow = null,
+                    signalPath = null,
+                    ecoMode = true,
+                    showEcoBadgeInPlayer = true,
+                    visualizerEnabled = false,
+                    eqEnabled = true,
+                    activeEqPresetLabel = "Warm",
+                    onTogglePlayPause = {},
+                    onSkipNext = {},
+                    onSkipPrevious = {},
+                    onSeekTo = { _, _ -> },
+                    onToggleShuffle = {},
+                    onCycleRepeat = {},
+                    onToggleFavorite = {},
+                    onOpenEqualizer = {},
+                    onCycleReplayGain = {},
+                    onShowSignalPath = {},
+                    onShowAudioControls = {},
+                    onShowSleepTimer = {},
+                    onOpenTrackMenu = {},
+                    onOpenFullscreenArtwork = {},
+                    onOpenLyricCardStudio = {},
+                    onHapticTick = {}
+                )
+            }
+        }
 
-        assertTrue(wcagContrastRatio(dynamicLightColors.titleInk, dynamicLightColors.containerSurface) >= 4.5f)
-        assertTrue(wcagContrastRatio(dynamicLightColors.subtitleInk, dynamicLightColors.containerSurface) >= 4.5f)
+        composeRule.onNodeWithTag("np_single_eco_badge").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Eco").assertCountEquals(1)
     }
 }
