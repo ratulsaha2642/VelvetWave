@@ -64,6 +64,7 @@ class OptimizationSafetyTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun `lyrics cache store persists, trims memory, and rejects oversized disk entries`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val store = LyricsCacheStore(context)

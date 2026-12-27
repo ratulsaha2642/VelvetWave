@@ -222,8 +222,14 @@ fun deriveTonalContainerPair(
     highContrast: Boolean
 ): Pair<Color, Color> {
     val baseSurface = if (useDarkTheme) StudioDarkContainer else StudioLightSurface
+    val chroma = max(accent.red, max(accent.green, accent.blue)) -
+        min(accent.red, min(accent.green, accent.blue))
     val blendFraction = if (useDarkTheme) {
-        if (highContrast) 0.24f else 0.30f
+        when {
+            chroma < 0.12f -> if (highContrast) 0.08f else 0.11f
+            highContrast -> 0.16f
+            else -> 0.20f
+        }
     } else {
         if (highContrast) 0.16f else 0.22f
     }

@@ -104,6 +104,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.ui.theme.VelvetShapes
+import com.example.ui.theme.velvetNavigationBarItemColors
+import com.example.ui.theme.velvetNavigationDrawerItemColors
+import com.example.ui.theme.velvetNavigationRailItemColors
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -996,13 +999,7 @@ internal fun VelvetWaveNavChromeScaffold(
                                 NavigationBarItem(
                                     selected = selected,
                                     onClick = { onSelectNavItem(item) },
-                                    colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
-                                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                    ),
+                                    colors = velvetNavigationBarItemColors(),
                                     icon = {
                                         Icon(
                                             imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
@@ -1044,6 +1041,7 @@ internal fun VelvetWaveNavChromeScaffold(
                             NavigationRailItem(
                                 selected = selected,
                                 onClick = { onSelectNavItem(item) },
+                                colors = velvetNavigationRailItemColors(),
                                 icon = {
                                     Icon(
                                         imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
@@ -1096,6 +1094,7 @@ internal fun VelvetWaveNavChromeScaffold(
                             NavigationDrawerItem(
                                 selected = selected,
                                 onClick = { onSelectNavItem(item) },
+                                colors = velvetNavigationDrawerItemColors(),
                                 icon = {
                                     Icon(
                                         imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
@@ -1121,6 +1120,7 @@ internal fun VelvetWaveNavChromeScaffold(
                             NavigationDrawerItem(
                                 selected = showSupportingQueuePane,
                                 onClick = onToggleQueuePane,
+                                colors = velvetNavigationDrawerItemColors(),
                                 icon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null) },
                                 label = {
                                     Text(

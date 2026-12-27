@@ -14,6 +14,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBarItemColors
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationDrawerItemColors
+import androidx.compose.material3.NavigationDrawerItemDefaults
+import androidx.compose.material3.NavigationRailItemColors
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.SliderColors
@@ -27,6 +33,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -49,12 +56,14 @@ import com.example.settings.FontPreference
 import com.example.settings.InterfaceDensity
 import java.util.Locale
 
+@Immutable
 data class AlbumAccentPalette(
     val dominant: Color = AccentDefaultDark,
     val vibrant: Color = SecondaryWarm,
     val deepBackdrop: Color = StudioDeepBackdropDefault
 )
 
+@Immutable
 data class VelvetThemeBehavior(
     val density: InterfaceDensity = InterfaceDensity.COMFORTABLE,
     val cardShapeStyle: CardShapeStyle = CardShapeStyle.ROUNDED,
@@ -461,27 +470,45 @@ fun VelvetWaveArtworkOverlayTheme(
         albumPalette.vibrant != SecondaryWarm ||
         albumPalette.deepBackdrop != StudioDeepBackdropDefault
 
-    val rawAccent = when {
-        hasExtractedArtwork -> lerp(baseScheme.primary, albumPalette.dominant, 0.72f)
-        customAccentArgb != null -> Color(customAccentArgb.toInt())
-        else -> baseScheme.primary
+    val targetPrimary = remember(
+        hasExtractedArtwork,
+        baseScheme.primary,
+        baseScheme.background,
+        albumPalette.dominant,
+        customAccentArgb,
+        useDarkTheme,
+        minContrastRatio
+    ) {
+        val rawAccent = when {
+            hasExtractedArtwork -> lerp(baseScheme.primary, albumPalette.dominant, 0.72f)
+            customAccentArgb != null -> Color(customAccentArgb.toInt())
+            else -> baseScheme.primary
+        }
+        if (useDarkTheme) {
+            ensureAccessibleContrast(ensureLightContrast(rawAccent), baseScheme.background, Color.White, minContrastRatio)
+        } else {
+            ensureAccessibleContrast(ensureDarkContrast(rawAccent), baseScheme.background, DarkPoleInk, minContrastRatio)
+        }
     }
 
-    val targetPrimary = if (useDarkTheme) {
-        ensureAccessibleContrast(ensureLightContrast(rawAccent), baseScheme.background, Color.White, minContrastRatio)
-    } else {
-        ensureAccessibleContrast(ensureDarkContrast(rawAccent), baseScheme.background, DarkPoleInk, minContrastRatio)
-    }
-
-    val rawSecondary = if (hasExtractedArtwork) {
-        lerp(baseScheme.secondary, albumPalette.vibrant, 0.65f)
-    } else {
-        baseScheme.secondary
-    }
-    val targetSecondary = if (useDarkTheme) {
-        ensureAccessibleContrast(ensureLightContrast(rawSecondary), baseScheme.background, TextDarkPrimary, minContrastRatio)
-    } else {
-        ensureAccessibleContrast(ensureDarkContrast(rawSecondary), baseScheme.background, TextLightPrimary, minContrastRatio)
+    val targetSecondary = remember(
+        hasExtractedArtwork,
+        baseScheme.secondary,
+        baseScheme.background,
+        albumPalette.vibrant,
+        useDarkTheme,
+        minContrastRatio
+    ) {
+        val rawSecondary = if (hasExtractedArtwork) {
+            lerp(baseScheme.secondary, albumPalette.vibrant, 0.65f)
+        } else {
+            baseScheme.secondary
+        }
+        if (useDarkTheme) {
+            ensureAccessibleContrast(ensureLightContrast(rawSecondary), baseScheme.background, TextDarkPrimary, minContrastRatio)
+        } else {
+            ensureAccessibleContrast(ensureDarkContrast(rawSecondary), baseScheme.background, TextLightPrimary, minContrastRatio)
+        }
     }
 
     val animatedPrimary = if (animDuration == 0) {
@@ -502,16 +529,29 @@ fun VelvetWaveArtworkOverlayTheme(
             label = "npArtworkSecondary"
         ).value
     }
-    val (primaryContainerColor, onPrimaryContainerColor) = deriveTonalContainerPair(
-        accent = animatedPrimary,
-        useDarkTheme = useDarkTheme,
-        highContrast = highContrast
-    )
-    val surfaceTintFraction = if (useDarkTheme) 0.16f else 0.08f
-    val targetSurfaceContainer = if (hasExtractedArtwork) {
-        lerp(baseScheme.surfaceContainer, albumPalette.deepBackdrop, surfaceTintFraction)
-    } else {
-        baseScheme.surfaceContainer
+    val (primaryContainerColor, onPrimaryContainerColor) = remember(
+        animatedPrimary,
+        useDarkTheme,
+        highContrast
+    ) {
+        deriveTonalContainerPair(
+            accent = animatedPrimary,
+            useDarkTheme = useDarkTheme,
+            highContrast = highContrast
+        )
+    }
+    val targetSurfaceContainer = remember(
+        hasExtractedArtwork,
+        baseScheme.surfaceContainer,
+        albumPalette.deepBackdrop,
+        useDarkTheme
+    ) {
+        val surfaceTintFraction = if (useDarkTheme) 0.16f else 0.08f
+        if (hasExtractedArtwork) {
+            lerp(baseScheme.surfaceContainer, albumPalette.deepBackdrop, surfaceTintFraction)
+        } else {
+            baseScheme.surfaceContainer
+        }
     }
     val tintedSurfaceContainer = if (animDuration == 0) {
         targetSurfaceContainer
@@ -523,15 +563,24 @@ fun VelvetWaveArtworkOverlayTheme(
         ).value
     }
 
-    val overlayScheme = baseScheme.copy(
-        primary = animatedPrimary,
-        onPrimary = bestOnColor(animatedPrimary),
-        primaryContainer = primaryContainerColor,
-        onPrimaryContainer = onPrimaryContainerColor,
-        secondary = animatedSecondary,
-        onSecondary = bestOnColor(animatedSecondary),
-        surfaceContainer = tintedSurfaceContainer
-    )
+    val overlayScheme = remember(
+        baseScheme,
+        animatedPrimary,
+        primaryContainerColor,
+        onPrimaryContainerColor,
+        animatedSecondary,
+        tintedSurfaceContainer
+    ) {
+        baseScheme.copy(
+            primary = animatedPrimary,
+            onPrimary = bestOnColor(animatedPrimary),
+            primaryContainer = primaryContainerColor,
+            onPrimaryContainer = onPrimaryContainerColor,
+            secondary = animatedSecondary,
+            onSecondary = bestOnColor(animatedSecondary),
+            surfaceContainer = tintedSurfaceContainer
+        )
+    }
 
     MaterialTheme(
         colorScheme = overlayScheme,
@@ -656,6 +705,78 @@ fun velvetTextFieldColors(): TextFieldColors {
         unfocusedTextColor = scheme.onSurface,
         focusedContainerColor = scheme.surfaceContainerLow,
         unfocusedContainerColor = scheme.surfaceContainerLow
+    )
+}
+
+/**
+ * Shared tonal pill colors for NavigationBar, NavigationRail, and NavigationDrawer items.
+ * Uses a restrained dark tonal indicator paired with a contrast-checked accent icon so
+ * active tabs stay crisp and never wash out to flat light grey on dark OLED bars.
+ */
+@Composable
+fun velvetNavigationBarItemColors(): NavigationBarItemColors {
+    val scheme = MaterialTheme.colorScheme
+    val highContrast = LocalVelvetThemeBehavior.current.highContrast
+    val indicator = scheme.primaryContainer
+    val selectedIcon = remember(scheme.primary, indicator, scheme.onPrimaryContainer, highContrast) {
+        ensureAccessibleContrast(
+            candidate = scheme.primary,
+            surface = indicator,
+            targetPole = scheme.onPrimaryContainer,
+            minRatio = if (highContrast) 6.5f else 4.5f
+        )
+    }
+    return NavigationBarItemDefaults.colors(
+        selectedIconColor = selectedIcon,
+        selectedTextColor = scheme.onSurface,
+        indicatorColor = indicator,
+        unselectedIconColor = scheme.onSurfaceVariant,
+        unselectedTextColor = scheme.onSurfaceVariant
+    )
+}
+
+@Composable
+fun velvetNavigationRailItemColors(): NavigationRailItemColors {
+    val scheme = MaterialTheme.colorScheme
+    val highContrast = LocalVelvetThemeBehavior.current.highContrast
+    val indicator = scheme.primaryContainer
+    val selectedIcon = remember(scheme.primary, indicator, scheme.onPrimaryContainer, highContrast) {
+        ensureAccessibleContrast(
+            candidate = scheme.primary,
+            surface = indicator,
+            targetPole = scheme.onPrimaryContainer,
+            minRatio = if (highContrast) 6.5f else 4.5f
+        )
+    }
+    return NavigationRailItemDefaults.colors(
+        selectedIconColor = selectedIcon,
+        selectedTextColor = scheme.onSurface,
+        indicatorColor = indicator,
+        unselectedIconColor = scheme.onSurfaceVariant,
+        unselectedTextColor = scheme.onSurfaceVariant
+    )
+}
+
+@Composable
+fun velvetNavigationDrawerItemColors(): NavigationDrawerItemColors {
+    val scheme = MaterialTheme.colorScheme
+    val highContrast = LocalVelvetThemeBehavior.current.highContrast
+    val indicator = scheme.primaryContainer
+    val selectedIcon = remember(scheme.primary, indicator, scheme.onPrimaryContainer, highContrast) {
+        ensureAccessibleContrast(
+            candidate = scheme.primary,
+            surface = indicator,
+            targetPole = scheme.onPrimaryContainer,
+            minRatio = if (highContrast) 6.5f else 4.5f
+        )
+    }
+    return NavigationDrawerItemDefaults.colors(
+        selectedContainerColor = indicator,
+        selectedIconColor = selectedIcon,
+        selectedTextColor = scheme.onSurface,
+        unselectedContainerColor = Color.Transparent,
+        unselectedIconColor = scheme.onSurfaceVariant,
+        unselectedTextColor = scheme.onSurfaceVariant
     )
 }
 

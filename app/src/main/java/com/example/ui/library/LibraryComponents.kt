@@ -94,6 +94,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.example.ui.theme.VelvetShapes
+import com.example.ui.theme.velvetNavigationRailItemColors
 import com.example.ui.theme.velvetSearchFieldColors
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -383,11 +384,12 @@ fun LibraryUnifiedSearchField(
 
         if (query.isEmpty() && recentSearches.isNotEmpty()) {
             Spacer(Modifier.height(6.dp))
+            val uniqueRecent = remember(recentSearches) { recentSearches.distinct() }
             LazyRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                items(recentSearches) { recent ->
+                items(items = uniqueRecent, key = { it }) { recent ->
                     FilterChip(
                         selected = false,
                         shape = VelvetShapes.chip,
@@ -453,6 +455,7 @@ fun LibraryCategoryRail(
             NavigationRailItem(
                 selected = activeTab == tab,
                 onClick = { onSelectTab(tab) },
+                colors = velvetNavigationRailItemColors(),
                 icon = { Icon(icon, contentDescription = tab.label) },
                 label = { Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 modifier = Modifier.testTag("library_tab_${tab.name.lowercase()}")
