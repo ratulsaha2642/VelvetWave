@@ -34,7 +34,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -58,6 +57,9 @@ import com.example.data.model.LibraryStatsSummary
 import com.example.ui.CollectionDetailState
 import com.example.ui.components.TrackRowItem
 import com.example.ui.components.VelvetBottomSheetHeader
+import com.example.ui.components.VelvetExpressiveButton
+import com.example.ui.components.VelvetExpressiveTonalButton
+import com.example.ui.components.VelvetWavyLinearProgress
 import com.example.ui.components.formatDuration
 import com.example.ui.theme.LocalVelvetSemanticColors
 import com.example.ui.theme.LocalVelvetSpacing
@@ -96,20 +98,18 @@ fun CollectionDetailSheet(
         Spacer(Modifier.height(spacing.md))
 
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm), modifier = Modifier.fillMaxWidth()) {
-            Button(
+            VelvetExpressiveButton(
                 onClick = { if (detail.tracks.isNotEmpty()) onPlayQueue(detail.tracks, 0) },
                 enabled = detail.tracks.isNotEmpty(),
-                shape = MaterialTheme.shapes.medium,
                 modifier = Modifier.weight(1f).minimumInteractiveComponentSize()
             ) {
                 Icon(Icons.Filled.PlayArrow, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
                 Text("Play All")
             }
-            FilledTonalButton(
+            VelvetExpressiveTonalButton(
                 onClick = { if (detail.tracks.isNotEmpty()) onPlayQueue(detail.tracks.shuffled(), 0) },
                 enabled = detail.tracks.isNotEmpty(),
-                shape = MaterialTheme.shapes.medium,
                 modifier = Modifier.weight(1f).minimumInteractiveComponentSize()
             ) {
                 Icon(Icons.Filled.Shuffle, contentDescription = null)
@@ -204,9 +204,11 @@ fun ListeningStatsSheet(
                             Text(artist, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("$score", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         }
-                        LinearProgressIndicator(
+                        VelvetWavyLinearProgress(
                             progress = { score.toFloat() / maxScore.toFloat() },
-                            modifier = Modifier.fillMaxWidth().height(5.dp).clip(VelvetShapes.pill)
+                            isPlaying = false,
+                            height = 6.dp,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }

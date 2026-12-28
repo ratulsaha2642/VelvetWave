@@ -621,33 +621,12 @@ fun <T> SettingsSegmentedRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                options.forEachIndexed { idx, (value, label) ->
-                    SegmentedButton(
-                        selected = value == selected,
-                        onClick = { onSelect(value) },
-                        shape = SegmentedButtonDefaults.itemShape(idx, options.size),
-                        colors = SegmentedButtonDefaults.colors(
-                            activeContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            activeContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            activeBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                            inactiveContainerColor = Color.Transparent,
-                            inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            inactiveBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-                        ),
-                        label = {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (value == selected) FontWeight.SemiBold else FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        modifier = Modifier.testTag("seg_${settingId}_$idx")
-                    )
-                }
-            }
+            com.example.ui.components.VelvetConnectedButtonGroup(
+                options = options,
+                selected = selected,
+                onSelect = onSelect,
+                testTagPrefix = "seg_${settingId}"
+            )
         }
     }
 }

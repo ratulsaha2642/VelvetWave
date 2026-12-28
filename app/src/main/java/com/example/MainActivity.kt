@@ -15,10 +15,19 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
@@ -87,6 +96,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -422,13 +433,26 @@ internal fun VelvetWaveRoot(
             }
 
             val motion = LocalVelvetMotion.current
+            val nowPlayingExpanded = showNowPlaying && playbackState.currentTrack != null
+            val backdropDepthScale = if (motion.disableAnimations || motion.isExtremeLowEnd || motion.isReduced) {
+                1f
+            } else {
+                animateFloatAsState(
+                    targetValue = if (nowPlayingExpanded) 0.955f else 1f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    ),
+                    label = "rootDepthScale"
+                ).value
+            }
             VelvetWaveNavChromeScaffold(
                 navItems = navItems,
                 selectedRouteKey = selectedRouteKey,
                 navigationLayoutPref = settings.navigationLayoutPref,
                 playbackState = playbackState,
                 progressFlow = vm.playbackProgress,
-                showNowPlaying = showNowPlaying && playbackState.currentTrack != null,
+                showNowPlaying = nowPlayingExpanded,
                 showSupportingQueuePane = showSupportingQueuePane,
                 snackbarHostState = snackbarHostState,
                 onSelectNavItem = ::navigateToItem,
@@ -436,9 +460,14 @@ internal fun VelvetWaveRoot(
                 onTogglePlayPause = { vm.togglePlayPause(view) },
                 onSkipNext = { vm.skipNext(view) },
                 onSkipPrevious = { vm.skipPrevious(view) },
+                onSeekTo = { posMs -> vm.seekTo(posMs, true, view) },
                 onToggleQueuePane = { showSupportingQueuePane = !showSupportingQueuePane },
                 onJumpToQueueIndex = { idx -> vm.playQueue(playbackState.queue, idx, view) },
-                miniPlayerSwipeSkip = settings.miniPlayerSwipeSkip
+                miniPlayerSwipeSkip = settings.miniPlayerSwipeSkip,
+                modifier = Modifier.graphicsLayer {
+                    scaleX = backdropDepthScale
+                    scaleY = backdropDepthScale
+                }
             ) { widthBand, floatingBarPadding ->
                 val instantNav = motion.isReduced || motion.isLowEndDevice
                 NavHost(
@@ -680,23 +709,56 @@ internal fun VelvetWaveRoot(
                 }
             }
 
+            // Soft dimmed scrim fading behind the expanding Now Playing Stage
             AnimatedVisibility(
-                visible = showNowPlaying && playbackState.currentTrack != null,
+                visible = nowPlayingExpanded,
+                enter = if (motion.disableAnimations || motion.isExtremeLowEnd) EnterTransition.None else fadeIn(tween(220, easing = FastOutSlowInEasing)),
+                exit = if (motion.disableAnimations || motion.isExtremeLowEnd) ExitTransition.None else fadeOut(tween(170, easing = FastOutLinearInEasing))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.42f))
+                )
+            }
+
+            AnimatedVisibility(
+                visible = nowPlayingExpanded,
                 enter = when {
                     motion.disableAnimations || motion.isExtremeLowEnd -> EnterTransition.None
-                    motion.isReduced -> fadeIn(motion.fastTween(120))
+                    motion.isReduced -> fadeIn(motion.fastTween(140))
                     else -> slideInVertically(
-                        animationSpec = motion.spatialSpring(),
-                        initialOffsetY = { it / 2 }
-                    ) + fadeIn(motion.fastTween(200))
+                        animationSpec = spring(
+                            dampingRatio = 0.86f,
+                            stiffness = 380f
+                        ),
+                        initialOffsetY = { (it * 0.38f).toInt() }
+                    ) + scaleIn(
+                        animationSpec = spring(
+                            dampingRatio = 0.86f,
+                            stiffness = 380f
+                        ),
+                        initialScale = 0.88f,
+                        transformOrigin = TransformOrigin(0.5f, 1.0f)
+                    ) + fadeIn(tween(220, easing = FastOutSlowInEasing))
                 },
                 exit = when {
                     motion.disableAnimations || motion.isExtremeLowEnd -> ExitTransition.None
-                    motion.isReduced -> fadeOut(motion.fastTween(100))
+                    motion.isReduced -> fadeOut(motion.fastTween(110))
                     else -> slideOutVertically(
-                        animationSpec = motion.spatialSpring(),
-                        targetOffsetY = { it / 2 }
-                    ) + fadeOut(motion.fastTween(160))
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = 440f
+                        ),
+                        targetOffsetY = { (it * 0.46f).toInt() }
+                    ) + scaleOut(
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = 440f
+                        ),
+                        targetScale = 0.88f,
+                        transformOrigin = TransformOrigin(0.5f, 1.0f)
+                    ) + fadeOut(tween(160, easing = FastOutLinearInEasing))
                 }
             ) {
                 val eqState by vm.equalizerState.collectAsStateWithLifecycle()
@@ -948,13 +1010,16 @@ internal fun VelvetWaveNavChromeScaffold(
     onTogglePlayPause: () -> Unit = {},
     onSkipNext: () -> Unit = {},
     onSkipPrevious: () -> Unit = {},
+    onSeekTo: (Long) -> Unit = {},
     onToggleQueuePane: () -> Unit = {},
     onJumpToQueueIndex: (Int) -> Unit = {},
     progressFlow: StateFlow<PlaybackProgress>? = null,
     miniPlayerSwipeSkip: Boolean = true,
+    modifier: Modifier = Modifier,
     content: @Composable (HomeWidthBand, androidx.compose.ui.unit.Dp) -> Unit
 ) {
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    val motion = LocalVelvetMotion.current
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val widthBand = HomeWidthBand.fromWidthDp(maxWidth.value.toInt())
         val chromeMode = when (navigationLayoutPref) {
             NavigationLayoutPref.COMPACT_BAR -> NavChromeMode.BOTTOM_BAR
@@ -975,7 +1040,43 @@ internal fun VelvetWaveNavChromeScaffold(
             bottomBar = {
                 if (chromeMode == NavChromeMode.BOTTOM_BAR && !showNowPlaying) {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        if (playbackState.currentTrack != null && selectedRouteKey != "settings") {
+                        AnimatedVisibility(
+                            visible = playbackState.currentTrack != null && selectedRouteKey != "settings",
+                            enter = when {
+                                motion.disableAnimations || motion.isExtremeLowEnd -> EnterTransition.None
+                                motion.isReduced -> fadeIn(motion.fastTween(120))
+                                else -> slideInVertically(
+                                    animationSpec = spring(
+                                        dampingRatio = 0.84f,
+                                        stiffness = 420f
+                                    ),
+                                    initialOffsetY = { it / 2 }
+                                ) + scaleIn(
+                                    animationSpec = spring(
+                                        dampingRatio = 0.84f,
+                                        stiffness = 420f
+                                    ),
+                                    initialScale = 0.92f
+                                ) + fadeIn(tween(200, easing = FastOutSlowInEasing))
+                            },
+                            exit = when {
+                                motion.disableAnimations || motion.isExtremeLowEnd -> ExitTransition.None
+                                motion.isReduced -> fadeOut(motion.fastTween(90))
+                                else -> slideOutVertically(
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                        stiffness = 480f
+                                    ),
+                                    targetOffsetY = { it }
+                                ) + scaleOut(
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                        stiffness = 480f
+                                    ),
+                                    targetScale = 0.92f
+                                ) + fadeOut(tween(120, easing = FastOutLinearInEasing))
+                            }
+                        ) {
                             MiniPlayerBar(
                                 playbackState = playbackState,
                                 onExpand = onExpandNowPlaying,
@@ -984,7 +1085,8 @@ internal fun VelvetWaveNavChromeScaffold(
                                 onSkipPrevious = onSkipPrevious,
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                                 progressFlow = progressFlow,
-                                swipeToSkipEnabled = miniPlayerSwipeSkip
+                                swipeToSkipEnabled = miniPlayerSwipeSkip,
+                                onSeekTo = onSeekTo
                             )
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f))
@@ -1148,20 +1250,45 @@ internal fun VelvetWaveNavChromeScaffold(
                     val floatingBarPadding = if (showFloatingMiniPlayer) 88.dp else 0.dp
                     content(widthBand, floatingBarPadding)
 
-                    if (showFloatingMiniPlayer) {
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = showFloatingMiniPlayer,
+                        enter = when {
+                            motion.disableAnimations || motion.isExtremeLowEnd -> EnterTransition.None
+                            motion.isReduced -> fadeIn(motion.fastTween(120))
+                            else -> slideInVertically(
+                                animationSpec = spring(dampingRatio = 0.84f, stiffness = 420f),
+                                initialOffsetY = { it / 2 }
+                            ) + scaleIn(
+                                animationSpec = spring(dampingRatio = 0.84f, stiffness = 420f),
+                                initialScale = 0.92f
+                            ) + fadeIn(tween(200, easing = FastOutSlowInEasing))
+                        },
+                        exit = when {
+                            motion.disableAnimations || motion.isExtremeLowEnd -> ExitTransition.None
+                            motion.isReduced -> fadeOut(motion.fastTween(90))
+                            else -> slideOutVertically(
+                                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 480f),
+                                targetOffsetY = { it }
+                            ) + scaleOut(
+                                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 480f),
+                                targetScale = 0.92f
+                            ) + fadeOut(tween(120, easing = FastOutLinearInEasing))
+                        },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .widthIn(max = 560.dp)
+                            .padding(horizontal = 24.dp, vertical = 16.dp)
+                            .windowInsetsPadding(WindowInsets.navigationBars)
+                    ) {
                         MiniPlayerBar(
                             playbackState = playbackState,
                             onExpand = onExpandNowPlaying,
                             onTogglePlayPause = onTogglePlayPause,
                             onSkipNext = onSkipNext,
                             onSkipPrevious = onSkipPrevious,
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .widthIn(max = 560.dp)
-                                .padding(horizontal = 24.dp, vertical = 16.dp)
-                                .windowInsetsPadding(WindowInsets.navigationBars),
                             progressFlow = progressFlow,
-                            swipeToSkipEnabled = miniPlayerSwipeSkip
+                            swipeToSkipEnabled = miniPlayerSwipeSkip,
+                            onSeekTo = onSeekTo
                         )
                     }
                 }

@@ -1,5 +1,6 @@
 package com.example.domain
 
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.IntentCompat
@@ -69,6 +70,7 @@ object IncomingAudioIntentParser {
         return candidateUri
     }
 
+    @SuppressLint("SdCardPath")
     private fun isBlockedFilePath(rawPath: String): Boolean {
         if (rawPath.isEmpty()) return true
         val normalized = rawPath.replace('\\', '/')

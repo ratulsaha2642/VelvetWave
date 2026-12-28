@@ -8,11 +8,15 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -81,6 +85,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
@@ -103,6 +108,9 @@ import com.example.domain.AudioCodecCatalog
 import com.example.settings.LyricsTextAlignment
 import com.example.ui.components.AlbumArtwork
 import com.example.ui.components.FormatBadgePill
+import com.example.ui.components.VelvetConnectedButtonGroup
+import com.example.ui.components.VelvetExpressiveOutlinedButton
+import com.example.ui.components.VelvetTimeDurationPickerDialog
 import com.example.ui.components.formatDuration
 import com.example.ui.theme.LocalAlbumPalette
 import com.example.ui.theme.velvetSliderColors
@@ -202,6 +210,7 @@ fun NowPlayingSheet(
     var showSignalPathDialog by remember { mutableStateOf(false) }
     var showAudioControlsDialog by remember { mutableStateOf(false) }
     var showSleepDialog by remember { mutableStateOf(false) }
+    var showCustomSleepPicker by remember { mutableStateOf(false) }
     var showTrackMenuSheet by remember { mutableStateOf(false) }
     var showEditLyricsDialog by remember { mutableStateOf(false) }
     var showLyricsSearchSheet by remember { mutableStateOf(false) }
@@ -210,6 +219,7 @@ fun NowPlayingSheet(
 
     BackHandler {
         when {
+            showCustomSleepPicker -> showCustomSleepPicker = false
             showLyricsSearchSheet -> showLyricsSearchSheet = false
             showFullscreenArtwork -> showFullscreenArtwork = false
             showFullscreenLyrics -> showFullscreenLyrics = false
@@ -253,9 +263,31 @@ fun NowPlayingSheet(
             ).value
         }
         val midBackdrop = lerp(topBackdrop, MaterialTheme.colorScheme.background, 0.52f)
+
+        var collapseDragY by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+        val animatedDragY = if (lightweightMotion) {
+            collapseDragY
+        } else {
+            animateFloatAsState(
+                targetValue = collapseDragY,
+                animationSpec = motion.spatialSpring(),
+                label = "npCollapseDrag"
+            ).value
+        }
+        val dragFraction = (animatedDragY / 600f).coerceIn(0f, 1f)
+        val dragScale = if (lightweightMotion) 1f else 1f - dragFraction * 0.08f
+        val dragCorner = if (lightweightMotion) 0.dp else (dragFraction * 36f).dp
+
         Surface(
             color = MaterialTheme.colorScheme.background,
-            modifier = modifier.fillMaxSize()
+            shape = RoundedCornerShape(dragCorner),
+            modifier = modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    translationY = animatedDragY.coerceAtLeast(0f)
+                    scaleX = dragScale
+                    scaleY = dragScale
+                }
         ) {
             Box(
                 modifier = Modifier
@@ -280,43 +312,78 @@ fun NowPlayingSheet(
                             .padding(horizontal = if (isWide) spacing.xl else spacing.lg)
                     ) {
                     if (!showFullscreenLyrics) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 8.dp)
+                                .draggable(
+                                    enabled = !isWide,
+                                    orientation = Orientation.Vertical,
+                                    state = rememberDraggableState { delta ->
+                                        collapseDragY = (collapseDragY + delta).coerceIn(0f, 480f)
+                                    },
+                                    onDragStopped = { velocity ->
+                                        if (collapseDragY > 150f || velocity > 900f) {
+                                            collapseDragY = 0f
+                                            onDismiss()
+                                        } else {
+                                            collapseDragY = 0f
+                                        }
+                                    }
+                                )
                         ) {
-                            IconButton(
-                                onClick = onDismiss,
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.62f))
-                                    .testTag("now_playing_collapse_button")
-                            ) {
-                                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Collapse")
-                            }
-
                             if (!isWide) {
-                                ExpressivePillTabBar(
-                                    tabs = NowPlayingSubView.entries,
-                                    selectedTab = subView,
-                                    labelOf = { it.label },
-                                    tagOf = { "np_tab_${it.name.lowercase()}" },
-                                    onSelect = { subView = it }
+                                Box(
+                                    modifier = Modifier
+                                        .padding(top = 8.dp, bottom = 2.dp)
+                                        .width(36.dp)
+                                        .height(4.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.36f))
                                 )
                             }
-
-                            IconButton(
-                                onClick = onOpenEqualizer,
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
                                 modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.62f))
-                                    .testTag("now_playing_eq_button")
+                                    .fillMaxWidth()
+                                    .padding(vertical = 6.dp)
                             ) {
-                                Icon(Icons.Filled.Tune, contentDescription = "Equalizer")
+                                IconButton(
+                                    onClick = onDismiss,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.62f))
+                                        .testTag("now_playing_collapse_button")
+                                ) {
+                                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Collapse")
+                                }
+
+                                if (!isWide) {
+                                    ExpressivePillTabBar(
+                                        tabs = NowPlayingSubView.entries,
+                                        selectedTab = subView,
+                                        labelOf = { it.label },
+                                        tagOf = { "np_tab_${it.name.lowercase()}" },
+                                        onSelect = { subView = it },
+                                        equalWidth = true,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(horizontal = 8.dp)
+                                    )
+                                }
+
+                                IconButton(
+                                    onClick = onOpenEqualizer,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.62f))
+                                        .testTag("now_playing_eq_button")
+                                ) {
+                                    Icon(Icons.Filled.Tune, contentDescription = "Equalizer")
+                                }
                             }
                         }
                     }
@@ -1052,6 +1119,14 @@ fun NowPlayingSheet(
                         )
                     }
                 }
+                VelvetExpressiveOutlinedButton(
+                    onClick = { showCustomSleepPicker = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("sleep_custom_time_button")
+                ) {
+                    Text("Custom Time (HH:MM)")
+                }
                 FilledTonalButton(
                     onClick = {
                         onSetSleepEndOfTrack(true)
@@ -1344,6 +1419,20 @@ fun NowPlayingSheet(
             }
         )
     }
+
+    if (showCustomSleepPicker) {
+        VelvetTimeDurationPickerDialog(
+            title = "Custom Sleep Timer",
+            initialHours = 0,
+            initialMinutes = 45,
+            onDismiss = { showCustomSleepPicker = false },
+            onConfirmMinutes = { totalMinutes ->
+                onSetSleepTimerMinutes(totalMinutes)
+                showCustomSleepPicker = false
+                showSleepDialog = false
+            }
+        )
+    }
 }
 
 @Composable
@@ -1356,55 +1445,14 @@ private fun <T> ExpressivePillTabBar(
     equalWidth: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.56f),
+    val options = remember(tabs) { tabs.map { it to labelOf(it) } }
+    VelvetConnectedButtonGroup(
+        options = options,
+        selected = selectedTab,
+        onSelect = onSelect,
+        tagOf = tagOf,
         modifier = modifier
-    ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(4.dp)
-        ) {
-            tabs.forEach { tab ->
-                val isSelected = tab == selectedTab
-                val motion = LocalVelvetMotion.current
-                val containerColor = if (motion.isReduced || motion.isLowEndDevice || motion.disableAnimations) {
-                    if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
-                } else {
-                    animateColorAsState(
-                        targetValue = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                        animationSpec = motion.fastTween(160),
-                        label = "npPillTabBg"
-                    ).value
-                }
-                val contentColor = if (isSelected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                }
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = (if (equalWidth) Modifier.weight(1f) else Modifier)
-                        .minimumInteractiveComponentSize()
-                        .clip(CircleShape)
-                        .background(containerColor)
-                        .semantics { selected = isSelected }
-                        .clickable(role = Role.Tab) { onSelect(tab) }
-                        .padding(horizontal = 14.dp, vertical = 9.dp)
-                        .testTag(tagOf(tab))
-                ) {
-                    Text(
-                        text = labelOf(tab),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = contentColor,
-                        maxLines = 1
-                    )
-                }
-            }
-        }
-    }
+    )
 }
 
 @Composable

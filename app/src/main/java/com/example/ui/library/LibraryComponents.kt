@@ -65,7 +65,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
@@ -106,6 +105,7 @@ import com.example.library.SongsLayoutMode
 import com.example.ui.components.AlbumArtwork
 import com.example.ui.components.FormatBadgePill
 import com.example.ui.components.LosslessSpecText
+import com.example.ui.components.VelvetIndeterminateWavyProgress
 import com.example.ui.components.formatDuration
 import com.example.ui.theme.LocalVelvetMotion
 import java.text.DateFormat
@@ -887,7 +887,7 @@ fun LibraryScanningBanner(
                 color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(Modifier.height(6.dp))
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            VelvetIndeterminateWavyProgress(modifier = Modifier.fillMaxWidth())
         }
     }
 }

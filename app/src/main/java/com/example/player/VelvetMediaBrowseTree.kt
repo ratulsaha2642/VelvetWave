@@ -1,6 +1,7 @@
 package com.example.player
 
 import android.net.Uri
+import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import com.example.data.local.TrackEntity
@@ -236,7 +237,7 @@ object VelvetMediaBrowseTree {
         return if (clean.startsWith("content://") || clean.startsWith("file://") ||
             clean.startsWith("android.resource://")
         ) {
-            runCatching { Uri.parse(clean) }.getOrNull()
+            runCatching { clean.toUri() }.getOrNull()
         } else null
     }
 }

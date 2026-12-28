@@ -39,7 +39,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -96,6 +95,7 @@ import com.example.ui.components.formatDuration
 import com.example.ui.theme.velvetSliderColors
 import com.example.ui.theme.velvetSwitchColors
 import com.example.ui.theme.LocalVelvetSpacing
+import com.example.ui.components.VelvetWavyLinearProgress
 import com.example.ui.theme.VelvetShapes
 import com.example.ui.theme.withTabularNumerals
 
@@ -861,12 +861,11 @@ fun MusicDnaDetailSheet(
             dna.weekdayMinutes.forEach { (day, mins) ->
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
                     Text(day, style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(38.dp))
-                    LinearProgressIndicator(
+                    VelvetWavyLinearProgress(
                         progress = { (mins.toFloat() / maxMin).coerceIn(0f, 1f) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(6.dp)
-                            .clip(VelvetShapes.pill)
+                        isPlaying = false,
+                        height = 6.dp,
+                        modifier = Modifier.weight(1f)
                     )
                     Spacer(Modifier.width(8.dp))
                     Text("${mins}m", style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(34.dp))

@@ -87,8 +87,8 @@
     <string name="notification_grant_permission">Allow Playback Notifications</string>
 
     <string name="widget_playback_name">VelvetWave Player</string>
-    <string name="widget_playback_description">Adaptive VelvetWave player widget with artwork and controls</string>
-    <string name="widget_cassette_description">Resizeable Material 3 music player with dynamic artwork colors and playback controls</string>
+    <string name="widget_player_description">Resizeable Material 3 music player with dynamic artwork colors and playback controls</string>
+    <string name="widget_time_zero" translatable="false">00:00</string>
     <string name="widget_idle_title">VelvetWave</string>
     <string name="widget_idle_subtitle">Tap to pick a local track</string>
     <string name="widget_cd_artwork">Album artwork</string>
@@ -98,9 +98,11 @@
     <string name="widget_cd_favorite">Toggle favorite</string>
     <string name="widget_cd_more">Open player</string>
 
-    <string name="cassette_cd_seek_slider">Playback progress</string>
-    <string name="cassette_cd_shuffle_off">Shuffle off</string>
-    <string name="cassette_cd_repeat_off">Repeat off</string>
+    <string name="widget_cd_seek_slider">Playback progress</string>
+    <string name="widget_cd_seek_back">Seek back 10 seconds</string>
+    <string name="widget_cd_seek_forward">Seek forward 10 seconds</string>
+    <string name="widget_cd_shuffle_off">Shuffle off</string>
+    <string name="widget_cd_repeat_off">Repeat off</string>
 
     <string name="updates_section_title">App Updates</string>
     <string name="updates_check_title">Check for updates</string>

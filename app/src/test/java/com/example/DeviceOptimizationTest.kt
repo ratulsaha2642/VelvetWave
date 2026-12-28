@@ -28,7 +28,7 @@ import com.example.ui.screens.DiscoverScreen
 import com.example.ui.screens.NowPlayingSheet
 import com.example.ui.theme.LocalVelvetMotion
 import com.example.ui.theme.VelvetWaveTheme
-import com.example.widget.VelvetCassetteWidgetProvider
+import com.example.widget.VelvetPlayerWidgetProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -428,7 +428,7 @@ class DeviceOptimizationTest {
             assertEquals("file:///tmp/art_101.jpg", updated[t1.id]?.artworkKey)
             assertEquals("file:///tmp/art_102.jpg", updated[t2.id]?.artworkKey)
 
-            VelvetCassetteWidgetProvider.clearMemoryCaches()
+            VelvetPlayerWidgetProvider.clearMemoryCaches()
         } finally {
             db.close()
         }

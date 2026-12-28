@@ -1,7 +1,7 @@
 package com.example.player
 
 import android.content.Context
-import android.net.Uri
+import androidx.core.net.toUri
 import com.example.data.local.TrackEntity
 import java.io.BufferedInputStream
 import java.io.InputStream
@@ -131,7 +131,7 @@ object ReplayGainScanner {
     fun scanUri(context: Context, audioUriString: String): ReplayGainInfo? {
         if (audioUriString.isBlank() || audioUriString.startsWith("rawresource://")) return null
         return runCatching {
-            val uri = Uri.parse(audioUriString)
+            val uri = audioUriString.toUri()
             val stream: InputStream = when (uri.scheme?.lowercase()) {
                 "file" -> {
                     val path = uri.path ?: return@runCatching null

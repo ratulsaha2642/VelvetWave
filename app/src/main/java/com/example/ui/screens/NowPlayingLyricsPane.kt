@@ -47,7 +47,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -62,8 +61,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -84,6 +83,7 @@ import com.example.lyrics.LyricsParser
 import com.example.lyrics.LyricsSyncEngine
 import com.example.lyrics.RichLyricLine
 import com.example.settings.LyricsTextAlignment
+import com.example.ui.components.VelvetLoadingIndicator
 import com.example.ui.components.VelvetSearchField
 import com.example.ui.components.formatDuration
 import com.example.ui.theme.LocalVelvetMotion
@@ -331,11 +331,10 @@ internal fun SyncedLyricsPane(
                             .padding(horizontal = 24.dp)
                             .testTag("lyrics_loading_state")
                     ) {
-                        LinearProgressIndicator(
-                            modifier = Modifier
-                                .fillMaxWidth(0.6f)
-                                .height(4.dp)
-                                .clip(CircleShape)
+                        VelvetLoadingIndicator(
+                            contained = true,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(48.dp)
                         )
                         Spacer(Modifier.height(14.dp))
                         Text(
@@ -554,11 +553,13 @@ private fun LyricsLinesList(
 
     LaunchedEffect(activeIndex, isSearching, synchronizedScrolling, effectiveSynced, richLines.size) {
         if (synchronizedScrolling && effectiveSynced && activeIndex >= 0 && richLines.isNotEmpty() && !isSearching) {
-            val targetIdx = (activeIndex - 1).coerceIn(0, (richLines.size - 1).coerceAtLeast(0))
+            val targetIdx = activeIndex.coerceIn(0, (richLines.size - 1).coerceAtLeast(0))
+            val viewportHeight = listState.layoutInfo.viewportSize.height
+            val centerOffsetPx = if (viewportHeight > 0) -(viewportHeight / 3) else 0
             if (motion.isReduced || motion.isLowEndDevice) {
-                listState.scrollToItem(targetIdx)
+                listState.scrollToItem(targetIdx, scrollOffset = centerOffsetPx)
             } else {
-                listState.animateScrollToItem(targetIdx)
+                listState.animateScrollToItem(targetIdx, scrollOffset = centerOffsetPx)
             }
         }
     }
@@ -580,28 +581,66 @@ private fun LyricsLinesList(
         ) { index, line ->
             val isActive = highlightCurrentLyric && effectiveSynced && !isSearching && index == activeIndex
             val isPast = effectiveSynced && !isSearching && activeIndex >= 0 && index < activeIndex
-            val scale = if (motion.isReduced || motion.isLowEndDevice || !effectiveSynced) {
+            val animateLyrics = !motion.isReduced && !motion.isLowEndDevice && !motion.disableAnimations && effectiveSynced
+            val scale = if (!animateLyrics) {
                 1.0f
             } else {
                 animateFloatAsState(
-                    targetValue = if (isActive) 1.02f else 0.985f,
+                    targetValue = if (isActive) 1.025f else 0.98f,
                     animationSpec = motion.spatialSpring(),
                     label = "lyricScale"
+                ).value
+            }
+            val lineAlpha = if (!animateLyrics) {
+                1.0f
+            } else {
+                animateFloatAsState(
+                    targetValue = when {
+                        !effectiveSynced || isSearching -> 1.0f
+                        isActive -> 1.0f
+                        isPast -> 0.58f
+                        else -> 0.78f
+                    },
+                    animationSpec = motion.fastTween(260),
+                    label = "lyricAlpha"
                 ).value
             }
             val targetTextColor = when {
                 !effectiveSynced -> MaterialTheme.colorScheme.onBackground.copy(alpha = 0.92f)
                 isActive -> MaterialTheme.colorScheme.onBackground
-                isPast -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.48f)
-                else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+                isPast -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.52f)
+                else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.76f)
             }
-            val textColor = if (motion.isReduced || motion.isLowEndDevice) {
+            val textColor = if (!animateLyrics) {
                 targetTextColor
             } else {
                 animateColorAsState(
                     targetValue = targetTextColor,
-                    animationSpec = motion.fastTween(180),
+                    animationSpec = motion.fastTween(240),
                     label = "lyricColor"
+                ).value
+            }
+            val targetBgColor = if (isActive) {
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+            } else {
+                Color.Transparent
+            }
+            val bgColor = if (!animateLyrics) {
+                targetBgColor
+            } else {
+                animateColorAsState(
+                    targetValue = targetBgColor,
+                    animationSpec = motion.fastTween(260),
+                    label = "lyricBgColor"
+                ).value
+            }
+            val translationAlpha = if (!animateLyrics) {
+                if (isActive) 0.92f else 0.65f
+            } else {
+                animateFloatAsState(
+                    targetValue = if (isActive) 0.92f else 0.62f,
+                    animationSpec = motion.fastTween(220),
+                    label = "lyricTranslationAlpha"
                 ).value
             }
 
@@ -648,12 +687,13 @@ private fun LyricsLinesList(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .scale(scale)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = lineAlpha
+                    }
                     .clip(VelvetShapes.card)
-                    .background(
-                        if (isActive) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
-                        else Color.Transparent
-                    )
+                    .background(bgColor)
                     .clickable(enabled = effectiveSynced) { onSeekToLine(entityBridge) }
                     .padding(horizontal = 16.dp, vertical = if (isFullscreen) 12.dp else 10.dp)
                     .testTag("lyric_line_$index")
@@ -690,9 +730,7 @@ private fun LyricsLinesList(
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontSize = (lyricFontSizeSp - 5).coerceAtLeast(13).sp
                             ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                                alpha = if (isActive) 0.92f else 0.65f
-                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = translationAlpha),
                             modifier = Modifier.fillMaxWidth()
                         )
                     }

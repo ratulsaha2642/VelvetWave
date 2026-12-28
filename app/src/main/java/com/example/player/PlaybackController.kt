@@ -21,7 +21,7 @@ import com.example.data.model.RepeatModeState
 import com.example.domain.DevicePerformanceManager
 import com.example.domain.DevicePerformanceProfile
 import com.example.settings.ReplayGainMode
-import com.example.widget.VelvetCassetteWidgetProvider
+import com.example.widget.VelvetPlayerWidgetProvider
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -399,7 +399,7 @@ class PlaybackController(
                         shuffleEnabled = s.shuffleEnabled,
                         repeatMode = s.repeatMode,
                         progressBucket = if (s.durationMs > 0L) {
-                            ((s.positionMs.coerceIn(0L, s.durationMs) * 20L) / s.durationMs).toInt()
+                            (s.positionMs.coerceIn(0L, s.durationMs) / 1000L).toInt()
                         } else {
                             0
                         }
@@ -407,7 +407,15 @@ class PlaybackController(
                 }
                 .distinctUntilChanged()
                 .collect {
-                    VelvetCassetteWidgetProvider.requestUpdate(context, _state.value)
+                    val liveProg = _progress.value
+                    val liveState = _state.value
+                    VelvetPlayerWidgetProvider.requestUpdate(
+                        context,
+                        liveState.copy(
+                            positionMs = liveProg.positionMs,
+                            durationMs = liveProg.durationMs.coerceAtLeast(liveState.durationMs)
+                        )
+                    )
                 }
         }
     }
@@ -482,11 +490,28 @@ class PlaybackController(
     private fun attachListener(mc: MediaController) {
         mc.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                _state.update { it.copy(isPlaying = isPlaying) }
-                if (isPlaying && uiVisible) {
+                val syncedPos = runCatching { mc.currentPosition.coerceAtLeast(0L) }.getOrNull()
+                val syncedDur = runCatching { mc.duration.takeIf { it > 0L } }.getOrNull()
+                if (syncedPos != null || syncedDur != null) {
+                    _progress.update {
+                        it.copy(
+                            positionMs = syncedPos ?: it.positionMs,
+                            durationMs = syncedDur ?: it.durationMs
+                        )
+                    }
+                }
+                _state.update {
+                    it.copy(
+                        isPlaying = isPlaying,
+                        positionMs = syncedPos ?: it.positionMs,
+                        durationMs = syncedDur ?: it.durationMs
+                    )
+                }
+                if (isPlaying && (uiVisible || VelvetPlayerWidgetProvider.mightHaveWidgets())) {
                     startPositionTicker()
                 } else {
                     positionTickerJob?.cancel()
+                    positionTickerJob = null
                     persistCurrentPosition()
                 }
             }
@@ -805,6 +830,12 @@ class PlaybackController(
         _state.update { it.copy(positionMs = clamped) }
         withController { mc ->
             runCatching { mc.seekTo(clamped) }
+        }
+        if (VelvetPlayerWidgetProvider.mightHaveWidgets()) {
+            VelvetPlayerWidgetProvider.requestUpdate(
+                context,
+                _state.value.copy(positionMs = clamped, durationMs = duration)
+            )
         }
     }
 
@@ -1451,6 +1482,7 @@ class PlaybackController(
         positionTickerJob = scope.launch {
             var cachedDurationMediaId: String? = null
             var cachedDurationMs = 0L
+            var lastWidgetPushWallMs = 0L
             while (isActive) {
                 val mc = controller
                 val isPlaying = mc != null && runCatching { mc.isPlaying }.getOrDefault(false)
@@ -1462,29 +1494,37 @@ class PlaybackController(
                     if (a != null && b != null && pos >= b) {
                         runCatching { mc.seekTo(a) }
                     }
-                    if (uiVisible) {
-                        val curProgress = _progress.value
-                        val curId = curState.currentTrack?.id
-                        if (curId != cachedDurationMediaId || cachedDurationMs <= 0L) {
-                            val queried = runCatching { mc.duration }.getOrDefault(0L)
-                            cachedDurationMediaId = curId
-                            cachedDurationMs = queried.takeIf { it > 0L }
-                                ?: curProgress.durationMs.takeIf { it > 0L }
-                                ?: curState.durationMs
-                        }
-                        val dur = cachedDurationMs.takeIf { it > 0L }
+                    val curProgress = _progress.value
+                    val curId = curState.currentTrack?.id
+                    if (curId != cachedDurationMediaId || cachedDurationMs <= 0L) {
+                        val queried = runCatching { mc.duration }.getOrDefault(0L)
+                        cachedDurationMediaId = curId
+                        cachedDurationMs = queried.takeIf { it > 0L }
                             ?: curProgress.durationMs.takeIf { it > 0L }
                             ?: curState.durationMs
-                        if (pos != curProgress.positionMs || dur != curProgress.durationMs) {
-                            _progress.update { it.copy(positionMs = pos, durationMs = dur) }
-                        }
+                    }
+                    val dur = cachedDurationMs.takeIf { it > 0L }
+                        ?: curProgress.durationMs.takeIf { it > 0L }
+                        ?: curState.durationMs
+                    if (uiVisible && (pos != curProgress.positionMs || dur != curProgress.durationMs)) {
+                        _progress.update { it.copy(positionMs = pos, durationMs = dur) }
                     }
                     val nowWall = System.currentTimeMillis()
+                    if (VelvetPlayerWidgetProvider.mightHaveWidgets() && curState.currentTrack != null && dur > 0L) {
+                        val widgetIntervalMs = if (ecoModeEnabled || performanceProfile.isExtremeLow) 2_000L else 1_000L
+                        if (lastWidgetPushWallMs == 0L || nowWall - lastWidgetPushWallMs >= widgetIntervalMs) {
+                            lastWidgetPushWallMs = nowWall
+                            VelvetPlayerWidgetProvider.requestProgressUpdate(
+                                context,
+                                curState.copy(positionMs = pos, durationMs = dur)
+                            )
+                        }
+                    }
                     val persistIntervalMs = if (performanceProfile.isLowEnd) 20_000L else 10_000L
                     if (lastPositionPersistWallMs == 0L || nowWall - lastPositionPersistWallMs >= persistIntervalMs) {
                         persistCurrentPosition(nowWall)
                     }
-                    val deltaMs = if (lastTickWallMs > 0L) (nowWall - lastTickWallMs).coerceIn(0L, 1_500L) else 0L
+                    val deltaMs = if (lastTickWallMs > 0L) (nowWall - lastTickWallMs).coerceIn(0L, 4_000L) else 0L
                     lastTickWallMs = nowWall
                     val current = _state.value.currentTrack
                     if (current != null) {
@@ -1496,7 +1536,7 @@ class PlaybackController(
                         if (lastRecordedPlayId != current.id &&
                             PlayThresholdPolicy.shouldCountAsPlay(
                                 activePlayAccumulatedMs,
-                                _progress.value.durationMs.coerceAtLeast(current.durationMs)
+                                dur.coerceAtLeast(current.durationMs)
                             )
                         ) {
                             lastRecordedPlayId = current.id
@@ -1507,10 +1547,11 @@ class PlaybackController(
                     lastTickWallMs = 0L
                     break
                 }
-                val intervalMs = if (ecoModeEnabled) {
-                    performanceProfile.ecoPositionTickerIntervalMs
-                } else {
-                    performanceProfile.positionTickerIntervalMs
+                val intervalMs = when {
+                    !uiVisible && VelvetPlayerWidgetProvider.mightHaveWidgets() ->
+                        if (ecoModeEnabled || performanceProfile.isExtremeLow) 2_000L else 1_000L
+                    ecoModeEnabled -> performanceProfile.ecoPositionTickerIntervalMs
+                    else -> performanceProfile.positionTickerIntervalMs
                 }
                 delay(intervalMs)
             }
@@ -1529,8 +1570,10 @@ class PlaybackController(
 
     fun onUiDetached() {
         uiVisible = false
-        positionTickerJob?.cancel()
-        positionTickerJob = null
+        if (!(_state.value.isPlaying && VelvetPlayerWidgetProvider.mightHaveWidgets())) {
+            positionTickerJob?.cancel()
+            positionTickerJob = null
+        }
         persistCurrentPosition()
     }
 

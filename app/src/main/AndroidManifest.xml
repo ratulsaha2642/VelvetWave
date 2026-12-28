@@ -82,7 +82,7 @@
         </service>
 
         <receiver
-            android:name=".widget.VelvetCassetteWidgetProvider"
+            android:name=".widget.VelvetPlayerWidgetProvider"
             android:exported="true"
             android:label="@string/widget_playback_name">
             <intent-filter>
@@ -90,7 +90,7 @@
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/velvet_cassette_widget_info" />
+                android:resource="@xml/velvet_player_widget_info" />
         </receiver>
 
         <provider

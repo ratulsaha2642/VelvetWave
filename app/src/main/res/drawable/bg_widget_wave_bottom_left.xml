@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="124dp"
+    android:height="76dp"
+    android:viewportWidth="124"
+    android:viewportHeight="76">
+    <!-- Exact 28dp bottom-left corner arc matching card surface/stroke -->
+    <path
+        android:fillColor="@color/player_widget_wave_bottom_back"
+        android:pathData="M0,0 L0,48 A28,28 0 0,0 28,76 L124,76 C84,54 56,22 0,0 Z" />
+</vector>

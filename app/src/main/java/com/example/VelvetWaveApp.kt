@@ -18,7 +18,7 @@ import com.example.player.AudioEffectsManager
 import com.example.player.HapticEngine
 import com.example.player.PlaybackController
 import com.example.settings.CrashSafetyGuard
-import com.example.widget.VelvetCassetteWidgetProvider
+import com.example.widget.VelvetPlayerWidgetProvider
 import java.io.File
 
 class VelvetWaveApp : Application(), ImageLoaderFactory {
@@ -102,7 +102,7 @@ class VelvetWaveApp : Application(), ImageLoaderFactory {
             level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
         if (shouldClearCaches) {
             runCatching { appImageLoader?.memoryCache?.clear() }
-            runCatching { VelvetCassetteWidgetProvider.clearMemoryCaches() }
+            runCatching { VelvetPlayerWidgetProvider.clearMemoryCaches() }
         }
     }
 
@@ -113,7 +113,7 @@ class VelvetWaveApp : Application(), ImageLoaderFactory {
             runCatching { lyricsDiscoveryEngine.cacheStore.clearMemory() }
         }
         runCatching { appImageLoader?.memoryCache?.clear() }
-        runCatching { VelvetCassetteWidgetProvider.clearMemoryCaches() }
+        runCatching { VelvetPlayerWidgetProvider.clearMemoryCaches() }
     }
 }
 

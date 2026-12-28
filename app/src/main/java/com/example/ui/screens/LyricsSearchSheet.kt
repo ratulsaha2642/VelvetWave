@@ -28,7 +28,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -51,6 +50,7 @@ import com.example.data.local.TrackEntity
 import com.example.lyrics.LyricsCandidate
 import com.example.lyrics.LyricsMatchConfidence
 import com.example.ui.components.VelvetBottomSheetHeader
+import com.example.ui.components.VelvetIndeterminateWavyProgress
 import com.example.ui.components.formatDuration
 import com.example.ui.theme.LocalVelvetSemanticColors
 import com.example.ui.theme.VelvetShapes
@@ -149,11 +149,8 @@ internal fun LyricsSearchSheet(
 
             if (isSearching) {
                 Spacer(Modifier.height(10.dp))
-                LinearProgressIndicator(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(3.dp)
-                        .clip(CircleShape)
+                VelvetIndeterminateWavyProgress(
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
 

@@ -21,6 +21,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.AudioFile
+import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -93,6 +98,8 @@ import com.example.ui.library.foldersCategoryItems
 import com.example.ui.library.genresCategoryItems
 import com.example.ui.library.playlistsCategoryItems
 import com.example.ui.library.songsCategoryItems
+import com.example.ui.components.VelvetFabMenu
+import com.example.ui.components.VelvetFabMenuAction
 import com.example.ui.library.unifiedSearchResultItems
 import com.example.ui.theme.LocalVelvetSpacing
 import com.example.ui.theme.VelvetShapes
@@ -219,6 +226,11 @@ fun LibraryScreen(
     var tracksForPlaylistPicker by remember { mutableStateOf<List<TrackEntity>>(emptyList()) }
     var tracksPendingRemoval by remember { mutableStateOf<List<TrackEntity>>(emptyList()) }
     var pendingPlaylistExport by remember { mutableStateOf<PlaylistWithItems?>(null) }
+    var fabMenuExpanded by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = fabMenuExpanded) {
+        fabMenuExpanded = false
+    }
 
     val albumSort = remember(userSettings.albumSortOptionName) {
         runCatching { AlbumSortOption.valueOf(userSettings.albumSortOptionName) }.getOrDefault(AlbumSortOption.TITLE_ASC)
@@ -799,6 +811,50 @@ fun LibraryScreen(
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
                             .padding(end = 6.dp, top = 12.dp, bottom = 24.dp + extraBottomPadding)
+                    )
+                }
+
+                if (!selectionMode) {
+                    val fabActions = remember(activeTab) {
+                        listOf(
+                            VelvetFabMenuAction(
+                                icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+                                label = "New Playlist",
+                                testTag = "fab_action_new_playlist",
+                                onClick = {
+                                    pendingPlaylistCreateTracks = emptyList()
+                                    showCreatePlaylistDialog = true
+                                }
+                            ),
+                            VelvetFabMenuAction(
+                                icon = Icons.Filled.AudioFile,
+                                label = "Import Audio",
+                                testTag = "fab_action_import_audio",
+                                onClick = { audioPicker.launch(AudioCodecCatalog.PICKER_MIME_TYPES) }
+                            ),
+                            VelvetFabMenuAction(
+                                icon = Icons.Filled.CreateNewFolder,
+                                label = "Import Folder",
+                                testTag = "fab_action_import_folder",
+                                onClick = { folderPicker.launch(null) }
+                            ),
+                            VelvetFabMenuAction(
+                                icon = Icons.Filled.Refresh,
+                                label = "Scan Audio",
+                                testTag = "fab_action_scan_audio",
+                                onClick = ::triggerScanOrPermission
+                            )
+                        )
+                    }
+                    VelvetFabMenu(
+                        actions = fabActions,
+                        expanded = fabMenuExpanded,
+                        onExpandedChange = { fabMenuExpanded = it },
+                        visible = !isEmptyLibrary && !isScanning,
+                        contentDescriptionText = "Library quick actions",
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(end = if (showScroller) 32.dp else 12.dp, bottom = 12.dp + extraBottomPadding)
                     )
                 }
             }

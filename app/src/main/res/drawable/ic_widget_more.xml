@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Material 3 Rounded Open-in-Full icon matching the Open Player action -->
+    <path
+        android:fillColor="@color/player_widget_control_ink"
+        android:pathData="M21,9.79V4c0,-0.55 -0.45,-1 -1,-1h-5.79c-0.89,0 -1.34,1.08 -0.71,1.71l2.09,2.09 -8.79,8.79 -2.09,-2.09C4.08,12.87 3,13.32 3,14.21V20c0,0.55 0.45,1 1,1h5.79c0.89,0 1.34,-1.08 0.71,-1.71l-2.09,-2.09 8.79,-8.79 2.09,2.09c0.63,0.63 1.71,0.18 1.71,-0.71z" />
+</vector>

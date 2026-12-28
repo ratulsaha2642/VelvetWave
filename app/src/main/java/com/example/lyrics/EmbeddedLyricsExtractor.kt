@@ -1,7 +1,7 @@
 package com.example.lyrics
 
 import android.content.Context
-import android.net.Uri
+import androidx.core.net.toUri
 import java.io.BufferedInputStream
 import java.io.EOFException
 import java.io.File
@@ -28,7 +28,7 @@ object EmbeddedLyricsExtractor {
 
     fun extractFromUri(context: Context, uriString: String): EmbeddedAudioTags {
         if (uriString.isBlank() || uriString.startsWith("rawresource://")) return EmbeddedAudioTags()
-        val uri = runCatching { Uri.parse(uriString) }.getOrNull() ?: return EmbeddedAudioTags()
+        val uri = runCatching { uriString.toUri() }.getOrNull() ?: return EmbeddedAudioTags()
         return runCatching {
             val stream = if (uri.scheme.equals("file", ignoreCase = true)) {
                 val path = uri.path ?: return@runCatching EmbeddedAudioTags()

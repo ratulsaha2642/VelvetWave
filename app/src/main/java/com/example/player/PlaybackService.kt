@@ -916,7 +916,7 @@ class PlaybackService : MediaLibraryService() {
         } catch (err: Throwable) {
             if (err is OutOfMemoryError) {
                 runCatching { com.example.domain.AlbumPaletteExtractor.clearCache() }
-                runCatching { com.example.widget.VelvetCassetteWidgetProvider.clearMemoryCaches() }
+                runCatching { com.example.widget.VelvetPlayerWidgetProvider.clearMemoryCaches() }
             }
             StorageAndDiagnosticsManager.logEvent(
                 DebugLogLevel.ERRORS,

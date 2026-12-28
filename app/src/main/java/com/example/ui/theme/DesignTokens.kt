@@ -105,9 +105,11 @@ object VelvetElevation {
 }
 
 /**
- * Official Material 3 Expressive motion language (spatial + effects) with automatic
- * reduced-motion, eco-mode, and low-end device fallbacks.
+ * Official Material 3 Expressive motion-physics system backed by [MotionScheme.expressive()]
+ * (fast/default/slow spatial springs + effects springs) with automatic reduced-motion,
+ * eco-mode, and low-end device fallbacks.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Immutable
 data class VelvetMotionState(
     val reduceMotion: Boolean = false,
@@ -118,50 +120,73 @@ data class VelvetMotionState(
 ) {
     val isReduced: Boolean get() = reduceMotion || disableAnimations || ecoMode || isLowEndDevice
 
+    private val expressiveScheme: androidx.compose.material3.MotionScheme
+        get() = androidx.compose.material3.MotionScheme.expressive()
+
+    private val standardScheme: androidx.compose.material3.MotionScheme
+        get() = androidx.compose.material3.MotionScheme.standard()
+
     fun <T> spatialFast(): FiniteAnimationSpec<T> = when {
         disableAnimations || isExtremeLowEnd -> snap()
-        isReduced -> tween(durationMillis = 100)
-        else -> spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMedium)
+        isReduced -> standardScheme.fastSpatialSpec()
+        else -> expressiveScheme.fastSpatialSpec()
     }
 
-    fun <T> spatialSpring(): FiniteAnimationSpec<T> {
-        return when {
-            disableAnimations || isExtremeLowEnd -> snap()
-            isReduced -> tween(durationMillis = 120)
-            else -> spring(
-                dampingRatio = 0.84f,
-                stiffness = Spring.StiffnessMediumLow
-            )
-        }
+    fun <T> spatialSpring(): FiniteAnimationSpec<T> = when {
+        disableAnimations || isExtremeLowEnd -> snap()
+        isReduced -> standardScheme.defaultSpatialSpec()
+        else -> expressiveScheme.defaultSpatialSpec()
     }
 
     fun <T> spatialSlow(): FiniteAnimationSpec<T> = when {
         disableAnimations || isExtremeLowEnd -> snap()
-        isReduced -> tween(durationMillis = 160)
-        else -> spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessLow)
+        isReduced -> standardScheme.slowSpatialSpec()
+        else -> expressiveScheme.slowSpatialSpec()
     }
 
-    fun <T> expressiveSpring(): FiniteAnimationSpec<T> {
-        return when {
-            disableAnimations || isExtremeLowEnd -> snap()
-            isReduced -> tween(durationMillis = 110)
-            else -> spring(
-                dampingRatio = Spring.DampingRatioLowBouncy,
-                stiffness = Spring.StiffnessMedium
-            )
-        }
+    fun <T> expressiveSpring(): FiniteAnimationSpec<T> = when {
+        disableAnimations || isExtremeLowEnd -> snap()
+        isReduced -> standardScheme.fastSpatialSpec()
+        else -> expressiveScheme.defaultSpatialSpec()
     }
 
-    fun <T> effectsFast(): FiniteAnimationSpec<T> = fastTween(durationMs = 150)
-    fun <T> effectsDefault(): FiniteAnimationSpec<T> = fastTween(durationMs = 220)
-    fun <T> effectsSlow(): FiniteAnimationSpec<T> = fastTween(durationMs = 320)
+    fun <T> effectsFast(): FiniteAnimationSpec<T> = when {
+        disableAnimations || isExtremeLowEnd -> snap()
+        isReduced -> tween(durationMillis = 90)
+        else -> expressiveScheme.fastEffectsSpec()
+    }
+
+    fun <T> effectsDefault(): FiniteAnimationSpec<T> = when {
+        disableAnimations || isExtremeLowEnd -> snap()
+        isReduced -> tween(durationMillis = 110)
+        else -> expressiveScheme.defaultEffectsSpec()
+    }
+
+    fun <T> effectsSlow(): FiniteAnimationSpec<T> = when {
+        disableAnimations || isExtremeLowEnd -> snap()
+        isReduced -> tween(durationMillis = 140)
+        else -> expressiveScheme.slowEffectsSpec()
+    }
 
     fun <T> fastTween(durationMs: Int = 180): FiniteAnimationSpec<T> {
         return when {
             disableAnimations || isExtremeLowEnd -> snap()
             isReduced -> tween(durationMillis = (durationMs / 2).coerceAtMost(90))
-            else -> tween(durationMillis = durationMs)
+            else -> expressiveScheme.fastEffectsSpec()
         }
+    }
+
+    fun activeMotionScheme(): androidx.compose.material3.MotionScheme = when {
+        disableAnimations || isExtremeLowEnd -> object : androidx.compose.material3.MotionScheme {
+            override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = snap()
+            override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = snap()
+            override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> = snap()
+            override fun <T> defaultEffectsSpec(): FiniteAnimationSpec<T> = snap()
+            override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> = snap()
+            override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> = snap()
+        }
+        isReduced -> standardScheme
+        else -> expressiveScheme
     }
 
     fun colorTransitionDurationMs(): Int = when {

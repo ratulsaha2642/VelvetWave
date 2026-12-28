@@ -1,6 +1,7 @@
 package com.example.lyrics
 
 import android.content.Context
+import androidx.core.net.toUri
 import com.example.data.local.LyricLineEntity
 import com.example.data.local.TrackEntity
 import kotlinx.coroutines.Dispatchers
@@ -20,7 +21,7 @@ class LyricsDiscoveryEngine(
 
     fun buildQuery(track: TrackEntity, isrcOverride: String? = null): LyricsQuery {
         val guessedFileName = runCatching {
-            android.net.Uri.parse(track.audioUri).lastPathSegment?.substringAfterLast('/')
+            track.audioUri.toUri().lastPathSegment?.substringAfterLast('/')
         }.getOrNull()
         return LyricsQuery(
             trackId = track.id,

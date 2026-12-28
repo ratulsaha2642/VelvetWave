@@ -3,6 +3,7 @@ package com.example.lyrics
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
+import androidx.core.net.toUri
 import java.io.File
 import java.nio.charset.Charset
 import java.util.Locale
@@ -34,7 +35,7 @@ class LocalLyricsRepository(private val context: Context) {
 
         // 1. Check same directory as file:// audio track
         if (options.searchMusicFolderForLyrics && query.audioUri.startsWith("file://", ignoreCase = true)) {
-            val audioFile = runCatching { Uri.parse(query.audioUri).path?.let(::File) }.getOrNull()
+            val audioFile = runCatching { query.audioUri.toUri().path?.let(::File) }.getOrNull()
             val dir = audioFile?.parentFile
             if (dir != null && dir.isDirectory && dir.canRead()) {
                 findInDirectory(dir, audioFile.nameWithoutExtension, candidateKeys, allowedExts, query, options)
@@ -46,7 +47,7 @@ class LocalLyricsRepository(private val context: Context) {
         val customDir = options.customLyricsFolderUri.trim()
         if (customDir.isNotEmpty()) {
             if (customDir.startsWith("content://", ignoreCase = true)) {
-                findInSafTree(Uri.parse(customDir), candidateKeys, allowedExts, query, options, "Custom Lyrics Folder")
+                findInSafTree(customDir.toUri(), candidateKeys, allowedExts, query, options, "Custom Lyrics Folder")
                     ?.let { return it }
             } else {
                 val fsDir = File(customDir)
@@ -62,7 +63,7 @@ class LocalLyricsRepository(private val context: Context) {
             savedFolderUris.forEach { rawUri ->
                 if (rawUri.startsWith("content://", ignoreCase = true)) {
                     runCatching {
-                        findInSafTree(Uri.parse(rawUri), candidateKeys, allowedExts, query, options, "Music Folder")
+                        findInSafTree(rawUri.toUri(), candidateKeys, allowedExts, query, options, "Music Folder")
                     }.getOrNull()?.let { return it }
                 }
             }

@@ -136,9 +136,8 @@ fun AppUpdateSection(
                     .padding(horizontal = 16.dp, vertical = 10.dp)
                     .testTag("update_check_progress")
             ) {
-                CircularProgressIndicator(
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.size(16.dp)
+                com.example.ui.components.VelvetLoadingIndicator(
+                    modifier = Modifier.size(22.dp)
                 )
                 Text(
                     text = stringResource(R.string.updates_checking_progress),

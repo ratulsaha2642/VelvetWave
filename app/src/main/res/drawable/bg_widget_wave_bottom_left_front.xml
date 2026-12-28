@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="84dp"
+    android:height="52dp"
+    android:viewportWidth="84"
+    android:viewportHeight="52">
+    <!-- Exact 28dp bottom-left inner accent arc matching card surface/stroke -->
+    <path
+        android:fillColor="@color/player_widget_wave_bottom_front"
+        android:pathData="M0,0 L0,24 A28,28 0 0,0 28,52 L84,52 C56,34 36,12 0,0 Z" />
+</vector>

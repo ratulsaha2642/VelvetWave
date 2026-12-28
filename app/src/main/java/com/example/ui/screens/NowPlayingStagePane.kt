@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -163,10 +164,10 @@ internal fun StagePlaybackPane(
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceEvenly,
+        verticalArrangement = Arrangement.Top,
         modifier = modifier
             .widthIn(max = 460.dp)
-            .padding(vertical = 4.dp)
+            .padding(top = 4.dp, bottom = 20.dp)
     ) {
         val swipeModifier = if (swipeTrackNavigation) {
             Modifier.pointerInput(track.id) {
@@ -188,40 +189,48 @@ internal fun StagePlaybackPane(
             Modifier
         }
 
-        Surface(
-            shape = heroShape,
-            tonalElevation = 0.dp,
-            shadowElevation = if (lightweightMotion) 0.dp else 8.dp,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        // All extra vertical space frames the artwork gracefully instead of spreading bottom controls apart
+        Box(
+            contentAlignment = Alignment.Center,
             modifier = Modifier
-                .weight(1f, fill = false)
-                .fillMaxWidth(0.86f)
-                .aspectRatio(1f, matchHeightConstraintsFirst = true)
-                .graphicsLayer {
-                    translationX = animatedArtOffset
-                    scaleX = artScale
-                    scaleY = artScale
-                    rotationZ = if (lightweightMotion) 0f else animatedArtOffset * 0.02f
-                }
-                .clip(heroShape)
-                .combinedClickable(
-                    onClick = onOpenFullscreenArtwork,
-                    onDoubleClick = if (doubleTapPlayPause) onTogglePlayPause else null
-                )
-                .then(swipeModifier)
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(vertical = 8.dp)
         ) {
-            AlbumArtwork(
-                artworkKey = track.artworkKey,
-                contentDescription = "${track.title} album art",
-                modifier = Modifier.fillMaxSize(),
+            Surface(
                 shape = heroShape,
-                targetSizePx = 640,
-                animateTransition = !motion.isReduced && !motion.isLowEndDevice
-            )
+                tonalElevation = 0.dp,
+                shadowElevation = if (lightweightMotion) 0.dp else 10.dp,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier
+                    .fillMaxWidth(0.88f)
+                    .aspectRatio(1f, matchHeightConstraintsFirst = true)
+                    .graphicsLayer {
+                        translationX = animatedArtOffset
+                        scaleX = artScale
+                        scaleY = artScale
+                        rotationZ = if (lightweightMotion) 0f else animatedArtOffset * 0.02f
+                    }
+                    .clip(heroShape)
+                    .combinedClickable(
+                        onClick = onOpenFullscreenArtwork,
+                        onDoubleClick = if (doubleTapPlayPause) onTogglePlayPause else null
+                    )
+                    .then(swipeModifier)
+            ) {
+                AlbumArtwork(
+                    artworkKey = track.artworkKey,
+                    contentDescription = "${track.title} album art",
+                    modifier = Modifier.fillMaxSize(),
+                    shape = heroShape,
+                    targetSizePx = 640,
+                    animateTransition = !motion.isReduced && !motion.isLowEndDevice
+                )
+            }
         }
 
         if (visualizerEnabled && !ecoMode && !motion.isLowEndDevice) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(6.dp))
             StageSpectrumLeaf(
                 isPlaying = playbackState.isPlaying,
                 bpm = track.bpm,
@@ -230,11 +239,12 @@ internal fun StagePlaybackPane(
                 accentColor = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .fillMaxWidth(0.72f)
-                    .height(18.dp)
+                    .height(16.dp)
             )
+            Spacer(Modifier.height(10.dp))
+        } else {
+            Spacer(Modifier.height(8.dp))
         }
-
-        Spacer(Modifier.height(12.dp))
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -402,7 +412,7 @@ internal fun StagePlaybackPane(
             }
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
 
         // Expressive 4-pill control strip: EQ, ReplayGain, Speed, and Sleep
         Row(
@@ -410,7 +420,6 @@ internal fun StagePlaybackPane(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 4.dp)
                 .testTag("np_quick_actions_row")
         ) {
             val eqSelected = eqEnabled && !ecoMode
@@ -467,6 +476,7 @@ internal fun StagePlaybackPane(
         }
 
         if (showPlaybackBar) {
+            Spacer(Modifier.height(6.dp))
             SeekBarLeaf(
                 progressFlow = progressFlow,
                 fallbackPositionMs = playbackState.positionMs,
@@ -476,7 +486,7 @@ internal fun StagePlaybackPane(
             )
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
 
         PlaybackControls(
             isPlaying = playbackState.isPlaying,

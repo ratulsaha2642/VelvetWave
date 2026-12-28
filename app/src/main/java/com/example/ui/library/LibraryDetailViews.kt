@@ -43,7 +43,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -75,6 +74,9 @@ import com.example.library.LibraryGroupingEngine
 import com.example.ui.components.AlbumArtwork
 import com.example.ui.components.LosslessSpecText
 import com.example.ui.components.TrackRowItem
+import com.example.ui.components.VelvetExpressiveTonalButton
+import com.example.ui.components.VelvetSplitButton
+import com.example.ui.components.VelvetWavyLinearProgress
 import com.example.ui.components.formatDuration
 import com.example.ui.theme.VelvetShapes
 
@@ -142,9 +144,11 @@ fun LibraryDetailSheetContent(
                         color = MaterialTheme.colorScheme.primary
                     )
                     Spacer(Modifier.height(4.dp))
-                    LinearProgressIndicator(
+                    VelvetWavyLinearProgress(
                         progress = { progress.fraction },
-                        modifier = Modifier.fillMaxWidth().height(4.dp).clip(VelvetShapes.pill)
+                        isPlaying = false,
+                        height = 5.dp,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
                 Spacer(Modifier.height(12.dp))
@@ -539,20 +543,47 @@ private fun CollectionActionButtonsRow(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            Button(
-                onClick = onPlay,
-                enabled = hasTracks,
-                shape = VelvetShapes.artworkSmall,
-                modifier = Modifier.weight(1f).minimumInteractiveComponentSize()
-            ) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("Play", maxLines = 1)
+            VelvetSplitButton(
+                label = "Play",
+                leadingIcon = Icons.Filled.PlayArrow,
+                onPrimaryClick = { if (hasTracks) onPlay() },
+                primaryTestTag = "detail_play_split_primary",
+                menuTestTag = "detail_play_split_menu",
+                modifier = Modifier.weight(1f)
+            ) { dismiss ->
+                DropdownMenuItem(
+                    text = { Text("Shuffle Play") },
+                    leadingIcon = { Icon(Icons.Filled.Shuffle, contentDescription = null) },
+                    enabled = hasTracks,
+                    onClick = {
+                        dismiss()
+                        onShuffle()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("Add to Queue") },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null) },
+                    enabled = hasTracks,
+                    onClick = {
+                        dismiss()
+                        onAddToQueue()
+                    }
+                )
+                if (onAddToPlaylist != null) {
+                    DropdownMenuItem(
+                        text = { Text("Add to Playlist") },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null) },
+                        enabled = hasTracks,
+                        onClick = {
+                            dismiss()
+                            onAddToPlaylist()
+                        }
+                    )
+                }
             }
-            FilledTonalButton(
+            VelvetExpressiveTonalButton(
                 onClick = onShuffle,
                 enabled = hasTracks,
-                shape = VelvetShapes.artworkSmall,
                 modifier = Modifier.weight(1f).minimumInteractiveComponentSize()
             ) {
                 Icon(Icons.Filled.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -561,10 +592,9 @@ private fun CollectionActionButtonsRow(
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            FilledTonalButton(
+            VelvetExpressiveTonalButton(
                 onClick = onAddToQueue,
                 enabled = hasTracks,
-                shape = VelvetShapes.artworkSmall,
                 modifier = Modifier.weight(1f).minimumInteractiveComponentSize()
             ) {
                 Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -572,10 +602,9 @@ private fun CollectionActionButtonsRow(
                 Text("Queue", maxLines = 1)
             }
             if (onAddToPlaylist != null) {
-                FilledTonalButton(
+                VelvetExpressiveTonalButton(
                     onClick = onAddToPlaylist,
                     enabled = hasTracks,
-                    shape = VelvetShapes.artworkSmall,
                     modifier = Modifier.weight(1f).minimumInteractiveComponentSize()
                 ) {
                     Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -584,10 +613,9 @@ private fun CollectionActionButtonsRow(
                 }
             }
             if (secondaryLabel != null && secondaryIcon != null && onSecondaryAction != null) {
-                FilledTonalButton(
+                VelvetExpressiveTonalButton(
                     onClick = onSecondaryAction,
                     enabled = hasTracks,
-                    shape = VelvetShapes.artworkSmall,
                     modifier = Modifier.weight(1f).minimumInteractiveComponentSize()
                 ) {
                     Icon(secondaryIcon, contentDescription = null, modifier = Modifier.size(18.dp))

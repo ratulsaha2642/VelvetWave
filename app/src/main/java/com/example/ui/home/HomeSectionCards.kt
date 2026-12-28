@@ -46,14 +46,12 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -90,6 +88,9 @@ import com.example.home.TimeCapsuleResult
 import com.example.ui.components.AlbumArtwork
 import com.example.ui.components.FormatBadgePill
 import com.example.ui.components.TrackRowItem
+import com.example.ui.components.VelvetIndeterminateWavyProgress
+import com.example.ui.components.VelvetLoadingIndicator
+import com.example.ui.components.VelvetWavyLinearProgress
 import com.example.ui.components.formatDuration
 import com.example.ui.theme.LocalVelvetMotion
 import com.example.ui.theme.LocalVelvetSemanticColors
@@ -220,11 +221,8 @@ fun StartupLoadingCard(
                     )
                 }
             }
-            LinearProgressIndicator(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(4.dp)
-                    .clip(VelvetShapes.pill)
+            VelvetIndeterminateWavyProgress(
+                modifier = Modifier.fillMaxWidth()
             )
         }
     }
@@ -289,18 +287,15 @@ fun StageAEmptyCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        VelvetLoadingIndicator(modifier = Modifier.size(28.dp))
                         Text(
                             text = "Scanning for audio…",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
-                    LinearProgressIndicator(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(4.dp)
-                            .clip(VelvetShapes.pill)
+                    VelvetIndeterminateWavyProgress(
+                        modifier = Modifier.fillMaxWidth()
                     )
                     Text(
                         text = "Songs appear as they are found.",
@@ -550,12 +545,11 @@ fun ContinueListeningHeroCard(
 
             if (candidate.progressFraction > 0.02f) {
                 Spacer(Modifier.height(10.dp))
-                LinearProgressIndicator(
+                VelvetWavyLinearProgress(
                     progress = { candidate.progressFraction.coerceIn(0f, 1f) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(4.dp)
-                        .clip(VelvetShapes.pill)
+                    isPlaying = isPlaying,
+                    height = 5.dp,
+                    modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(4.dp))
                 Row(
@@ -1115,12 +1109,11 @@ fun AlbumJourneySection(
                             }
                         }
                         Spacer(Modifier.height(10.dp))
-                        LinearProgressIndicator(
+                        VelvetWavyLinearProgress(
                             progress = { journey.progressFraction },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(4.dp)
-                                .clip(VelvetShapes.pill)
+                            isPlaying = false,
+                            height = 5.dp,
+                            modifier = Modifier.fillMaxWidth()
                         )
                         Spacer(Modifier.height(8.dp))
                         Row(

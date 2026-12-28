@@ -13,7 +13,10 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.NavigationBarItemColors
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationDrawerItemColors
@@ -374,9 +377,11 @@ fun VelvetWaveTheme(
 
     val activityResultOwner = LocalActivityResultRegistryOwner.current
     val backPressedOwner = LocalOnBackPressedDispatcherOwner.current
+    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
     val themeContent: @Composable () -> Unit = {
-        MaterialTheme(
+        MaterialExpressiveTheme(
             colorScheme = baseColorScheme,
+            motionScheme = motionState.activeMotionScheme(),
             typography = resolvedTypography,
             shapes = resolvedShapes,
             content = content
@@ -582,8 +587,10 @@ fun VelvetWaveArtworkOverlayTheme(
         )
     }
 
-    MaterialTheme(
+    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+    MaterialExpressiveTheme(
         colorScheme = overlayScheme,
+        motionScheme = LocalVelvetMotion.current.activeMotionScheme(),
         typography = MaterialTheme.typography,
         shapes = MaterialTheme.shapes,
         content = content

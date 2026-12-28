@@ -9,8 +9,9 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Chronometer
 import android.widget.FrameLayout
-import android.widget.ProgressBar
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import androidx.test.core.app.ApplicationProvider
@@ -19,7 +20,7 @@ import com.example.data.model.PlayerPlaybackState
 import com.example.data.model.RepeatModeState
 import com.example.domain.IncomingAudioIntentParser
 import com.example.domain.MetadataExtractor
-import com.example.widget.VelvetCassetteWidgetProvider
+import com.example.widget.VelvetPlayerWidgetProvider
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -130,7 +131,7 @@ class AudioIntentAndWidgetCompatTest {
         ).map { it.activityInfo.name }
         assertEquals(
             "App must expose exactly 1 home-screen widget, found: $widgetReceivers",
-            listOf(VelvetCassetteWidgetProvider::class.java.name),
+            listOf(VelvetPlayerWidgetProvider::class.java.name),
             widgetReceivers
         )
     }
@@ -138,34 +139,34 @@ class AudioIntentAndWidgetCompatTest {
     @Test
     fun singleWidget_selectsAllSixResponsiveLayoutsAcrossGridSizes() {
         assertEquals(
-            R.layout.widget_velvet_cassette,
-            VelvetCassetteWidgetProvider.selectLayoutForOptions(null)
+            R.layout.widget_velvet_player,
+            VelvetPlayerWidgetProvider.selectLayoutForOptions(null)
         )
         assertEquals(
-            R.layout.widget_velvet_cassette,
-            VelvetCassetteWidgetProvider.selectLayoutForOptions(Bundle())
+            R.layout.widget_velvet_player,
+            VelvetPlayerWidgetProvider.selectLayoutForOptions(Bundle())
         )
 
         val cases = listOf(
-            Triple(140, 56, R.layout.widget_velvet_cassette_mini),
-            Triple(180, 100, R.layout.widget_velvet_cassette_mini),
-            Triple(140, 140, R.layout.widget_velvet_cassette_square),
-            Triple(170, 240, R.layout.widget_velvet_cassette_square),
-            Triple(220, 64, R.layout.widget_velvet_cassette_compact),
-            Triple(260, 110, R.layout.widget_velvet_cassette_compact),
-            Triple(300, 64, R.layout.widget_velvet_cassette_wide),
-            Triple(420, 96, R.layout.widget_velvet_cassette_wide),
-            Triple(250, 132, R.layout.widget_velvet_cassette),
-            Triple(360, 150, R.layout.widget_velvet_cassette),
-            Triple(280, 200, R.layout.widget_velvet_cassette_large),
-            Triple(420, 260, R.layout.widget_velvet_cassette_large)
+            Triple(140, 56, R.layout.widget_velvet_player_mini),
+            Triple(180, 100, R.layout.widget_velvet_player_mini),
+            Triple(140, 140, R.layout.widget_velvet_player_square),
+            Triple(170, 240, R.layout.widget_velvet_player_square),
+            Triple(220, 64, R.layout.widget_velvet_player_compact),
+            Triple(260, 110, R.layout.widget_velvet_player_compact),
+            Triple(300, 64, R.layout.widget_velvet_player_wide),
+            Triple(420, 96, R.layout.widget_velvet_player_wide),
+            Triple(250, 132, R.layout.widget_velvet_player),
+            Triple(360, 150, R.layout.widget_velvet_player),
+            Triple(280, 200, R.layout.widget_velvet_player_large),
+            Triple(420, 260, R.layout.widget_velvet_player_large)
         )
         cases.forEach { (w, h, expectedLayout) ->
             val opts = Bundle().apply {
                 putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, w)
                 putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, h)
             }
-            assertEquals("Size ${w}x${h}dp", expectedLayout, VelvetCassetteWidgetProvider.selectLayoutForOptions(opts))
+            assertEquals("Size ${w}x${h}dp", expectedLayout, VelvetPlayerWidgetProvider.selectLayoutForOptions(opts))
         }
 
         // MAX_WIDTH/MAX_HEIGHT fallback when MIN values are absent
@@ -174,8 +175,8 @@ class AudioIntentAndWidgetCompatTest {
             putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 68)
         }
         assertEquals(
-            R.layout.widget_velvet_cassette_wide,
-            VelvetCassetteWidgetProvider.selectLayoutForOptions(maxOnlyOpts)
+            R.layout.widget_velvet_player_wide,
+            VelvetPlayerWidgetProvider.selectLayoutForOptions(maxOnlyOpts)
         )
     }
 
@@ -184,9 +185,9 @@ class AudioIntentAndWidgetCompatTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val density = context.resources.displayMetrics.density
 
-        assertEquals("00:00", VelvetCassetteWidgetProvider.formatWidgetTime(-500L))
-        assertEquals("01:24", VelvetCassetteWidgetProvider.formatWidgetTime(84_000L))
-        assertEquals("1:02:05", VelvetCassetteWidgetProvider.formatWidgetTime(3_725_000L))
+        assertEquals("00:00", VelvetPlayerWidgetProvider.formatWidgetTime(-500L))
+        assertEquals("01:24", VelvetPlayerWidgetProvider.formatWidgetTime(84_000L))
+        assertEquals("1:02:05", VelvetPlayerWidgetProvider.formatWidgetTime(3_725_000L))
 
         val sampleTrack = TrackEntity(
             id = "w1",
@@ -217,14 +218,14 @@ class AudioIntentAndWidgetCompatTest {
         )
 
         val sizeChecks = listOf(
-            Triple(R.layout.widget_velvet_cassette_mini, 136, 56),
-            Triple(R.layout.widget_velvet_cassette_square, 136, 128),
-            Triple(R.layout.widget_velvet_cassette_compact, 196, 56),
-            Triple(R.layout.widget_velvet_cassette_wide, 276, 56),
-            Triple(R.layout.widget_velvet_cassette, 250, 132),
-            Triple(R.layout.widget_velvet_cassette, 380, 156),
-            Triple(R.layout.widget_velvet_cassette_large, 280, 190),
-            Triple(R.layout.widget_velvet_cassette_large, 440, 260)
+            Triple(R.layout.widget_velvet_player_mini, 136, 56),
+            Triple(R.layout.widget_velvet_player_square, 136, 128),
+            Triple(R.layout.widget_velvet_player_compact, 196, 56),
+            Triple(R.layout.widget_velvet_player_wide, 276, 56),
+            Triple(R.layout.widget_velvet_player, 250, 132),
+            Triple(R.layout.widget_velvet_player, 380, 156),
+            Triple(R.layout.widget_velvet_player_large, 280, 190),
+            Triple(R.layout.widget_velvet_player_large, 440, 260)
         )
 
         val parent = FrameLayout(context)
@@ -232,7 +233,7 @@ class AudioIntentAndWidgetCompatTest {
             val wPx = (wDp * density).toInt()
             val hPx = (hDp * density).toInt()
 
-            val idleViews = VelvetCassetteWidgetProvider.buildRemoteViews(
+            val idleViews = VelvetPlayerWidgetProvider.buildRemoteViews(
                 context = context,
                 state = PlayerPlaybackState(),
                 layoutResId = layoutId,
@@ -240,7 +241,7 @@ class AudioIntentAndWidgetCompatTest {
             )
             assertNotNull(idleViews.apply(context, parent))
 
-            val activeViews = VelvetCassetteWidgetProvider.buildRemoteViews(
+            val activeViews = VelvetPlayerWidgetProvider.buildRemoteViews(
                 context = context,
                 state = activeState,
                 layoutResId = layoutId,
@@ -282,16 +283,30 @@ class AudioIntentAndWidgetCompatTest {
             }
 
             // Title text must have real readable width and never crush
-            if (layoutId != R.layout.widget_velvet_cassette_mini) {
+            if (layoutId != R.layout.widget_velvet_player_mini) {
                 val titleView = root.findViewById<TextView>(R.id.widget_title)
                 assertNotNull(titleView)
                 assertTrue(
                     "Title crushed (${titleView.width}px) in ${wDp}x${hDp}",
                     titleView.width >= (40 * density).toInt()
                 )
-                val progressBar = root.findViewById<ProgressBar>(R.id.widget_progress_bar)
-                assertNotNull("Native ProgressBar missing in ${wDp}x${hDp}", progressBar)
-                assertTrue("ProgressBar collapsed in ${wDp}x${hDp}", progressBar.width > 0 && progressBar.height > 0)
+                val progressBar = root.findViewById<ImageView>(R.id.widget_progress_bar)
+                assertNotNull("Expressive progress ImageView missing in ${wDp}x${hDp}", progressBar)
+                assertTrue("Progress bar collapsed in ${wDp}x${hDp}", progressBar.width > 0 && progressBar.height > 0)
+                if (layoutId == R.layout.widget_velvet_player || layoutId == R.layout.widget_velvet_player_large) {
+                    val chrono = root.findViewById<Chronometer>(R.id.player_widget_time_current)
+                    assertNotNull("Real-time Chronometer missing in ${wDp}x${hDp}", chrono)
+                }
+                assertEquals(
+                    "Seek zones should be removed from resources",
+                    0,
+                    context.resources.getIdentifier("widget_seek_0", "id", context.packageName)
+                )
+                assertEquals(
+                    "Seek zones should be removed from resources",
+                    0,
+                    context.resources.getIdentifier("widget_seek_9", "id", context.packageName)
+                )
             }
 
             // Ensure no child exceeds its parent bounds horizontally or vertically
@@ -299,13 +314,13 @@ class AudioIntentAndWidgetCompatTest {
         }
 
         // Dynamic palette contrast and opaque pre-composited wave colors (for SRC_ATOP accuracy)
-        val lightPalette = VelvetCassetteWidgetProvider.buildDynamicPalette(
+        val lightPalette = VelvetPlayerWidgetProvider.buildDynamicPalette(
             accentArgb = 0xFF3E63DD.toInt(),
             secondaryArgb = 0xFF8E4EC6.toInt(),
             isDark = false,
             sourceKey = "test_art"
         )
-        val darkPalette = VelvetCassetteWidgetProvider.buildDynamicPalette(
+        val darkPalette = VelvetPlayerWidgetProvider.buildDynamicPalette(
             accentArgb = 0xFF3E63DD.toInt(),
             secondaryArgb = 0xFF8E4EC6.toInt(),
             isDark = true,
@@ -321,7 +336,7 @@ class AudioIntentAndWidgetCompatTest {
         assertTrue(ColorUtils.calculateContrast(darkPalette.subtitle, darkPalette.surface) >= 4.5)
         assertTrue(ColorUtils.calculateContrast(darkPalette.onPrimary, darkPalette.primary) >= 4.5)
 
-        val defaultLight = VelvetCassetteWidgetProvider.defaultLavenderPalette(context, isDark = false)
+        val defaultLight = VelvetPlayerWidgetProvider.defaultLavenderPalette(context, isDark = false)
         assertEquals(255, Color.alpha(defaultLight.waveTop))
         assertEquals(255, Color.alpha(defaultLight.waveBottomBack))
         assertEquals(255, Color.alpha(defaultLight.waveBottomFront))

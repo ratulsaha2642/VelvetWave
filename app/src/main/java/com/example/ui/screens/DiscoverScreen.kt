@@ -56,7 +56,6 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.draw.clip
@@ -95,6 +94,7 @@ import com.example.home.SessionBuilderConfig
 import com.example.home.SessionBuilderResult
 import com.example.settings.UserSettings
 import com.example.ui.components.AlbumArtwork
+import com.example.ui.components.VelvetWavyLinearProgress
 import com.example.ui.components.formatDuration
 import com.example.ui.home.AlbumJourneySection
 import com.example.ui.home.CollectionsPreviewSection
@@ -929,13 +929,13 @@ private fun HomeContinueHeroCard(
             }
 
             if (positionMs > 0L) {
-                LinearProgressIndicator(
+                VelvetWavyLinearProgress(
                     progress = { progress },
                     color = MaterialTheme.colorScheme.primary,
                     trackColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(3.dp)
+                    isPlaying = isPlaying,
+                    height = 4.dp,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }

@@ -76,7 +76,7 @@ import com.example.settings.StorageUsageBreakdown
 import com.example.settings.UserSettings
 import com.example.social.LyricCardRenderer
 import com.example.ui.theme.AlbumAccentPalette
-import com.example.widget.VelvetCassetteWidgetProvider
+import com.example.widget.VelvetPlayerWidgetProvider
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -2315,7 +2315,7 @@ class VelvetWaveViewModel(application: Application) : AndroidViewModel(applicati
             prefs.update(transform)
             val nextWidgetDynamic = transform(settings.value).widgetDynamicColors
             if (nextWidgetDynamic != prevWidgetDynamic) {
-                VelvetCassetteWidgetProvider.requestUpdate(app, playbackState.value)
+                VelvetPlayerWidgetProvider.requestUpdate(app, playbackState.value)
             }
         }
     }
@@ -2403,7 +2403,7 @@ class VelvetWaveViewModel(application: Application) : AndroidViewModel(applicati
         launchSafe {
             app.clearImageMemoryCache()
             AlbumPaletteExtractor.clearCache()
-            VelvetCassetteWidgetProvider.clearMemoryCaches()
+            VelvetPlayerWidgetProvider.clearMemoryCaches()
             val removed = withContext(Dispatchers.IO) {
                 runCatching { StorageAndDiagnosticsManager.clearArtworkCache(app) }.getOrDefault(0)
             }
