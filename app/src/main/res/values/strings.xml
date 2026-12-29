@@ -99,8 +99,6 @@
     <string name="widget_cd_more">Open player</string>
 
     <string name="widget_cd_seek_slider">Playback progress</string>
-    <string name="widget_cd_seek_back">Seek back 10 seconds</string>
-    <string name="widget_cd_seek_forward">Seek forward 10 seconds</string>
     <string name="widget_cd_shuffle_off">Shuffle off</string>
     <string name="widget_cd_repeat_off">Repeat off</string>
 

@@ -169,9 +169,6 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
         const val ACTION_TOGGLE_FAVORITE = "com.example.velvetwave.widget.ACTION_TOGGLE_FAVORITE"
         const val ACTION_SHUFFLE = "com.example.velvetwave.widget.ACTION_SHUFFLE"
         const val ACTION_REPEAT = "com.example.velvetwave.widget.ACTION_REPEAT"
-        const val ACTION_SEEK_BACKWARD = "com.example.velvetwave.widget.ACTION_SEEK_BACKWARD"
-        const val ACTION_SEEK_FORWARD = "com.example.velvetwave.widget.ACTION_SEEK_FORWARD"
-        const val SEEK_STEP_MS = 10_000L
 
         internal const val MINI_MAX_WIDTH_EXCLUSIVE_DP = 196
         internal const val WIDE_MIN_WIDTH_DP = 276
@@ -188,9 +185,7 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
             ACTION_PREVIOUS,
             ACTION_TOGGLE_FAVORITE,
             ACTION_SHUFFLE,
-            ACTION_REPEAT,
-            ACTION_SEEK_BACKWARD,
-            ACTION_SEEK_FORWARD
+            ACTION_REPEAT
         )
 
         private val widgetScope = CoroutineScope(
@@ -469,18 +464,6 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
                             val prevIdx = (start.index - 1 + start.tracks.size) % start.tracks.size
                             controller.playQueue(start.tracks, prevIdx, 0L)
                         }
-                    }
-                }
-                ACTION_SEEK_BACKWARD -> {
-                    val controller = app.playbackController
-                    if (controller.state.value.currentTrack != null) {
-                        controller.seekBy(-SEEK_STEP_MS)
-                    }
-                }
-                ACTION_SEEK_FORWARD -> {
-                    val controller = app.playbackController
-                    if (controller.state.value.currentTrack != null) {
-                        controller.seekBy(SEEK_STEP_MS)
                     }
                 }
                 ACTION_TOGGLE_FAVORITE -> {
@@ -944,17 +927,6 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
                 views.setTextViewText(R.id.player_widget_time_total, formatWidgetTime(durationMs))
                 views.setTextColor(R.id.player_widget_time_current, palette.subtitle)
                 views.setTextColor(R.id.player_widget_time_total, palette.subtitle)
-
-                views.setInt(R.id.widget_btn_seek_back, "setColorFilter", palette.subtitle)
-                views.setOnClickPendingIntent(
-                    R.id.widget_btn_seek_back,
-                    actionIntent(context, ACTION_SEEK_BACKWARD, 207)
-                )
-                views.setInt(R.id.widget_btn_seek_fwd, "setColorFilter", palette.subtitle)
-                views.setOnClickPendingIntent(
-                    R.id.widget_btn_seek_fwd,
-                    actionIntent(context, ACTION_SEEK_FORWARD, 208)
-                )
 
                 val isFav = track?.isFavorite == true
                 views.setInt(

@@ -98,8 +98,6 @@
     <string name="widget_cd_more">প্লেয়ার খুলুন</string>
 
     <string name="widget_cd_seek_slider">প্লেব্যাক অগ্রগতি</string>
-    <string name="widget_cd_seek_back">১০ সেকেন্ড পেছনে যান</string>
-    <string name="widget_cd_seek_forward">১০ সেকেন্ড সামনে যান</string>
     <string name="widget_cd_shuffle_off">শাফল বন্ধ</string>
     <string name="widget_cd_repeat_off">রিপিট বন্ধ</string>
 

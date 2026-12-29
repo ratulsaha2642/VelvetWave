@@ -227,32 +227,10 @@
                     android:textSize="11sp"
                     android:textStyle="bold" />
 
-                <ImageButton
-                    android:id="@+id/widget_btn_seek_back"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:layout_marginStart="8dp"
-                    android:background="@android:color/transparent"
-                    android:contentDescription="@string/widget_cd_seek_back"
-                    android:padding="3dp"
-                    android:scaleType="centerInside"
-                    android:src="@drawable/ic_widget_replay_10" />
-
                 <FrameLayout
                     android:layout_width="0dp"
                     android:layout_height="1dp"
                     android:layout_weight="1" />
-
-                <ImageButton
-                    android:id="@+id/widget_btn_seek_fwd"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:layout_marginEnd="8dp"
-                    android:background="@android:color/transparent"
-                    android:contentDescription="@string/widget_cd_seek_forward"
-                    android:padding="3dp"
-                    android:scaleType="centerInside"
-                    android:src="@drawable/ic_widget_forward_10" />
 
                 <TextView
                     android:id="@+id/player_widget_time_total"

@@ -181,7 +181,7 @@
             </FrameLayout>
         </LinearLayout>
 
-        <!-- M3 Expressive wavy/pill progress bar with live Chronometer, -10s/+10s quick seek, and 10 tap-to-seek zones -->
+        <!-- M3 Expressive wavy/pill progress bar with live Chronometer -->
         <LinearLayout
             android:id="@+id/widget_progress_row"
             android:layout_width="match_parent"
@@ -202,23 +202,12 @@
                 android:textSize="11sp"
                 android:textStyle="bold" />
 
-            <ImageButton
-                android:id="@+id/widget_btn_seek_back"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
-                android:layout_marginStart="4dp"
-                android:background="@android:color/transparent"
-                android:contentDescription="@string/widget_cd_seek_back"
-                android:padding="2dp"
-                android:scaleType="centerInside"
-                android:src="@drawable/ic_widget_replay_10" />
-
             <FrameLayout
                 android:id="@+id/widget_progress_container"
                 android:layout_width="0dp"
                 android:layout_height="16dp"
-                android:layout_marginStart="4dp"
-                android:layout_marginEnd="4dp"
+                android:layout_marginStart="8dp"
+                android:layout_marginEnd="8dp"
                 android:layout_weight="1">
 
                 <ImageView
@@ -228,17 +217,6 @@
                     android:contentDescription="@string/widget_cd_seek_slider"
                     android:scaleType="fitCenter" />
             </FrameLayout>
-
-            <ImageButton
-                android:id="@+id/widget_btn_seek_fwd"
-                android:layout_width="20dp"
-                android:layout_height="20dp"
-                android:layout_marginEnd="4dp"
-                android:background="@android:color/transparent"
-                android:contentDescription="@string/widget_cd_seek_forward"
-                android:padding="2dp"
-                android:scaleType="centerInside"
-                android:src="@drawable/ic_widget_forward_10" />
 
             <TextView
                 android:id="@+id/player_widget_time_total"

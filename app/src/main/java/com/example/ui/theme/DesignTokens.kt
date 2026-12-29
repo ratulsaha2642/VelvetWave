@@ -1,9 +1,7 @@
 package com.example.ui.theme
 
 import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -123,30 +121,27 @@ data class VelvetMotionState(
     private val expressiveScheme: androidx.compose.material3.MotionScheme
         get() = androidx.compose.material3.MotionScheme.expressive()
 
-    private val standardScheme: androidx.compose.material3.MotionScheme
-        get() = androidx.compose.material3.MotionScheme.standard()
-
     fun <T> spatialFast(): FiniteAnimationSpec<T> = when {
         disableAnimations || isExtremeLowEnd -> snap()
-        isReduced -> standardScheme.fastSpatialSpec()
+        isReduced -> tween(durationMillis = 120)
         else -> expressiveScheme.fastSpatialSpec()
     }
 
     fun <T> spatialSpring(): FiniteAnimationSpec<T> = when {
         disableAnimations || isExtremeLowEnd -> snap()
-        isReduced -> standardScheme.defaultSpatialSpec()
+        isReduced -> tween(durationMillis = 160)
         else -> expressiveScheme.defaultSpatialSpec()
     }
 
     fun <T> spatialSlow(): FiniteAnimationSpec<T> = when {
         disableAnimations || isExtremeLowEnd -> snap()
-        isReduced -> standardScheme.slowSpatialSpec()
+        isReduced -> tween(durationMillis = 200)
         else -> expressiveScheme.slowSpatialSpec()
     }
 
     fun <T> expressiveSpring(): FiniteAnimationSpec<T> = when {
         disableAnimations || isExtremeLowEnd -> snap()
-        isReduced -> standardScheme.fastSpatialSpec()
+        isReduced -> tween(durationMillis = 150)
         else -> expressiveScheme.defaultSpatialSpec()
     }
 
@@ -185,7 +180,14 @@ data class VelvetMotionState(
             override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> = snap()
             override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> = snap()
         }
-        isReduced -> standardScheme
+        isReduced -> object : androidx.compose.material3.MotionScheme {
+            override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = tween(durationMillis = 160)
+            override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = tween(durationMillis = 120)
+            override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> = tween(durationMillis = 200)
+            override fun <T> defaultEffectsSpec(): FiniteAnimationSpec<T> = tween(durationMillis = 110)
+            override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> = tween(durationMillis = 90)
+            override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> = tween(durationMillis = 140)
+        }
         else -> expressiveScheme
     }
 
