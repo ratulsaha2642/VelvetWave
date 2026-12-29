@@ -111,6 +111,7 @@ import kotlinx.coroutines.delay
 fun LibraryScreen(
     tracks: List<TrackEntity>,
     albums: List<AlbumSummary>,
+    modifier: Modifier = Modifier,
     artists: List<ArtistSummary> = emptyList(),
     genres: List<GenreSummary> = emptyList(),
     folders: List<FolderSummary> = emptyList(),
@@ -168,8 +169,7 @@ fun LibraryScreen(
     onClearRecentSearches: () -> Unit = {},
     onOpenLyricCardStudio: (TrackEntity) -> Unit,
     onShareMixtape: (PlaylistWithItems) -> Unit,
-    extraBottomPadding: Dp = 0.dp,
-    modifier: Modifier = Modifier
+    extraBottomPadding: Dp = 0.dp
 ) {
     var activeTab by remember {
         mutableStateOf(

@@ -545,7 +545,7 @@ fun PlaybackControls(
             Icon(
                 imageVector = Icons.Filled.Shuffle,
                 contentDescription = if (shuffleEnabled) "Shuffle on" else "Shuffle off",
-                tint = if (shuffleEnabled) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = if (shuffleEnabled) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f),
                 modifier = Modifier.size(22.dp)
             )
         }
@@ -555,7 +555,7 @@ fun PlaybackControls(
             modifier = Modifier
                 .size(56.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.62f))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.84f))
                 .testTag("np_prev_button")
         ) {
             Icon(
@@ -602,7 +602,7 @@ fun PlaybackControls(
             modifier = Modifier
                 .size(56.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.62f))
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.84f))
                 .testTag("np_next_button")
         ) {
             Icon(
@@ -633,7 +633,7 @@ fun PlaybackControls(
                     RepeatModeState.ALL -> "Repeat all"
                     RepeatModeState.ONE -> "Repeat one"
                 },
-                tint = if (repeatMode != RepeatModeState.OFF) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = if (repeatMode != RepeatModeState.OFF) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f),
                 modifier = Modifier.size(22.dp)
             )
         }

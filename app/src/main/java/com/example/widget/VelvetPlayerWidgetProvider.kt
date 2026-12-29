@@ -172,10 +172,34 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
 
         internal const val MINI_MAX_WIDTH_EXCLUSIVE_DP = 196
         internal const val WIDE_MIN_WIDTH_DP = 276
-        internal const val SQUARE_MIN_HEIGHT_DP = 128
-        internal const val FULL_MIN_HEIGHT_DP = 132
+        internal const val SQUARE_MIN_HEIGHT_DP = 108
+        internal const val FULL_MIN_HEIGHT_DP = 108
         internal const val LARGE_MIN_WIDTH_DP = 260
         internal const val LARGE_MIN_HEIGHT_DP = 184
+
+        private fun responsiveSizeMap(): LinkedHashMap<SizeF, Int> = linkedMapOf(
+            SizeF(136f, 56f) to R.layout.widget_velvet_player_mini,
+            SizeF(136f, 108f) to R.layout.widget_velvet_player_square,
+            SizeF(196f, 56f) to R.layout.widget_velvet_player_compact,
+            SizeF(276f, 56f) to R.layout.widget_velvet_player_wide,
+            SizeF(240f, 108f) to R.layout.widget_velvet_player,
+            SizeF(260f, 184f) to R.layout.widget_velvet_player_large
+        )
+
+        private fun resolveWidgetWidthDp(options: Bundle?, @LayoutRes layoutResId: Int): Int {
+            val minW = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0
+            val maxW = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0) ?: 0
+            val measured = if (minW > 0) minW else maxW
+            if (measured > 0) return measured
+            return when (layoutResId) {
+                R.layout.widget_velvet_player_mini -> 150
+                R.layout.widget_velvet_player_square -> 156
+                R.layout.widget_velvet_player_compact -> 236
+                R.layout.widget_velvet_player_wide -> 320
+                R.layout.widget_velvet_player_large -> 320
+                else -> 300
+            }
+        }
 
         private const val UPDATE_DEBOUNCE_MS = 45L
 
@@ -340,14 +364,18 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
                 ids.forEach { widgetId ->
                     val options = runCatching { manager.getAppWidgetOptions(widgetId) }.getOrNull()
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        val sizeMap = linkedMapOf(
-                            SizeF(136f, 56f) to R.layout.widget_velvet_player_mini,
-                            SizeF(136f, 128f) to R.layout.widget_velvet_player_square,
-                            SizeF(196f, 56f) to R.layout.widget_velvet_player_compact,
-                            SizeF(276f, 56f) to R.layout.widget_velvet_player_wide,
-                            SizeF(220f, 132f) to R.layout.widget_velvet_player,
-                            SizeF(260f, 184f) to R.layout.widget_velvet_player_large
-                        ).mapValues { (_, layoutId) ->
+                        val sizeMap = responsiveSizeMap().mapValues { (size, layoutId) ->
+                            val targetWidthDp = maxOf(
+                                size.width.toInt(),
+                                if (layoutId == R.layout.widget_velvet_player_wide ||
+                                    layoutId == R.layout.widget_velvet_player ||
+                                    layoutId == R.layout.widget_velvet_player_large
+                                ) {
+                                    resolveWidgetWidthDp(options, layoutId)
+                                } else {
+                                    size.width.toInt()
+                                }
+                            )
                             buildPartialProgressRemoteViews(
                                 context = appContext,
                                 state = state,
@@ -356,7 +384,8 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
                                 progressFraction = progressFraction,
                                 wavePhaseRad = phase,
                                 layoutResId = layoutId,
-                                palette = palette
+                                palette = palette,
+                                widgetWidthDp = targetWidthDp
                             )
                         }
                         runCatching { manager.partiallyUpdateAppWidget(widgetId, RemoteViews(sizeMap)) }
@@ -370,7 +399,8 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
                             progressFraction = progressFraction,
                             wavePhaseRad = phase,
                             layoutResId = layoutId,
-                            palette = palette
+                            palette = palette,
+                            widgetWidthDp = resolveWidgetWidthDp(options, layoutId)
                         )
                         runCatching { manager.partiallyUpdateAppWidget(widgetId, partial) }
                     }
@@ -751,14 +781,16 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
             }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val sizeMap = linkedMapOf(
-                    SizeF(136f, 56f) to R.layout.widget_velvet_player_mini,
-                    SizeF(136f, 128f) to R.layout.widget_velvet_player_square,
-                    SizeF(196f, 56f) to R.layout.widget_velvet_player_compact,
-                    SizeF(276f, 56f) to R.layout.widget_velvet_player_wide,
-                    SizeF(220f, 132f) to R.layout.widget_velvet_player,
-                    SizeF(260f, 184f) to R.layout.widget_velvet_player_large
-                ).mapValues { (_, layoutId) ->
+                val sizeMap = responsiveSizeMap().mapValues { (size, layoutId) ->
+                    val targetWidthDp = if (options != null &&
+                        (layoutId == R.layout.widget_velvet_player_wide ||
+                            layoutId == R.layout.widget_velvet_player ||
+                            layoutId == R.layout.widget_velvet_player_large)
+                    ) {
+                        maxOf(size.width.toInt(), resolveWidgetWidthDp(options, layoutId))
+                    } else {
+                        resolveWidgetWidthDp(options = null, layoutResId = layoutId)
+                    }
                     populateRemoteViews(
                         context = context,
                         state = state,
@@ -767,7 +799,8 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
                         progressFraction = progressFraction,
                         layoutResId = layoutId,
                         artBitmap = preloadedArt,
-                        palette = palette
+                        palette = palette,
+                        widgetWidthDp = targetWidthDp
                     )
                 }
                 return RemoteViews(sizeMap)
@@ -782,7 +815,8 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
                 progressFraction = progressFraction,
                 layoutResId = layoutResId,
                 artBitmap = preloadedArt,
-                palette = palette
+                palette = palette,
+                widgetWidthDp = resolveWidgetWidthDp(options, layoutResId)
             )
         }
 
@@ -790,7 +824,8 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
             context: Context,
             state: PlayerPlaybackState,
             @LayoutRes layoutResId: Int = R.layout.widget_velvet_player,
-            dynamicColorsEnabled: Boolean = true
+            dynamicColorsEnabled: Boolean = true,
+            widgetWidthDp: Int = 0
         ): RemoteViews = withContext(Dispatchers.IO) {
             val track = state.currentTrack
             val artBitmap = loadRoundedArtwork(context, track?.artworkKey.orEmpty())
@@ -806,7 +841,10 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
             } else {
                 0f
             }
-            populateRemoteViews(context, state, posMs, durMs, progressFraction, layoutResId, artBitmap, palette)
+            val resolvedW = if (widgetWidthDp > 0) widgetWidthDp else resolveWidgetWidthDp(null, layoutResId)
+            populateRemoteViews(
+                context, state, posMs, durMs, progressFraction, layoutResId, artBitmap, palette, resolvedW
+            )
         }
 
         private fun populateRemoteViews(
@@ -817,7 +855,8 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
             progressFraction: Float,
             @LayoutRes layoutResId: Int,
             artBitmap: Bitmap?,
-            palette: WidgetDynamicPalette
+            palette: WidgetDynamicPalette,
+            widgetWidthDp: Int = resolveWidgetWidthDp(null, layoutResId)
         ): RemoteViews {
             val views = RemoteViews(context.packageName, layoutResId)
             val track: TrackEntity? = state.currentTrack
@@ -908,7 +947,8 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
                     isPlaying = state.isPlaying && track != null,
                     wavePhaseRad = wavePhase,
                     activeColor = palette.primary,
-                    trackColor = palette.sliderTrack
+                    trackColor = palette.sliderTrack,
+                    widgetWidthDp = widgetWidthDp
                 )
                 views.setImageViewBitmap(R.id.widget_progress_bar, progressBmp)
             }
@@ -1009,7 +1049,8 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
             progressFraction: Float,
             wavePhaseRad: Float,
             @LayoutRes layoutResId: Int,
-            palette: WidgetDynamicPalette
+            palette: WidgetDynamicPalette,
+            widgetWidthDp: Int = resolveWidgetWidthDp(null, layoutResId)
         ): RemoteViews {
             val views = RemoteViews(context.packageName, layoutResId)
             val isMini = layoutResId == R.layout.widget_velvet_player_mini
@@ -1022,7 +1063,8 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
                     isPlaying = state.isPlaying && state.currentTrack != null,
                     wavePhaseRad = wavePhaseRad,
                     activeColor = palette.primary,
-                    trackColor = palette.sliderTrack
+                    trackColor = palette.sliderTrack,
+                    widgetWidthDp = widgetWidthDp
                 )
                 views.setImageViewBitmap(R.id.widget_progress_bar, progressBmp)
             }
@@ -1055,32 +1097,39 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
             isPlaying: Boolean,
             wavePhaseRad: Float,
             activeColor: Int,
-            trackColor: Int
+            trackColor: Int,
+            widgetWidthDp: Int = resolveWidgetWidthDp(null, layoutResId)
         ): Bitmap {
-            val widthPx = when (layoutResId) {
-                R.layout.widget_velvet_player_square -> 280
-                R.layout.widget_velvet_player_compact -> 380
-                R.layout.widget_velvet_player_wide -> 520
-                R.layout.widget_velvet_player -> 340
-                R.layout.widget_velvet_player_large -> 560
-                else -> 400
+            // Compute exact container dp dimensions so fitCenter fills 100% edge-to-edge without dead side gaps
+            val containerWidthDp = when (layoutResId) {
+                R.layout.widget_velvet_player_square -> (widgetWidthDp - 20).coerceAtLeast(88)
+                R.layout.widget_velvet_player_compact -> (widgetWidthDp - 20).coerceAtLeast(136)
+                R.layout.widget_velvet_player_wide -> (widgetWidthDp - 24).coerceAtLeast(200)
+                R.layout.widget_velvet_player_large -> (widgetWidthDp - 32).coerceAtLeast(200)
+                else -> (widgetWidthDp - 28 - 84).coerceAtLeast(106) // 14dp*2 pad + 36dp*2 timestamps + 6dp*2 margins
             }
-            val heightPx = when (layoutResId) {
-                R.layout.widget_velvet_player_large -> 38
-                R.layout.widget_velvet_player -> 34
-                else -> 28
+            val containerHeightDp = when (layoutResId) {
+                R.layout.widget_velvet_player_compact -> 7
+                R.layout.widget_velvet_player_square -> 7
+                R.layout.widget_velvet_player_wide -> 8
+                R.layout.widget_velvet_player -> 12
+                R.layout.widget_velvet_player_large -> 14
+                else -> 10
             }
+            val scale = (720f / containerWidthDp.toFloat()).coerceIn(1.5f, 2.5f)
+            val widthPx = (containerWidthDp * scale).toInt().coerceIn(180, 720)
+            val heightPx = (containerHeightDp * scale).toInt().coerceIn(18, 44)
             val bmp = createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bmp)
             val cy = heightPx / 2f
-            val strokeW = (heightPx * 0.24f).coerceAtLeast(6f)
-            val padX = strokeW * 1.4f
+            val strokeW = (heightPx * 0.28f).coerceIn(5f, 9f)
+            val handleW = (strokeW * 0.62f).coerceIn(3.5f, 6f)
+            val handleH = (heightPx * 0.80f).coerceAtLeast(strokeW * 1.9f).coerceAtMost(heightPx - 2f)
+            val padX = (strokeW * 0.65f).coerceAtLeast(handleW * 0.6f)
             val usableW = (widthPx - padX * 2f).coerceAtLeast(1f)
             val clamped = progressFraction.coerceIn(0f, 1f)
             val thumbX = padX + usableW * clamped
-            val gapPx = strokeW * 1.25f
-            val handleW = (strokeW * 0.68f).coerceAtLeast(4f)
-            val handleH = (heightPx * 0.72f).coerceAtLeast(strokeW * 1.8f)
+            val gapPx = strokeW * 1.15f
 
             val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = trackColor
@@ -1107,17 +1156,19 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
                 canvas.drawLine(inactiveStart, cy, inactiveEnd, cy, trackPaint)
             }
 
-            // Signature M3 Expressive end stop indicator dot
+            // Signature M3 Expressive end stop indicator dot (hidden once thumb reaches end)
             val dotRadius = strokeW * 0.34f
-            canvas.drawCircle(inactiveEnd, cy, dotRadius, fillPaint)
+            if (inactiveEnd - thumbX > gapPx + dotRadius * 1.5f) {
+                canvas.drawCircle(inactiveEnd, cy, dotRadius, fillPaint)
+            }
 
             // Active segment: animated sine wave when playing, smooth rounded pill when paused
             val activeEnd = (thumbX - gapPx).coerceAtLeast(padX)
             if (activeEnd > padX + 2f) {
                 if (isPlaying) {
                     val path = Path()
-                    val waveLen = (heightPx * 1.45f).coerceAtLeast(36f)
-                    val amp = ((heightPx - strokeW) * 0.24f).coerceAtLeast(2.8f)
+                    val waveLen = (heightPx * 1.65f).coerceAtLeast(36f)
+                    val amp = ((heightPx - strokeW) * 0.22f).coerceAtLeast(2.2f)
                     val steps = ((activeEnd - padX) / 4f).toInt().coerceAtLeast(8)
                     for (i in 0..steps) {
                         val t = i.toFloat() / steps.toFloat()
@@ -1168,7 +1219,7 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
             val isLowEnd = DevicePerformanceManager.detect(context).isLowEnd
             // Keep square center-cropped artwork safely below Binder IPC transaction limits
             val maxSide = if (isLowEnd) 96 else 144
-            val cornerRadius = if (isLowEnd) 20f else 30f
+            val cornerRadius = maxSide * 0.22f
             val decoded = try {
                 val opts = BitmapFactory.Options().apply {
                     inJustDecodeBounds = true
@@ -1214,7 +1265,7 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
             }
             val isLowEnd = DevicePerformanceManager.detect(context).isLowEnd
             val maxSide = if (isLowEnd) 96 else 144
-            val cornerRadius = if (isLowEnd) 22f else 34f
+            val cornerRadius = maxSide * 0.22f
             val decoded = try {
                 val opts = BitmapFactory.Options().apply {
                     inPreferredConfig = Bitmap.Config.RGB_565

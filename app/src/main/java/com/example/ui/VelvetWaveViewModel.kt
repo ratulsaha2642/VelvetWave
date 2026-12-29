@@ -514,43 +514,54 @@ class VelvetWaveViewModel(application: Application) : AndroidViewModel(applicati
         }
         .distinctUntilChanged()
 
-    val homeDashboardState: StateFlow<HomeDashboardState> = combine(
+    private data class HomeLibrarySnapshot(
+        val tracks: List<TrackEntity>,
+        val events: List<com.example.data.local.ListeningEventEntity>,
+        val albums: List<AlbumSummary>,
+        val playlists: List<PlaylistWithItems>,
+        val smartPlaylists: List<SmartPlaylistResolved>
+    )
+
+    private data class HomeContextSnapshot(
+        val playbackState: PlayerPlaybackState,
+        val settings: UserSettings,
+        val unavailableTrackIds: Set<String>,
+        val refreshSeed: Int
+    )
+
+    private val homeLibrarySnapshotFlow = combine(
         tracks,
         repository.eventsFlow,
         albums,
         playlists,
-        smartPlaylists,
+        smartPlaylists
+    ) { allTracks, events, albumList, playlistList, smartList ->
+        HomeLibrarySnapshot(allTracks, events, albumList, playlistList, smartList)
+    }
+
+    private val homeContextSnapshotFlow = combine(
         homePlaybackStateFlow,
         homeSettingsFlow,
         unavailableTrackIds,
         _homeRefreshSeed
-    ) { values ->
-        @Suppress("UNCHECKED_CAST")
-        val allTracks = values[0] as List<TrackEntity>
-        @Suppress("UNCHECKED_CAST")
-        val events = values[1] as List<com.example.data.local.ListeningEventEntity>
-        @Suppress("UNCHECKED_CAST")
-        val albumList = values[2] as List<AlbumSummary>
-        @Suppress("UNCHECKED_CAST")
-        val playlistList = values[3] as List<PlaylistWithItems>
-        @Suppress("UNCHECKED_CAST")
-        val smartList = values[4] as List<SmartPlaylistResolved>
-        val pb = values[5] as PlayerPlaybackState
-        val s = values[6] as UserSettings
-        @Suppress("UNCHECKED_CAST")
-        val unavail = values[7] as Set<String>
-        val seed = values[8] as Int
+    ) { pb, s, unavail, seed ->
+        HomeContextSnapshot(pb, s, unavail, seed)
+    }
 
+    val homeDashboardState: StateFlow<HomeDashboardState> = combine(
+        homeLibrarySnapshotFlow,
+        homeContextSnapshotFlow
+    ) { lib, ctx ->
         IntelligentHomeEngine.buildDashboardState(
-            tracks = allTracks,
-            events = events,
-            albums = albumList,
-            playlists = playlistList,
-            smartPlaylists = smartList,
-            playbackState = pb,
-            settings = s,
-            unavailableTrackIds = unavail,
-            refreshSeed = seed
+            tracks = lib.tracks,
+            events = lib.events,
+            albums = lib.albums,
+            playlists = lib.playlists,
+            smartPlaylists = lib.smartPlaylists,
+            playbackState = ctx.playbackState,
+            settings = ctx.settings,
+            unavailableTrackIds = ctx.unavailableTrackIds,
+            refreshSeed = ctx.refreshSeed
         )
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeDashboardState())
@@ -1322,28 +1333,50 @@ class VelvetWaveViewModel(application: Application) : AndroidViewModel(applicati
                         app.contentResolver.openInputStream(customArtUri)?.use { input ->
                             android.graphics.BitmapFactory.decodeStream(input, null, bounds)
                         }
+                        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                            throw IllegalStateException("Invalid or unreadable image bounds")
+                        }
                         val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
                         var sample = 1
                         while (maxDim / sample > 1024) {
                             sample *= 2
                         }
-                        val decodeOpts = android.graphics.BitmapFactory.Options().apply {
-                            inSampleSize = sample.coerceAtLeast(1)
-                            inPreferredConfig = if (performanceProfile.isLowEnd) {
-                                android.graphics.Bitmap.Config.RGB_565
-                            } else {
-                                android.graphics.Bitmap.Config.ARGB_8888
+                        var bitmap: android.graphics.Bitmap? = null
+                        var attempt = 0
+                        while (bitmap == null && attempt < 3) {
+                            val decodeOpts = android.graphics.BitmapFactory.Options().apply {
+                                inSampleSize = sample.coerceAtLeast(1)
+                                inPreferredConfig = if (performanceProfile.isLowEnd || attempt > 0) {
+                                    android.graphics.Bitmap.Config.RGB_565
+                                } else {
+                                    android.graphics.Bitmap.Config.ARGB_8888
+                                }
+                            }
+                            try {
+                                bitmap = app.contentResolver.openInputStream(customArtUri)?.use { input ->
+                                    android.graphics.BitmapFactory.decodeStream(input, null, decodeOpts)
+                                }
+                                if (bitmap == null) break
+                            } catch (_: OutOfMemoryError) {
+                                sample = (sample * 2).coerceAtLeast(2)
+                                attempt++
                             }
                         }
-                        val bitmap = app.contentResolver.openInputStream(customArtUri)?.use { input ->
-                            android.graphics.BitmapFactory.decodeStream(input, null, decodeOpts)
-                        } ?: throw IllegalStateException("Could not decode image")
+                        val decoded = bitmap ?: throw IllegalStateException("Could not decode image")
                         try {
                             target.outputStream().use { output ->
-                                bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, output)
+                                if (!decoded.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, output)) {
+                                    throw IllegalStateException("Could not encode cover image")
+                                }
                             }
+                            if (!target.exists() || target.length() <= 0L) {
+                                throw IllegalStateException("Encoded cover image is empty")
+                            }
+                        } catch (err: Throwable) {
+                            runCatching { target.delete() }
+                            throw err
                         } finally {
-                            bitmap.recycle()
+                            if (!decoded.isRecycled) decoded.recycle()
                         }
                         // Clean up previous custom artwork file if replaced
                         val prevPath = updated.artworkKey.removePrefix("file://")
@@ -1539,6 +1572,34 @@ class VelvetWaveViewModel(application: Application) : AndroidViewModel(applicati
             onReadyToOpenPlayer()
             emitMessage("Playing \"${track.title}\"")
         }
+    }
+
+    fun playFromSearchQuery(query: String, onReadyToOpenPlayer: () -> Unit = {}) {
+        val library = tracks.value
+        if (library.isEmpty()) {
+            emitMessage("No local tracks available to play")
+            return
+        }
+        val trimmed = query.trim()
+        val matched = if (trimmed.isEmpty()) {
+            library.shuffled()
+        } else {
+            val hits = searchLocalLibrary(trimmed)
+            val fromTracks = hits.tracks
+            when {
+                fromTracks.isNotEmpty() -> fromTracks
+                hits.albums.isNotEmpty() -> hits.albums.first().tracks
+                hits.artists.isNotEmpty() -> hits.artists.first().tracks
+                hits.playlists.isNotEmpty() -> hits.playlists.first().entries.mapNotNull { it.track }
+                else -> emptyList()
+            }
+        }
+        if (matched.isEmpty()) {
+            emitMessage("No matches found for \"$trimmed\"")
+            return
+        }
+        playback.playQueue(matched, startIndex = 0, startPositionMs = 0L)
+        onReadyToOpenPlayer()
     }
 
     fun importPlaylistUri(uri: Uri) {
@@ -2190,34 +2251,57 @@ class VelvetWaveViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun shareLyricCardImage(draft: LyricCardDraft) {
-        runCatching {
-            LyricCardRenderer.renderAndShareCard(
-                context = app,
-                track = draft.track,
-                lyricExcerpt = draft.excerpt,
-                style = draft.style,
-                accentColorInt = draft.accentArgb ?: albumPalette.value.dominant.toArgb(),
-                note = draft.note
-            )
-        }.onFailure {
-            emitMessage("Unable to open share sheet: ${it.localizedMessage}")
+        launchSafe {
+            val accent = draft.accentArgb ?: albumPalette.value.dominant.toArgb()
+            val intentResult = withContext(Dispatchers.IO) {
+                runCatching {
+                    LyricCardRenderer.buildCardShareIntent(
+                        context = app,
+                        track = draft.track,
+                        lyricExcerpt = draft.excerpt,
+                        style = draft.style,
+                        accentColorInt = accent,
+                        note = draft.note
+                    )
+                }
+            }
+            intentResult.onSuccess { chooser ->
+                runCatching { app.startActivity(chooser) }.onFailure {
+                    emitMessage("Unable to open share sheet: ${it.localizedMessage}")
+                }
+            }.onFailure {
+                emitMessage("Unable to open share sheet: ${it.localizedMessage}")
+            }
         }
     }
 
     fun shareCurrentMixtape(title: String, tracksToShare: List<TrackEntity>, note: String) {
         if (tracksToShare.isEmpty()) return
-        val jsonPayload = PlaylistCodec.exportMixtapeJson(
-            playlistName = title,
-            authorName = "VelvetWave Listener",
-            note = note,
-            lyricExcerpt = "",
-            cardStyle = LyricCardStyle.OBSIDIAN_VINYL.name,
-            tracks = tracksToShare
-        )
-        runCatching {
-            LyricCardRenderer.shareMixtapeJson(app, title, jsonPayload)
-        }.onFailure {
-            emitMessage("Could not share mixtape: ${it.localizedMessage}")
+        launchSafe {
+            val intentResult = withContext(Dispatchers.IO) {
+                runCatching {
+                    val jsonPayload = PlaylistCodec.exportMixtapeJson(
+                        playlistName = title,
+                        authorName = "VelvetWave Listener",
+                        note = note,
+                        lyricExcerpt = "",
+                        cardStyle = LyricCardStyle.OBSIDIAN_VINYL.name,
+                        tracks = tracksToShare
+                    )
+                    LyricCardRenderer.buildMixtapeShareIntent(app, title, jsonPayload)
+                }
+            }
+            intentResult.onSuccess { chooser ->
+                if (chooser != null) {
+                    runCatching { app.startActivity(chooser) }.onFailure {
+                        emitMessage("Could not share mixtape: ${it.localizedMessage}")
+                    }
+                } else {
+                    emitMessage("Could not share mixtape: invalid filename")
+                }
+            }.onFailure {
+                emitMessage("Could not share mixtape: ${it.localizedMessage}")
+            }
         }
     }
 

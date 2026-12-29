@@ -344,6 +344,18 @@ fun TrackRowItem(
 ) {
     val motion = LocalVelvetMotion.current
     val spacing = LocalVelvetSpacing.current
+    val formatLabel = remember(track.codec, track.sampleRateHz, track.bitDepth, track.bitrateKbps) {
+        track.compactFormatLabel
+    }
+    val isLossless = remember(track.codec, track.sampleRateHz, track.bitDepth) {
+        track.isLossless
+    }
+    val qualityTier = remember(track.codec, track.sampleRateHz, track.bitDepth, track.bitrateKbps) {
+        track.qualityTier
+    }
+    val durationLabel = remember(track.durationMs) {
+        formatDuration(track.durationMs)
+    }
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered = if (motion.isLowEndDevice) {
         false
@@ -430,9 +442,9 @@ fun TrackRowItem(
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
                 )
                 LosslessSpecText(
-                    text = track.compactFormatLabel,
-                    isLossless = track.isLossless,
-                    qualityTier = track.qualityTier
+                    text = formatLabel,
+                    isLossless = isLossless,
+                    qualityTier = qualityTier
                 )
             }
         }
@@ -440,7 +452,7 @@ fun TrackRowItem(
         Spacer(Modifier.width(spacing.sm))
 
         Text(
-            text = formatDuration(track.durationMs),
+            text = durationLabel,
             style = MaterialTheme.typography.labelSmall.withTabularNumerals(),
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -581,7 +593,7 @@ fun MiniPlayerBar(
         color = surfaceContainer,
         border = BorderStroke(
             VelvetDimensions.hairline,
-            accentTint.copy(alpha = 0.26f)
+            accentTint.copy(alpha = 0.36f)
         ),
         modifier = modifier
             .fillMaxWidth()
@@ -666,7 +678,7 @@ fun MiniPlayerBar(
                         Text(
                             text = track.artist,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -699,7 +711,7 @@ fun MiniPlayerBar(
                             Text(
                                 text = artist,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -794,18 +806,26 @@ private fun MiniPlayerProgressBar(
     )
     val displayFraction = if (isDragging) dragFraction else smoothedProgress
 
-    val trackHeight by animateDpAsState(
-        targetValue = if (isDragging) 5.dp else 3.dp,
-        animationSpec = motion.spatialFast(),
-        label = "miniSeekHeight"
-    )
-    val thumbRadius by animateDpAsState(
-        targetValue = if (isDragging) 6.dp else 0.dp,
-        animationSpec = motion.spatialFast(),
-        label = "miniSeekThumb"
-    )
+    val trackHeight = if (lightweightMotion) {
+        if (isDragging) 5.dp else 3.dp
+    } else {
+        animateDpAsState(
+            targetValue = if (isDragging) 5.dp else 3.dp,
+            animationSpec = motion.spatialFast(),
+            label = "miniSeekHeight"
+        ).value
+    }
+    val thumbRadius = if (lightweightMotion) {
+        if (isDragging) 6.dp else 0.dp
+    } else {
+        animateDpAsState(
+            targetValue = if (isDragging) 6.dp else 0.dp,
+            animationSpec = motion.spatialFast(),
+            label = "miniSeekThumb"
+        ).value
+    }
 
-    val subtleTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
+    val subtleTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f)
     val playedColor = accentTint
 
     Box(

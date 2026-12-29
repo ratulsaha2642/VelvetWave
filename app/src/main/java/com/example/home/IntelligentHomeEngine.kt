@@ -642,22 +642,25 @@ object IntelligentHomeEngine {
         val nowMonth = nowCal.get(Calendar.MONTH)
         val nowDay = nowCal.get(Calendar.DAY_OF_MONTH)
 
+        val scratchCal = Calendar.getInstance()
         val priorYearEvents = playEvents.filter { ev ->
-            val cal = Calendar.getInstance().apply { timeInMillis = ev.timestamp }
-            cal.get(Calendar.YEAR) < nowYear &&
-                cal.get(Calendar.MONTH) == nowMonth &&
-                cal.get(Calendar.DAY_OF_MONTH) == nowDay
+            scratchCal.timeInMillis = ev.timestamp
+            scratchCal.get(Calendar.YEAR) < nowYear &&
+                scratchCal.get(Calendar.MONTH) == nowMonth &&
+                scratchCal.get(Calendar.DAY_OF_MONTH) == nowDay
         }
         val matchedEvents: List<ListeningEventEntity>
         val periodLabel: String
         if (priorYearEvents.isNotEmpty()) {
             matchedEvents = priorYearEvents
-            val year = Calendar.getInstance().apply { timeInMillis = priorYearEvents.maxOf { it.timestamp } }.get(Calendar.YEAR)
+            scratchCal.timeInMillis = priorYearEvents.maxOf { it.timestamp }
+            val year = scratchCal.get(Calendar.YEAR)
             periodLabel = "On This Day in $year"
         } else {
             val priorMonthEvents = playEvents.filter { ev ->
-                (nowMs - ev.timestamp) >= 28L * DAY_MS &&
-                    Calendar.getInstance().apply { timeInMillis = ev.timestamp }.get(Calendar.DAY_OF_MONTH) == nowDay
+                if ((nowMs - ev.timestamp) < 28L * DAY_MS) return@filter false
+                scratchCal.timeInMillis = ev.timestamp
+                scratchCal.get(Calendar.DAY_OF_MONTH) == nowDay
             }
             if (priorMonthEvents.isEmpty()) return null
             matchedEvents = priorMonthEvents
@@ -734,9 +737,10 @@ object IntelligentHomeEngine {
 
         val dayNames = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
         val weekdayMsMap = mutableMapOf<Int, Long>()
+        val scratchCal = Calendar.getInstance()
         for (ev in weekEvents) {
-            val cal = Calendar.getInstance().apply { timeInMillis = ev.timestamp }
-            val idx = when (cal.get(Calendar.DAY_OF_WEEK)) {
+            scratchCal.timeInMillis = ev.timestamp
+            val idx = when (scratchCal.get(Calendar.DAY_OF_WEEK)) {
                 Calendar.MONDAY -> 0
                 Calendar.TUESDAY -> 1
                 Calendar.WEDNESDAY -> 2

@@ -131,6 +131,7 @@ import kotlin.math.roundToInt
 fun NowPlayingSheet(
     playbackState: PlayerPlaybackState,
     lyrics: List<LyricLineEntity>,
+    modifier: Modifier = Modifier,
     lyricsState: com.example.lyrics.LyricsLoadState = com.example.lyrics.LyricsLoadState.Idle,
     lyricsSearchResults: List<com.example.lyrics.LyricsCandidate> = emptyList(),
     isSearchingLyrics: Boolean = false,
@@ -199,7 +200,6 @@ fun NowPlayingSheet(
     onSetLyricFontSizeSp: (Int) -> Unit = {},
     onSetLyricOffsetMs: (Long) -> Unit = {},
     onHapticTick: () -> Unit,
-    modifier: Modifier = Modifier,
     progressFlow: StateFlow<PlaybackProgress>? = null
 ) {
     val track = playbackState.currentTrack ?: return
@@ -354,10 +354,14 @@ fun NowPlayingSheet(
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
                                         .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.62f))
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
                                         .testTag("now_playing_collapse_button")
                                 ) {
-                                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Collapse")
+                                    Icon(
+                                        Icons.Filled.KeyboardArrowDown,
+                                        contentDescription = "Collapse",
+                                        tint = MaterialTheme.colorScheme.onSurface
+                                    )
                                 }
 
                                 if (!isWide) {
@@ -379,10 +383,14 @@ fun NowPlayingSheet(
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
                                         .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.62f))
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f))
                                         .testTag("now_playing_eq_button")
                                 ) {
-                                    Icon(Icons.Filled.Tune, contentDescription = "Equalizer")
+                                    Icon(
+                                        Icons.Filled.Tune,
+                                        contentDescription = "Equalizer",
+                                        tint = MaterialTheme.colorScheme.onSurface
+                                    )
                                 }
                             }
                         }
@@ -431,6 +439,7 @@ fun NowPlayingSheet(
                                 swipeTrackNavigation = swipeTrackNavigation,
                                 doubleTapPlayPause = doubleTapPlayPause,
                                 onHapticTick = onHapticTick,
+                                bottomPadding = 4.dp,
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
@@ -1442,8 +1451,8 @@ private fun <T> ExpressivePillTabBar(
     labelOf: (T) -> String,
     tagOf: (T) -> String,
     onSelect: (T) -> Unit,
-    equalWidth: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    equalWidth: Boolean = false
 ) {
     val options = remember(tabs) { tabs.map { it to labelOf(it) } }
     VelvetConnectedButtonGroup(

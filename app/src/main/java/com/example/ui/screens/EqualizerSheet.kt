@@ -93,6 +93,7 @@ import kotlin.math.roundToInt
 fun EqualizerSheet(
     eqState: EqualizerState,
     presets: List<EqPresetEntity>,
+    modifier: Modifier = Modifier,
     activeDeviceKey: String = "SPEAKER",
     activeDeviceLabel: String = "Device Speaker",
     activeRouteKey: String = "SPEAKER",
@@ -115,8 +116,7 @@ fun EqualizerSheet(
     onRenameCustomPreset: (String, String) -> Unit = { _, _ -> },
     onDeleteCustomPreset: (String) -> Unit,
     onSaveDeviceProfile: () -> Unit = {},
-    onRemoveDeviceProfile: () -> Unit = {},
-    modifier: Modifier = Modifier
+    onRemoveDeviceProfile: () -> Unit = {}
 ) {
     var showSaveDialog by remember { mutableStateOf(false) }
     var renamingPreset by remember { mutableStateOf<EqPresetEntity?>(null) }

@@ -42,87 +42,102 @@ object VelvetMediaBrowseTree {
         buildFolderItem(CATEGORY_PLAYLISTS, "Playlists", MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS)
     )
 
+    private val titleComparator = compareBy<TrackEntity, String>(String.CASE_INSENSITIVE_ORDER) { it.title }
+    private val albumTrackComparator = compareBy<TrackEntity> { it.discNumber }
+        .thenBy { it.trackNumber }
+        .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title }
+    private val artistTrackComparator = compareBy<TrackEntity, String>(String.CASE_INSENSITIVE_ORDER) { it.album }
+        .thenBy { it.trackNumber }
+        .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title }
+
+    private fun <T> paginate(list: List<T>, page: Int, pageSize: Int): List<T> {
+        val safePageSize = pageSize.coerceIn(1, MAX_CHILDREN_PER_PAGE)
+        val start = page.coerceAtLeast(0) * safePageSize
+        if (start >= list.size) return emptyList()
+        return list.subList(start, (start + safePageSize).coerceAtMost(list.size))
+    }
+
     fun getChildren(
         parentId: String,
         tracks: List<TrackEntity>,
         playlists: List<PlaylistWithItems>,
         page: Int = 0,
         pageSize: Int = MAX_CHILDREN_PER_PAGE
-    ): List<MediaItem> {
-        val safePageSize = pageSize.coerceIn(1, MAX_CHILDREN_PER_PAGE)
-        val safePage = page.coerceAtLeast(0)
-        val items: List<MediaItem> = when {
-            parentId == ROOT_ID -> buildRootCategories()
-            parentId == CATEGORY_SONGS -> tracks
-                .sortedBy { it.title.lowercase() }
-                .map { buildPlayableTrackItem(it) }
-            parentId == CATEGORY_FAVORITES -> tracks
-                .filter { it.isFavorite }
-                .sortedBy { it.title.lowercase() }
-                .map { buildPlayableTrackItem(it) }
-            parentId == CATEGORY_ALBUMS -> tracks
-                .groupBy { it.album.ifBlank { "Unknown Album" } }
+    ): List<MediaItem> = when {
+        parentId == ROOT_ID -> paginate(buildRootCategories(), page, pageSize)
+        parentId == CATEGORY_SONGS -> paginate(tracks.sortedWith(titleComparator), page, pageSize)
+            .map { buildPlayableTrackItem(it) }
+        parentId == CATEGORY_FAVORITES -> paginate(tracks.filter { it.isFavorite }.sortedWith(titleComparator), page, pageSize)
+            .map { buildPlayableTrackItem(it) }
+        parentId == CATEGORY_ALBUMS -> paginate(
+            tracks.groupBy { it.album.ifBlank { "Unknown Album" } }
                 .entries
-                .sortedBy { it.key.lowercase() }
-                .map { (album, list) ->
-                    buildFolderItem(
-                        mediaId = "$PREFIX_ALBUM$album",
-                        title = album,
-                        subtitle = "${list.firstOrNull()?.artist.orEmpty()} • ${list.size} songs",
-                        artworkUri = parseSafeArtworkUri(list.firstOrNull()?.artworkKey),
-                        mediaType = MediaMetadata.MEDIA_TYPE_ALBUM
-                    )
-                }
-            parentId == CATEGORY_ARTISTS -> tracks
-                .groupBy { it.artist.ifBlank { "Unknown Artist" } }
-                .entries
-                .sortedBy { it.key.lowercase() }
-                .map { (artist, list) ->
-                    buildFolderItem(
-                        mediaId = "$PREFIX_ARTIST$artist",
-                        title = artist,
-                        subtitle = "${list.size} songs",
-                        artworkUri = parseSafeArtworkUri(list.firstOrNull()?.artworkKey),
-                        mediaType = MediaMetadata.MEDIA_TYPE_ARTIST
-                    )
-                }
-            parentId == CATEGORY_PLAYLISTS -> playlists
-                .sortedBy { it.playlist.name.lowercase() }
-                .map { pl ->
-                    buildFolderItem(
-                        mediaId = "$PREFIX_PLAYLIST${pl.playlist.id}",
-                        title = pl.playlist.name,
-                        subtitle = "${pl.entries.count { it.track != null }} songs",
-                        mediaType = MediaMetadata.MEDIA_TYPE_PLAYLIST
-                    )
-                }
-            parentId.startsWith(PREFIX_ALBUM) -> {
-                val albumName = parentId.removePrefix(PREFIX_ALBUM)
-                tracks.filter { it.album.ifBlank { "Unknown Album" } == albumName }
-                    .sortedWith(compareBy<TrackEntity> { it.discNumber }.thenBy { it.trackNumber }.thenBy { it.title.lowercase() })
-                    .map { buildPlayableTrackItem(it) }
-            }
-            parentId.startsWith(PREFIX_ARTIST) -> {
-                val artistName = parentId.removePrefix(PREFIX_ARTIST)
-                tracks.filter { it.artist.ifBlank { "Unknown Artist" } == artistName }
-                    .sortedWith(compareBy<TrackEntity> { it.album.lowercase() }.thenBy { it.trackNumber }.thenBy { it.title.lowercase() })
-                    .map { buildPlayableTrackItem(it) }
-            }
-            parentId.startsWith(PREFIX_PLAYLIST) -> {
-                val playlistId = parentId.removePrefix(PREFIX_PLAYLIST)
-                playlists.firstOrNull { it.playlist.id == playlistId }
-                    ?.entries
-                    ?.mapNotNull { it.track }
-                    ?.map { buildPlayableTrackItem(it) }
-                    .orEmpty()
-            }
-            else -> emptyList()
+                .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.key }),
+            page,
+            pageSize
+        ).map { (album, list) ->
+            buildFolderItem(
+                mediaId = "$PREFIX_ALBUM$album",
+                title = album,
+                subtitle = "${list.firstOrNull()?.artist.orEmpty()} • ${list.size} songs",
+                artworkUri = parseSafeArtworkUri(list.firstOrNull()?.artworkKey),
+                mediaType = MediaMetadata.MEDIA_TYPE_ALBUM
+            )
         }
-
-        val start = safePage * safePageSize
-        if (start >= items.size) return emptyList()
-        val end = (start + safePageSize).coerceAtMost(items.size)
-        return items.subList(start, end)
+        parentId == CATEGORY_ARTISTS -> paginate(
+            tracks.groupBy { it.artist.ifBlank { "Unknown Artist" } }
+                .entries
+                .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.key }),
+            page,
+            pageSize
+        ).map { (artist, list) ->
+            buildFolderItem(
+                mediaId = "$PREFIX_ARTIST$artist",
+                title = artist,
+                subtitle = "${list.size} songs",
+                artworkUri = parseSafeArtworkUri(list.firstOrNull()?.artworkKey),
+                mediaType = MediaMetadata.MEDIA_TYPE_ARTIST
+            )
+        }
+        parentId == CATEGORY_PLAYLISTS -> paginate(
+            playlists.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.playlist.name }),
+            page,
+            pageSize
+        ).map { pl ->
+            buildFolderItem(
+                mediaId = "$PREFIX_PLAYLIST${pl.playlist.id}",
+                title = pl.playlist.name,
+                subtitle = "${pl.entries.count { it.track != null }} songs",
+                mediaType = MediaMetadata.MEDIA_TYPE_PLAYLIST
+            )
+        }
+        parentId.startsWith(PREFIX_ALBUM) -> {
+            val albumName = parentId.removePrefix(PREFIX_ALBUM)
+            paginate(
+                tracks.filter { it.album.ifBlank { "Unknown Album" } == albumName }
+                    .sortedWith(albumTrackComparator),
+                page,
+                pageSize
+            ).map { buildPlayableTrackItem(it) }
+        }
+        parentId.startsWith(PREFIX_ARTIST) -> {
+            val artistName = parentId.removePrefix(PREFIX_ARTIST)
+            paginate(
+                tracks.filter { it.artist.ifBlank { "Unknown Artist" } == artistName }
+                    .sortedWith(artistTrackComparator),
+                page,
+                pageSize
+            ).map { buildPlayableTrackItem(it) }
+        }
+        parentId.startsWith(PREFIX_PLAYLIST) -> {
+            val playlistId = parentId.removePrefix(PREFIX_PLAYLIST)
+            val entries = playlists.firstOrNull { it.playlist.id == playlistId }
+                ?.entries
+                ?.mapNotNull { it.track }
+                .orEmpty()
+            paginate(entries, page, pageSize).map { buildPlayableTrackItem(it) }
+        }
+        else -> emptyList()
     }
 
     fun getItemById(
@@ -163,14 +178,14 @@ object VelvetMediaBrowseTree {
         tracks: List<TrackEntity>,
         maxResults: Int = 50
     ): List<MediaItem> {
-        val clean = query.trim().lowercase()
+        val clean = query.trim()
         if (clean.isEmpty()) return emptyList()
         return tracks.asSequence()
             .filter {
-                it.title.lowercase().contains(clean) ||
-                    it.artist.lowercase().contains(clean) ||
-                    it.album.lowercase().contains(clean) ||
-                    it.genre.lowercase().contains(clean)
+                it.title.contains(clean, ignoreCase = true) ||
+                    it.artist.contains(clean, ignoreCase = true) ||
+                    it.album.contains(clean, ignoreCase = true) ||
+                    it.genre.contains(clean, ignoreCase = true)
             }
             .take(maxResults.coerceIn(1, MAX_CHILDREN_PER_PAGE))
             .map { buildPlayableTrackItem(it) }

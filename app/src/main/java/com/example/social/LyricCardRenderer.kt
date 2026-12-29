@@ -31,22 +31,27 @@ object LyricCardRenderer {
 
     private val safeFilenameRegex = Regex("[^a-z0-9]+")
 
-    fun renderAndShareCard(
+    fun buildCardShareIntent(
         context: Context,
         track: TrackEntity,
         lyricExcerpt: String,
         style: LyricCardStyle,
         accentColorInt: Int,
         note: String = ""
-    ) {
+    ): Intent {
         val bitmap = renderCardBitmap(context, track, lyricExcerpt, style, accentColorInt, note)
         val sharedDir = File(context.cacheDir, "shared").apply { mkdirs() }
         pruneOldSharedFiles(sharedDir)
         val file = File(sharedDir, "velvet_lyric_card_${System.currentTimeMillis()}.png")
         try {
             FileOutputStream(file).use { out ->
-                bitmap.compress(Bitmap.CompressFormat.PNG, 96, out)
+                if (!bitmap.compress(Bitmap.CompressFormat.PNG, 96, out)) {
+                    throw IllegalStateException("Could not encode lyric card PNG")
+                }
             }
+        } catch (err: Throwable) {
+            runCatching { file.delete() }
+            throw err
         } finally {
             if (!bitmap.isRecycled) bitmap.recycle()
         }
@@ -67,17 +72,28 @@ object LyricCardRenderer {
             putExtra(Intent.EXTRA_TEXT, caption)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        val chooser = Intent.createChooser(shareIntent, "Share VelvetWave Lyric Card").apply {
+        return Intent.createChooser(shareIntent, "Share VelvetWave Lyric Card").apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
+    }
+
+    fun renderAndShareCard(
+        context: Context,
+        track: TrackEntity,
+        lyricExcerpt: String,
+        style: LyricCardStyle,
+        accentColorInt: Int,
+        note: String = ""
+    ) {
+        val chooser = buildCardShareIntent(context, track, lyricExcerpt, style, accentColorInt, note)
         context.startActivity(chooser)
     }
 
-    fun shareMixtapeJson(
+    fun buildMixtapeShareIntent(
         context: Context,
         title: String,
         jsonPayload: String
-    ) {
+    ): Intent? {
         val sharedDir = File(context.cacheDir, "shared").apply { mkdirs() }
         pruneOldSharedFiles(sharedDir)
         val safeName = title.lowercase().replace(safeFilenameRegex, "_").trim('_')
@@ -86,9 +102,14 @@ object LyricCardRenderer {
         val file = File(sharedDir, "$safeName.velvetmix.json")
         val baseCanonical = sharedDir.canonicalPath + File.separator
         if (!file.canonicalPath.startsWith(baseCanonical)) {
-            return
+            return null
         }
-        file.writeText(jsonPayload)
+        try {
+            file.writeText(jsonPayload, Charsets.UTF_8)
+        } catch (err: Throwable) {
+            runCatching { file.delete() }
+            throw err
+        }
         val uri = FileProvider.getUriForFile(
             context,
             "${context.packageName}.fileprovider",
@@ -101,9 +122,17 @@ object LyricCardRenderer {
             putExtra(Intent.EXTRA_TEXT, "Import this .velvetmix.json mixtape into VelvetWave!")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        val chooser = Intent.createChooser(intent, "Share Mixtape Bundle").apply {
+        return Intent.createChooser(intent, "Share Mixtape Bundle").apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
+    }
+
+    fun shareMixtapeJson(
+        context: Context,
+        title: String,
+        jsonPayload: String
+    ) {
+        val chooser = buildMixtapeShareIntent(context, title, jsonPayload) ?: return
         context.startActivity(chooser)
     }
 

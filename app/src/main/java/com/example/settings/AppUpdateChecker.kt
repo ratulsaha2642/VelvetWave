@@ -636,7 +636,8 @@ object AppUpdateChecker {
                     return ManifestHttpResponse.NetworkError
                 }
                 val endpoint = URL(currentUrl)
-                connection = (endpoint.openConnection() as HttpsURLConnection).apply {
+                connection = (endpoint.openConnection() as? HttpsURLConnection
+                    ?: return ManifestHttpResponse.NetworkError).apply {
                     requestMethod = "GET"
                     connectTimeout = CONNECT_TIMEOUT_MS
                     readTimeout = READ_TIMEOUT_MS

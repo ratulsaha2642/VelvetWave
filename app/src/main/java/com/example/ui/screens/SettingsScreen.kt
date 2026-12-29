@@ -108,6 +108,7 @@ import com.example.ui.theme.LocalVelvetSemanticColors
 fun SettingsScreen(
     settings: UserSettings,
     tracks: List<TrackEntity>,
+    modifier: Modifier = Modifier,
     folders: List<FolderSummary> = emptyList(),
     outputDevices: List<AudioOutputDeviceInfo> = emptyList(),
     eqState: EqualizerState,
@@ -156,8 +157,7 @@ fun SettingsScreen(
     onExportDiagnosticReportUri: (Uri) -> Unit = {},
     onOpenStats: () -> Unit = {},
     onOpenEqualizer: () -> Unit,
-    extraBottomPadding: Dp = 0.dp,
-    modifier: Modifier = Modifier
+    extraBottomPadding: Dp = 0.dp
 ) {
     var selectedCategory by rememberSaveable { mutableStateOf(SettingsCategoryId.GENERAL) }
     var compactShowingDetail by rememberSaveable { mutableStateOf(false) }

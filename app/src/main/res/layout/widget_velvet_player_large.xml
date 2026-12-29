@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/player_widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
@@ -53,18 +54,18 @@
         android:scaleType="fitXY"
         android:src="@drawable/bg_widget_stroke" />
 
+    <!-- Safe sum: 12 + 60 + 4(min) + 30 + 4(min) + 44 + 12 = 166dp; flexible spacers distribute height cleanly across 184dp-280dp+ -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:baselineAligned="false"
-        android:gravity="center_vertical"
         android:orientation="vertical"
         android:paddingStart="16dp"
-        android:paddingTop="10dp"
+        android:paddingTop="12dp"
         android:paddingEnd="16dp"
-        android:paddingBottom="10dp">
+        android:paddingBottom="12dp">
 
-        <!-- Album-forward header with balanced 72dp rounded artwork and prominent typography -->
+        <!-- Album-forward header with 60dp rounded artwork matched exactly to the 28+4+28 right action stack -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -74,8 +75,8 @@
 
             <FrameLayout
                 android:id="@+id/widget_artwork_frame"
-                android:layout_width="62dp"
-                android:layout_height="62dp">
+                android:layout_width="60dp"
+                android:layout_height="60dp">
 
                 <ImageView
                     android:id="@+id/widget_artwork_bg"
@@ -100,8 +101,9 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:gravity="center_vertical"
                 android:orientation="vertical"
-                android:paddingStart="14dp"
+                android:paddingStart="12dp"
                 android:paddingEnd="10dp">
 
                 <TextView
@@ -110,23 +112,24 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:includeFontPadding="false"
+                    android:lineSpacingExtra="1dp"
                     android:maxLines="2"
                     android:text="@string/widget_idle_title"
                     android:textColor="@color/player_widget_title"
-                    android:textSize="17sp"
+                    android:textSize="16sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/widget_subtitle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="3dp"
                     android:ellipsize="end"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="@string/widget_idle_subtitle"
                     android:textColor="@color/player_widget_subtitle"
-                    android:textSize="13sp" />
+                    android:textSize="12.5sp" />
             </LinearLayout>
 
             <LinearLayout
@@ -136,13 +139,13 @@
                 android:orientation="vertical">
 
                 <FrameLayout
-                    android:layout_width="30dp"
-                    android:layout_height="30dp">
+                    android:layout_width="28dp"
+                    android:layout_height="28dp">
 
                     <ImageView
                         android:id="@+id/widget_btn_favorite_bg"
-                        android:layout_width="30dp"
-                        android:layout_height="30dp"
+                        android:layout_width="28dp"
+                        android:layout_height="28dp"
                         android:layout_gravity="center"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
@@ -150,25 +153,25 @@
 
                     <ImageButton
                         android:id="@+id/widget_btn_favorite"
-                        android:layout_width="30dp"
-                        android:layout_height="30dp"
+                        android:layout_width="28dp"
+                        android:layout_height="28dp"
                         android:layout_gravity="center"
                         android:background="@android:color/transparent"
                         android:contentDescription="@string/widget_cd_favorite"
-                        android:padding="7dp"
+                        android:padding="6dp"
                         android:scaleType="centerInside"
                         android:src="@drawable/ic_widget_favorite_border" />
                 </FrameLayout>
 
                 <FrameLayout
-                    android:layout_width="30dp"
-                    android:layout_height="30dp"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
                     android:layout_marginTop="4dp">
 
                     <ImageView
                         android:id="@+id/widget_btn_more_bg"
-                        android:layout_width="30dp"
-                        android:layout_height="30dp"
+                        android:layout_width="28dp"
+                        android:layout_height="28dp"
                         android:layout_gravity="center"
                         android:contentDescription="@null"
                         android:importantForAccessibility="no"
@@ -176,31 +179,37 @@
 
                     <ImageButton
                         android:id="@+id/widget_btn_more"
-                        android:layout_width="30dp"
-                        android:layout_height="30dp"
+                        android:layout_width="28dp"
+                        android:layout_height="28dp"
                         android:layout_gravity="center"
                         android:background="@android:color/transparent"
                         android:contentDescription="@string/widget_cd_more"
-                        android:padding="8dp"
+                        android:padding="7dp"
                         android:scaleType="centerInside"
                         android:src="@drawable/ic_widget_more" />
                 </FrameLayout>
             </LinearLayout>
         </LinearLayout>
 
-        <!-- M3 Expressive wavy/pill progress bar -->
+        <!-- android.widget.Space is unsupported in RemoteViews; FrameLayout acts as a flexible spacer -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:minHeight="4dp"
+            tools:ignore="UselessLeaf" />
+
+        <!-- M3 Expressive wavy/pill progress bar aligned edge-to-edge with timestamps -->
         <LinearLayout
             android:id="@+id/widget_progress_row"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:layout_marginBottom="6dp"
             android:orientation="vertical">
 
             <FrameLayout
                 android:id="@+id/widget_progress_container"
                 android:layout_width="match_parent"
-                android:layout_height="16dp">
+                android:layout_height="14dp">
 
                 <ImageView
                     android:id="@+id/widget_progress_bar"
@@ -213,7 +222,7 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="4dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -227,10 +236,12 @@
                     android:textSize="11sp"
                     android:textStyle="bold" />
 
+                <!-- android.widget.Space is unsupported in RemoteViews; FrameLayout acts as a flexible spacer -->
                 <FrameLayout
                     android:layout_width="0dp"
                     android:layout_height="1dp"
-                    android:layout_weight="1" />
+                    android:layout_weight="1"
+                    tools:ignore="UselessLeaf" />
 
                 <TextView
                     android:id="@+id/player_widget_time_total"
@@ -245,10 +256,18 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Expressive transport hierarchy: ghost tertiary toggles, tonal skip circles, hero 50dp morphing Play/Pause -->
+        <!-- android.widget.Space is unsupported in RemoteViews; FrameLayout acts as a flexible spacer -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:minHeight="4dp"
+            tools:ignore="UselessLeaf" />
+
+        <!-- Expressive transport hierarchy: ghost tertiary toggles, tonal skip circles, hero 44dp morphing Play/Pause -->
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="44dp"
             android:baselineAligned="false"
             android:gravity="center_vertical"
             android:orientation="horizontal">
@@ -260,8 +279,8 @@
 
                 <ImageView
                     android:id="@+id/widget_btn_shuffle_bg"
-                    android:layout_width="34dp"
-                    android:layout_height="34dp"
+                    android:layout_width="30dp"
+                    android:layout_height="30dp"
                     android:layout_gravity="center"
                     android:contentDescription="@null"
                     android:importantForAccessibility="no"
@@ -269,12 +288,12 @@
 
                 <ImageButton
                     android:id="@+id/widget_btn_shuffle"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
                     android:layout_gravity="center"
                     android:background="@android:color/transparent"
                     android:contentDescription="@string/widget_cd_shuffle_off"
-                    android:padding="10dp"
+                    android:padding="9dp"
                     android:scaleType="centerInside"
                     android:src="@drawable/ic_widget_shuffle" />
             </FrameLayout>
@@ -286,8 +305,8 @@
 
                 <ImageView
                     android:id="@+id/widget_btn_prev_bg"
-                    android:layout_width="38dp"
-                    android:layout_height="38dp"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
                     android:layout_gravity="center"
                     android:contentDescription="@null"
                     android:importantForAccessibility="no"
@@ -295,8 +314,8 @@
 
                 <ImageButton
                     android:id="@+id/widget_btn_prev"
-                    android:layout_width="42dp"
-                    android:layout_height="42dp"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
                     android:layout_gravity="center"
                     android:background="@android:color/transparent"
                     android:contentDescription="@string/widget_cd_previous"
@@ -338,8 +357,8 @@
 
                 <ImageView
                     android:id="@+id/widget_btn_next_bg"
-                    android:layout_width="38dp"
-                    android:layout_height="38dp"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
                     android:layout_gravity="center"
                     android:contentDescription="@null"
                     android:importantForAccessibility="no"
@@ -347,8 +366,8 @@
 
                 <ImageButton
                     android:id="@+id/widget_btn_next"
-                    android:layout_width="42dp"
-                    android:layout_height="42dp"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
                     android:layout_gravity="center"
                     android:background="@android:color/transparent"
                     android:contentDescription="@string/widget_cd_next"
@@ -364,8 +383,8 @@
 
                 <ImageView
                     android:id="@+id/widget_btn_repeat_bg"
-                    android:layout_width="34dp"
-                    android:layout_height="34dp"
+                    android:layout_width="30dp"
+                    android:layout_height="30dp"
                     android:layout_gravity="center"
                     android:contentDescription="@null"
                     android:importantForAccessibility="no"
@@ -373,12 +392,12 @@
 
                 <ImageButton
                     android:id="@+id/widget_btn_repeat"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
                     android:layout_gravity="center"
                     android:background="@android:color/transparent"
                     android:contentDescription="@string/widget_cd_repeat_off"
-                    android:padding="10dp"
+                    android:padding="9dp"
                     android:scaleType="centerInside"
                     android:src="@drawable/ic_widget_repeat" />
             </FrameLayout>

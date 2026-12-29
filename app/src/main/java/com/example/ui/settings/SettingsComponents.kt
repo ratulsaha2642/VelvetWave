@@ -221,12 +221,12 @@ fun SettingsSearchField(
 fun SettingsCategoryRow(
     categoryId: SettingsCategoryId,
     selected: Boolean,
+    modifier: Modifier = Modifier,
     compactRail: Boolean = false,
     showChevron: Boolean = !compactRail,
     usePillShape: Boolean = !showChevron,
     position: SettingsItemPosition = SettingsItemPosition.ONLY,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    onClick: () -> Unit
 ) {
     val motion = LocalVelvetMotion.current
     val interactionSource = remember { MutableInteractionSource() }

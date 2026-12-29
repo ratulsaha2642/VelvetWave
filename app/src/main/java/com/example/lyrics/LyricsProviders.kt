@@ -94,7 +94,8 @@ class ProviderHttpClient(
             }
             var conn: HttpsURLConnection? = null
             try {
-                conn = (URL(currentUrl).openConnection() as HttpsURLConnection).apply {
+                conn = (URL(currentUrl).openConnection() as? HttpsURLConnection
+                    ?: throw SecurityException("Expected HTTPS connection")).apply {
                     requestMethod = "GET"
                     connectTimeout = connectTimeoutMs
                     readTimeout = readTimeoutMs

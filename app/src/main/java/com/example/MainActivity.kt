@@ -2,10 +2,12 @@ package com.example
 
 import android.Manifest
 import android.app.Activity
+import android.app.SearchManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -174,6 +176,8 @@ class MainActivity : ComponentActivity() {
     private var openNowPlayingRequestCount by mutableIntStateOf(0)
     private var incomingAudioUri by mutableStateOf<Uri?>(null)
     private var incomingAudioRequestId by mutableIntStateOf(0)
+    private var pendingMediaSearchQuery by mutableStateOf<String?>(null)
+    private var pendingMediaSearchRequestId by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -187,7 +191,9 @@ class MainActivity : ComponentActivity() {
                 vm = vm,
                 openNowPlayingSignal = openNowPlayingRequestCount,
                 incomingAudioUri = incomingAudioUri,
-                incomingAudioRequestId = incomingAudioRequestId
+                incomingAudioRequestId = incomingAudioRequestId,
+                mediaSearchQuery = pendingMediaSearchQuery,
+                mediaSearchRequestId = pendingMediaSearchRequestId
             )
         }
     }
@@ -206,6 +212,16 @@ class MainActivity : ComponentActivity() {
             incomingAudioUri = uri
             incomingAudioRequestId++
         }
+        if (intent?.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) {
+            val query = intent.getStringExtra(SearchManager.QUERY)
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+                ?: intent.getStringExtra(MediaStore.EXTRA_MEDIA_TITLE)?.trim()?.takeIf { it.isNotEmpty() }
+                ?: intent.getStringExtra(MediaStore.EXTRA_MEDIA_ARTIST)?.trim()?.takeIf { it.isNotEmpty() }
+                ?: intent.getStringExtra(MediaStore.EXTRA_MEDIA_ALBUM)?.trim().orEmpty()
+            pendingMediaSearchQuery = query
+            pendingMediaSearchRequestId++
+        }
     }
 }
 
@@ -215,7 +231,9 @@ internal fun VelvetWaveRoot(
     vm: VelvetWaveViewModel,
     openNowPlayingSignal: Int = 0,
     incomingAudioUri: Uri? = null,
-    incomingAudioRequestId: Int = 0
+    incomingAudioRequestId: Int = 0,
+    mediaSearchQuery: String? = null,
+    mediaSearchRequestId: Int = 0
 ) {
     val view = LocalView.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -279,6 +297,15 @@ internal fun VelvetWaveRoot(
         val uri = incomingAudioUri
         if (incomingAudioRequestId > 0 && uri != null) {
             vm.playExternalAudioUri(uri) {
+                showNowPlaying = true
+            }
+        }
+    }
+
+    LaunchedEffect(mediaSearchRequestId, tracksLoaded) {
+        val query = mediaSearchQuery
+        if (mediaSearchRequestId > 0 && query != null && tracksLoaded) {
+            vm.playFromSearchQuery(query) {
                 showNowPlaying = true
             }
         }
@@ -994,6 +1021,7 @@ internal fun VelvetWaveRoot(
 
 @Composable
 internal fun VelvetWaveNavChromeScaffold(
+    modifier: Modifier = Modifier,
     selectedRouteKey: String = "discover",
     navigationLayoutPref: NavigationLayoutPref = NavigationLayoutPref.AUTOMATIC,
     playbackState: com.example.data.model.PlayerPlaybackState = com.example.data.model.PlayerPlaybackState(),
@@ -1015,7 +1043,6 @@ internal fun VelvetWaveNavChromeScaffold(
     onJumpToQueueIndex: (Int) -> Unit = {},
     progressFlow: StateFlow<PlaybackProgress>? = null,
     miniPlayerSwipeSkip: Boolean = true,
-    modifier: Modifier = Modifier,
     content: @Composable (HomeWidthBand, androidx.compose.ui.unit.Dp) -> Unit
 ) {
     val motion = LocalVelvetMotion.current

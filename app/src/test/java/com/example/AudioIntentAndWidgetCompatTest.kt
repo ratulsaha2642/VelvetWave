@@ -150,12 +150,15 @@ class AudioIntentAndWidgetCompatTest {
         val cases = listOf(
             Triple(140, 56, R.layout.widget_velvet_player_mini),
             Triple(180, 100, R.layout.widget_velvet_player_mini),
+            Triple(140, 110, R.layout.widget_velvet_player_square),
             Triple(140, 140, R.layout.widget_velvet_player_square),
             Triple(170, 240, R.layout.widget_velvet_player_square),
             Triple(220, 64, R.layout.widget_velvet_player_compact),
-            Triple(260, 110, R.layout.widget_velvet_player_compact),
+            Triple(260, 96, R.layout.widget_velvet_player_compact),
             Triple(300, 64, R.layout.widget_velvet_player_wide),
             Triple(420, 96, R.layout.widget_velvet_player_wide),
+            Triple(250, 110, R.layout.widget_velvet_player),
+            Triple(260, 110, R.layout.widget_velvet_player),
             Triple(250, 132, R.layout.widget_velvet_player),
             Triple(360, 150, R.layout.widget_velvet_player),
             Triple(280, 200, R.layout.widget_velvet_player_large),
@@ -218,12 +221,16 @@ class AudioIntentAndWidgetCompatTest {
         )
 
         val sizeChecks = listOf(
+            Triple(R.layout.widget_velvet_player_mini, 124, 56),
             Triple(R.layout.widget_velvet_player_mini, 136, 56),
+            Triple(R.layout.widget_velvet_player_square, 136, 108),
             Triple(R.layout.widget_velvet_player_square, 136, 128),
             Triple(R.layout.widget_velvet_player_compact, 196, 56),
             Triple(R.layout.widget_velvet_player_wide, 276, 56),
+            Triple(R.layout.widget_velvet_player, 250, 110),
             Triple(R.layout.widget_velvet_player, 250, 132),
             Triple(R.layout.widget_velvet_player, 380, 156),
+            Triple(R.layout.widget_velvet_player_large, 280, 184),
             Triple(R.layout.widget_velvet_player_large, 280, 190),
             Triple(R.layout.widget_velvet_player_large, 440, 260)
         )
@@ -237,7 +244,8 @@ class AudioIntentAndWidgetCompatTest {
                 context = context,
                 state = PlayerPlaybackState(),
                 layoutResId = layoutId,
-                dynamicColorsEnabled = false
+                dynamicColorsEnabled = false,
+                widgetWidthDp = wDp
             )
             assertNotNull(idleViews.apply(context, parent))
 
@@ -245,7 +253,8 @@ class AudioIntentAndWidgetCompatTest {
                 context = context,
                 state = activeState,
                 layoutResId = layoutId,
-                dynamicColorsEnabled = true
+                dynamicColorsEnabled = true,
+                widgetWidthDp = wDp
             )
             val root = activeViews.apply(context, parent)
             root.measure(
@@ -282,17 +291,58 @@ class AudioIntentAndWidgetCompatTest {
                 }
             }
 
-            // Title text must have real readable width and never crush
+            // Mini widget artwork must never overlap Play/Pause button even at narrow 124dp
+            if (layoutId == R.layout.widget_velvet_player_mini) {
+                val playContainer = root.findViewById<View>(R.id.widget_btn_play_pause).parent as View
+                assertTrue(
+                    "Mini artwork (${artFrame.right}) overlaps play button (${playContainer.left}) in ${wDp}x${hDp}",
+                    artFrame.right <= playContainer.left
+                )
+            }
+
+            // Title text must have real readable width and never crush vertically or overlap subtitle
             if (layoutId != R.layout.widget_velvet_player_mini) {
+                val metaArea = root.findViewById<View>(R.id.widget_metadata_area)
+                assertNotNull("Metadata area missing in ${wDp}x${hDp}", metaArea)
+                assertTrue(
+                    "Metadata area crushed (${metaArea.height}px) in ${wDp}x${hDp}",
+                    metaArea.height >= (20 * density).toInt()
+                )
                 val titleView = root.findViewById<TextView>(R.id.widget_title)
                 assertNotNull(titleView)
                 assertTrue(
                     "Title crushed (${titleView.width}px) in ${wDp}x${hDp}",
                     titleView.width >= (40 * density).toInt()
                 )
+                assertTrue("Title collapsed vertically in ${wDp}x${hDp}", titleView.height > 0)
+                val titleParent = titleView.parent as View
+                assertTrue(
+                    "Title clipped (${titleView.bottom} > ${titleParent.height}) in ${wDp}x${hDp}",
+                    titleView.bottom <= titleParent.height + 2
+                )
+                val subtitleView = root.findViewById<TextView>(R.id.widget_subtitle)
+                assertNotNull(subtitleView)
+                if (subtitleView.visibility == View.VISIBLE) {
+                    assertTrue("Subtitle collapsed vertically in ${wDp}x${hDp}", subtitleView.height > 0)
+                    assertTrue(
+                        "Subtitle overlaps title (${subtitleView.top} < ${titleView.bottom}) in ${wDp}x${hDp}",
+                        subtitleView.top >= titleView.bottom - 2
+                    )
+                    assertTrue(
+                        "Subtitle clipped (${subtitleView.bottom} > ${titleParent.height}) in ${wDp}x${hDp}",
+                        subtitleView.bottom <= titleParent.height + 2
+                    )
+                }
                 val progressBar = root.findViewById<ImageView>(R.id.widget_progress_bar)
                 assertNotNull("Expressive progress ImageView missing in ${wDp}x${hDp}", progressBar)
                 assertTrue("Progress bar collapsed in ${wDp}x${hDp}", progressBar.width > 0 && progressBar.height > 0)
+                val bmpRatio = progressBar.drawable.intrinsicWidth.toFloat() /
+                    progressBar.drawable.intrinsicHeight.coerceAtLeast(1).toFloat()
+                val viewRatio = progressBar.width.toFloat() / progressBar.height.coerceAtLeast(1).toFloat()
+                assertTrue(
+                    "Progress bitmap ratio ($bmpRatio) misaligned with view ratio ($viewRatio) in ${wDp}x${hDp}",
+                    abs(bmpRatio - viewRatio) / viewRatio <= 0.25f
+                )
                 if (layoutId == R.layout.widget_velvet_player || layoutId == R.layout.widget_velvet_player_large) {
                     val chrono = root.findViewById<Chronometer>(R.id.player_widget_time_current)
                     assertNotNull("Real-time Chronometer missing in ${wDp}x${hDp}", chrono)

@@ -661,9 +661,9 @@ fun velvetSliderColors(): SliderColors {
     return SliderDefaults.colors(
         thumbColor = scheme.primary,
         activeTrackColor = scheme.primary,
-        inactiveTrackColor = scheme.surfaceContainerHighest,
+        inactiveTrackColor = scheme.onSurface.copy(alpha = 0.22f),
         activeTickColor = scheme.onPrimary.copy(alpha = 0.55f),
-        inactiveTickColor = scheme.onSurfaceVariant.copy(alpha = 0.45f),
+        inactiveTickColor = scheme.onSurfaceVariant.copy(alpha = 0.50f),
         disabledThumbColor = scheme.onSurface.copy(alpha = 0.38f),
         disabledActiveTrackColor = scheme.onSurface.copy(alpha = 0.24f),
         disabledInactiveTrackColor = scheme.onSurface.copy(alpha = 0.12f)

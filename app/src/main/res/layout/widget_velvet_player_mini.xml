@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/player_widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
@@ -23,19 +24,22 @@
         android:scaleType="fitXY"
         android:src="@drawable/bg_widget_stroke_compact" />
 
-    <FrameLayout
+    <!-- Horizontal LinearLayout prevents artwork/button overlap down to 120dp effective 2x1 widths (fixed sum = 119dp) -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:paddingStart="10dp"
+        android:baselineAligned="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
         android:paddingTop="6dp"
-        android:paddingEnd="10dp"
+        android:paddingEnd="8dp"
         android:paddingBottom="6dp">
 
         <FrameLayout
             android:id="@+id/widget_artwork_frame"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_gravity="start|center_vertical">
+            android:layout_width="34dp"
+            android:layout_height="34dp">
 
             <ImageView
                 android:id="@+id/widget_artwork_bg"
@@ -55,64 +59,63 @@
                 android:src="@drawable/ic_velvetwave_mark" />
         </FrameLayout>
 
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="end|center_vertical"
-            android:baselineAligned="false"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+        <!-- android.widget.Space is unsupported in RemoteViews; FrameLayout acts as a flexible spacer -->
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1"
+            android:minWidth="6dp"
+            tools:ignore="UselessLeaf" />
 
-            <FrameLayout
-                android:layout_width="38dp"
-                android:layout_height="38dp">
+        <FrameLayout
+            android:layout_width="34dp"
+            android:layout_height="34dp">
 
-                <ImageView
-                    android:id="@+id/widget_btn_play_pause_bg"
-                    android:layout_width="38dp"
-                    android:layout_height="38dp"
-                    android:layout_gravity="center"
-                    android:contentDescription="@null"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/bg_widget_play_paused" />
-
-                <ImageButton
-                    android:id="@+id/widget_btn_play_pause"
-                    android:layout_width="38dp"
-                    android:layout_height="38dp"
-                    android:layout_gravity="center"
-                    android:background="@android:color/transparent"
-                    android:contentDescription="@string/widget_cd_play_pause"
-                    android:padding="9dp"
-                    android:scaleType="centerInside"
-                    android:src="@drawable/ic_widget_play" />
-            </FrameLayout>
-
-            <FrameLayout
+            <ImageView
+                android:id="@+id/widget_btn_play_pause_bg"
                 android:layout_width="34dp"
                 android:layout_height="34dp"
-                android:layout_marginStart="6dp">
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:importantForAccessibility="no"
+                android:src="@drawable/bg_widget_play_paused" />
 
-                <ImageView
-                    android:id="@+id/widget_btn_next_bg"
-                    android:layout_width="34dp"
-                    android:layout_height="34dp"
-                    android:layout_gravity="center"
-                    android:contentDescription="@null"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/bg_widget_circle_solid" />
+            <ImageButton
+                android:id="@+id/widget_btn_play_pause"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:layout_gravity="center"
+                android:background="@android:color/transparent"
+                android:contentDescription="@string/widget_cd_play_pause"
+                android:padding="8dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_widget_play" />
+        </FrameLayout>
 
-                <ImageButton
-                    android:id="@+id/widget_btn_next"
-                    android:layout_width="34dp"
-                    android:layout_height="34dp"
-                    android:layout_gravity="center"
-                    android:background="@android:color/transparent"
-                    android:contentDescription="@string/widget_cd_next"
-                    android:padding="8dp"
-                    android:scaleType="centerInside"
-                    android:src="@drawable/ic_widget_next" />
-            </FrameLayout>
-        </LinearLayout>
-    </FrameLayout>
+        <FrameLayout
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_marginStart="5dp">
+
+            <ImageView
+                android:id="@+id/widget_btn_next_bg"
+                android:layout_width="30dp"
+                android:layout_height="30dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:importantForAccessibility="no"
+                android:src="@drawable/bg_widget_circle_solid" />
+
+            <ImageButton
+                android:id="@+id/widget_btn_next"
+                android:layout_width="30dp"
+                android:layout_height="30dp"
+                android:layout_gravity="center"
+                android:background="@android:color/transparent"
+                android:contentDescription="@string/widget_cd_next"
+                android:padding="7dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_widget_next" />
+        </FrameLayout>
+    </LinearLayout>
 </FrameLayout>

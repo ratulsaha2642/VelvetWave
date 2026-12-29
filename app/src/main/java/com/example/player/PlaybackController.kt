@@ -117,6 +117,8 @@ class PlaybackController(
     private var controllerWindowStart: Int = 0
     private var controllerWindowEnd: Int = 0
     private var isUpdatingControllerWindow: Boolean = false
+    @Volatile
+    private var isReleased: Boolean = false
     private var ecoModeEnabled: Boolean = false
     private var crossfadeEnabled: Boolean = false
     private var crossfadeSeconds: Int = 0
@@ -1578,13 +1580,16 @@ class PlaybackController(
     }
 
     fun release() {
+        if (isReleased) return
+        isReleased = true
         fadeInJob?.cancel()
         positionTickerJob?.cancel()
         sleepTimerJob?.cancel()
         val track = _state.value.currentTrack
         val pos = _progress.value.positionMs
         if (rememberPlaybackPosition && track != null) {
-            CoroutineScope(Dispatchers.IO).launch {
+            val safePersistHandler = CoroutineExceptionHandler { _, _ -> }
+            CoroutineScope(Dispatchers.IO + safePersistHandler).launch {
                 runCatching { preferences.saveLastPlayback(track.id, pos) }
             }
         }

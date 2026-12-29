@@ -279,6 +279,7 @@ object DeviceMusicScanner {
             } else -1
 
             while (c.moveToNext()) {
+                if (Thread.currentThread().isInterrupted) break
                 if (results.size > 0 && results.size % 24 == 0) {
                     Thread.yield()
                 }
@@ -443,7 +444,12 @@ object DeviceMusicScanner {
     private fun saveNegativeArtCache(file: File, keys: Set<String>) {
         runCatching {
             val bounded = if (keys.size > 2_500) keys.toList().takeLast(2_000) else keys.toList()
-            file.writeText(bounded.joinToString("\n"))
+            val tmp = File(file.parentFile, "${file.name}.tmp")
+            tmp.writeText(bounded.joinToString("\n"))
+            if (!tmp.renameTo(file)) {
+                tmp.copyTo(file, overwrite = true)
+                tmp.delete()
+            }
         }
     }
 
@@ -466,7 +472,9 @@ object DeviceMusicScanner {
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
         }
 
-        for (track in tracksNeedingArt) {
+        for ((index, track) in tracksNeedingArt.withIndex()) {
+            if (Thread.currentThread().isInterrupted) break
+            if (index > 0 && index % 16 == 0) Thread.yield()
             val msId = track.id.removePrefix("ms_").toLongOrNull() ?: continue
             val contentUri = runCatching { track.audioUri.toUri() }.getOrNull()
                 ?: ContentUris.withAppendedId(collection, msId)
@@ -538,9 +546,18 @@ object DeviceMusicScanner {
                 val saved = try {
                     runCatching {
                         FileOutputStream(target).use { out ->
-                            bmp.compress(Bitmap.CompressFormat.JPEG, thumbQuality, out)
+                            if (!bmp.compress(Bitmap.CompressFormat.JPEG, thumbQuality, out)) {
+                                error("JPEG compression failed")
+                            }
                         }
-                        if (target.exists() && target.length() > 0L) "file://${target.absolutePath}" else null
+                        if (target.exists() && target.length() > 0L) {
+                            "file://${target.absolutePath}"
+                        } else {
+                            runCatching { target.delete() }
+                            null
+                        }
+                    }.onFailure {
+                        runCatching { target.delete() }
                     }.getOrNull()
                 } catch (_: OutOfMemoryError) {
                     runCatching { target.delete() }
@@ -589,6 +606,7 @@ object DeviceMusicScanner {
         queue.add(rootDocId to rootFolderLabel)
 
         while (queue.isNotEmpty() && visitedDirs.size <= MAX_SAF_DIRS && audioDocs.size < MAX_SAF_AUDIO_FILES) {
+            if (Thread.currentThread().isInterrupted) break
             val (parentId, folderLabel) = queue.removeFirst()
             val childrenUri = runCatching {
                 DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
@@ -650,6 +668,7 @@ object DeviceMusicScanner {
         val lyricsByTrackId = mutableMapOf<String, List<LyricLineEntity>>()
         var processed = 0
         for ((name, docUri, folderLabel) in audioDocs) {
+            if (Thread.currentThread().isInterrupted) break
             if (processed > 0 && processed % 16 == 0) Thread.yield()
             processed++
             val track = runCatching {

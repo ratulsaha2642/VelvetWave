@@ -124,6 +124,7 @@ import com.example.ui.theme.VelvetWindowMetrics
 @Composable
 fun DiscoverScreen(
     tracks: List<TrackEntity>,
+    modifier: Modifier = Modifier,
     recentlyPlayed: List<TrackEntity> = emptyList(),
     mixes: List<RecommendationMix>,
     playbackState: PlayerPlaybackState,
@@ -194,7 +195,6 @@ fun DiscoverScreen(
         )
     },
     extraBottomPadding: Dp = 0.dp,
-    modifier: Modifier = Modifier,
     progressFlow: StateFlow<PlaybackProgress>? = null,
     isInitialLoading: Boolean = false,
     isLowEndDevice: Boolean = false

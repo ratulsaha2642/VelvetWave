@@ -120,8 +120,8 @@ fun LibraryTopAppHeader(
     onPickFolder: () -> Unit,
     onPickFiles: () -> Unit,
     onImportPlaylist: () -> Unit,
-    onEnterSelectionMode: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onEnterSelectionMode: (() -> Unit)? = null
 ) {
     var showImportMenu by remember { mutableStateOf(false) }
 
@@ -478,6 +478,7 @@ fun LibraryContentHeader(
     title: String,
     countText: String,
     sortLabel: String,
+    modifier: Modifier = Modifier,
     activeFilterCount: Int = 0,
     showFilterButton: Boolean = false,
     showLayoutToggle: Boolean = false,
@@ -488,8 +489,7 @@ fun LibraryContentHeader(
     onOpenSortSheet: () -> Unit,
     onOpenFilterSheet: () -> Unit = {},
     onToggleLayout: () -> Unit = {},
-    onToggleAlphaSort: () -> Unit = {},
-    modifier: Modifier = Modifier
+    onToggleAlphaSort: () -> Unit = {}
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -980,9 +980,9 @@ fun LibraryEmptyLibraryState(
 fun LibraryEmptySectionState(
     title: String,
     subtitle: String,
+    modifier: Modifier = Modifier,
     actionLabel: String? = null,
-    onAction: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    onAction: (() -> Unit)? = null
 ) {
     Box(
         contentAlignment = Alignment.Center,

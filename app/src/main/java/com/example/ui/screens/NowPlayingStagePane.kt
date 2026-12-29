@@ -9,9 +9,12 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,6 +69,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.local.TrackEntity
@@ -101,6 +106,7 @@ internal fun StagePlaybackPane(
     progressFlow: StateFlow<PlaybackProgress>?,
     signalPath: SignalPathInfo?,
     ecoMode: Boolean,
+    modifier: Modifier = Modifier,
     showEcoBadgeInPlayer: Boolean = false,
     visualizerEnabled: Boolean,
     eqEnabled: Boolean,
@@ -124,7 +130,7 @@ internal fun StagePlaybackPane(
     swipeTrackNavigation: Boolean = true,
     doubleTapPlayPause: Boolean = true,
     onHapticTick: () -> Unit,
-    modifier: Modifier = Modifier
+    bottomPadding: Dp = 14.dp
 ) {
     val motion = LocalVelvetMotion.current
     val lightweightMotion = ecoMode || motion.isReduced || motion.isLowEndDevice || motion.disableAnimations
@@ -167,7 +173,7 @@ internal fun StagePlaybackPane(
         verticalArrangement = Arrangement.Top,
         modifier = modifier
             .widthIn(max = 460.dp)
-            .padding(top = 4.dp, bottom = 20.dp)
+            .padding(top = 2.dp, bottom = bottomPadding)
     ) {
         val swipeModifier = if (swipeTrackNavigation) {
             Modifier.pointerInput(track.id) {
@@ -195,7 +201,7 @@ internal fun StagePlaybackPane(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(vertical = 8.dp)
+                .padding(vertical = 4.dp)
         ) {
             Surface(
                 shape = heroShape,
@@ -297,7 +303,7 @@ internal fun StagePlaybackPane(
                         }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -305,7 +311,11 @@ internal fun StagePlaybackPane(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.86f),
+                        border = BorderStroke(
+                            0.5.dp,
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f)
+                        ),
                         onClick = onShowSignalPath,
                         modifier = Modifier
                             .weight(1f, fill = false)
@@ -329,13 +339,13 @@ internal fun StagePlaybackPane(
                             Icon(
                                 imageVector = routeIcon,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
                                 modifier = Modifier.size(13.dp)
                             )
                             Text(
                                 text = playbackState.outputDeviceLabel,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -369,7 +379,7 @@ internal fun StagePlaybackPane(
                 Icon(
                     Icons.Filled.Share,
                     contentDescription = "Share Lyric Card",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
                     modifier = Modifier.size(21.dp)
                 )
             }
@@ -386,7 +396,7 @@ internal fun StagePlaybackPane(
                 val targetFavTint = if (track.isFavorite) {
                     MaterialTheme.colorScheme.primary
                 } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f)
                 }
                 val favTint = if (lightweightMotion) targetFavTint else animateColorAsState(targetFavTint, label = "npFavTint").value
                 Icon(
@@ -406,7 +416,7 @@ internal fun StagePlaybackPane(
                 Icon(
                     Icons.Filled.MoreVert,
                     contentDescription = "Track menu and rating",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
                     modifier = Modifier.size(22.dp)
                 )
             }
@@ -476,7 +486,7 @@ internal fun StagePlaybackPane(
         }
 
         if (showPlaybackBar) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(4.dp))
             SeekBarLeaf(
                 progressFlow = progressFlow,
                 fallbackPositionMs = playbackState.positionMs,
@@ -484,9 +494,10 @@ internal fun StagePlaybackPane(
                 onSeekTo = onSeekTo,
                 onHapticTick = onHapticTick
             )
+            Spacer(Modifier.height(2.dp))
+        } else {
+            Spacer(Modifier.height(12.dp))
         }
-
-        Spacer(Modifier.height(10.dp))
 
         PlaybackControls(
             isPlaying = playbackState.isPlaying,
@@ -513,12 +524,17 @@ private fun StageQuickControlPill(
     val targetContainer = if (selected) {
         MaterialTheme.colorScheme.primaryContainer
     } else {
-        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f)
+        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f)
     }
     val targetContent = if (selected) {
         MaterialTheme.colorScheme.onPrimaryContainer
     } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.90f)
+    }
+    val borderColor = if (selected) {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.40f)
+    } else {
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f)
     }
     val container = if (motion.isLowEndDevice || motion.isReduced || motion.disableAnimations) {
         targetContainer
@@ -535,6 +551,7 @@ private fun StageQuickControlPill(
         shape = CircleShape,
         color = container,
         contentColor = content,
+        border = BorderStroke(0.5.dp, borderColor),
         modifier = modifier
             .minimumInteractiveComponentSize()
             .heightIn(min = 48.dp)
@@ -606,6 +623,7 @@ private fun SleepTimerPillLeaf(
     )
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun SeekBarLeaf(
     progressFlow: StateFlow<PlaybackProgress>?,
@@ -615,6 +633,8 @@ private fun SeekBarLeaf(
     onHapticTick: () -> Unit
 ) {
     val live = progressFlow?.collectAsStateWithLifecycle()?.value
+    val sliderInteraction = remember { MutableInteractionSource() }
+    val isThumbDragged by sliderInteraction.collectIsDraggedAsState()
     var draggingPosition by remember { mutableFloatStateOf(-1f) }
     var lastHapticBucket by remember { mutableIntStateOf(-1) }
     var showRemaining by remember { mutableStateOf(false) }
@@ -622,6 +642,8 @@ private fun SeekBarLeaf(
     val currentPosMs = live?.positionMs ?: fallbackPositionMs
     val displayPosMs = if (draggingPosition >= 0f) draggingPosition.toLong() else currentPosMs
     val remainingMs = (duration - displayPosMs).coerceAtLeast(0L)
+    val sliderColors = velvetSliderColors()
+    val timestampColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f)
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Slider(
@@ -641,7 +663,28 @@ private fun SeekBarLeaf(
                 }
             },
             valueRange = 0f..duration.toFloat(),
-            colors = velvetSliderColors(),
+            interactionSource = sliderInteraction,
+            colors = sliderColors,
+            thumb = {
+                SliderDefaults.Thumb(
+                    interactionSource = sliderInteraction,
+                    colors = sliderColors,
+                    thumbSize = DpSize(
+                        width = if (isThumbDragged || draggingPosition >= 0f) 5.dp else 4.dp,
+                        height = if (isThumbDragged || draggingPosition >= 0f) 32.dp else 26.dp
+                    )
+                )
+            },
+            track = { sliderState ->
+                SliderDefaults.Track(
+                    sliderState = sliderState,
+                    colors = sliderColors,
+                    drawStopIndicator = null,
+                    thumbTrackGapSize = 5.dp,
+                    trackInsideCornerSize = 2.dp,
+                    modifier = Modifier.height(8.dp)
+                )
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("np_seek_slider")
@@ -649,7 +692,7 @@ private fun SeekBarLeaf(
 
         Row(
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.Top,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 4.dp)
@@ -658,20 +701,25 @@ private fun SeekBarLeaf(
                 text = formatDuration(displayPosMs),
                 style = MaterialTheme.typography.labelMedium.withTabularNumerals(),
                 fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = timestampColor,
+                modifier = Modifier.padding(top = 2.dp)
             )
-            Text(
-                text = if (showRemaining) "-${formatDuration(remainingMs)}" else formatDuration(duration),
-                style = MaterialTheme.typography.labelMedium.withTabularNumerals(),
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Box(
+                contentAlignment = Alignment.TopEnd,
                 modifier = Modifier
-                    .clip(VelvetShapes.badge)
                     .minimumInteractiveComponentSize()
+                    .clip(VelvetShapes.badge)
                     .clickable { showRemaining = !showRemaining }
-                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
                     .testTag("np_duration_toggle")
-            )
+            ) {
+                Text(
+                    text = if (showRemaining) "-${formatDuration(remainingMs)}" else formatDuration(duration),
+                    style = MaterialTheme.typography.labelMedium.withTabularNumerals(),
+                    fontWeight = FontWeight.Medium,
+                    color = timestampColor
+                )
+            }
         }
     }
 }
