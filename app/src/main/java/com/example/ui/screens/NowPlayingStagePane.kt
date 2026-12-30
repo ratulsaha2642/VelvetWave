@@ -58,6 +58,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -135,24 +136,24 @@ internal fun StagePlaybackPane(
     val motion = LocalVelvetMotion.current
     val lightweightMotion = ecoMode || motion.isReduced || motion.isLowEndDevice || motion.disableAnimations
     var artDragX by remember(track.id) { mutableFloatStateOf(0f) }
-    val animatedArtOffset = if (lightweightMotion) {
-        artDragX
+    val animatedArtOffsetState = if (lightweightMotion) {
+        rememberUpdatedState(artDragX)
     } else {
         animateFloatAsState(
             targetValue = artDragX,
             animationSpec = motion.expressiveSpring(),
             label = "artSwipe"
-        ).value
+        )
     }
     val targetArtScale = if (playbackState.isPlaying) 1.0f else 0.94f
-    val artScale = if (lightweightMotion) {
-        1.0f
+    val artScaleState = if (lightweightMotion) {
+        rememberUpdatedState(1.0f)
     } else {
         animateFloatAsState(
             targetValue = targetArtScale,
             animationSpec = motion.expressiveSpring(),
             label = "artBreathScale"
-        ).value
+        )
     }
     val heroShape = VelvetShapes.heroArtworkLarge
     val routeIcon = remember(playbackState.outputDeviceLabel) {
@@ -212,10 +213,12 @@ internal fun StagePlaybackPane(
                     .fillMaxWidth(0.88f)
                     .aspectRatio(1f, matchHeightConstraintsFirst = true)
                     .graphicsLayer {
-                        translationX = animatedArtOffset
-                        scaleX = artScale
-                        scaleY = artScale
-                        rotationZ = if (lightweightMotion) 0f else animatedArtOffset * 0.02f
+                        val offset = animatedArtOffsetState.value
+                        val s = artScaleState.value
+                        translationX = offset
+                        scaleX = s
+                        scaleY = s
+                        rotationZ = if (lightweightMotion) 0f else offset * 0.02f
                     }
                     .clip(heroShape)
                     .combinedClickable(
@@ -670,8 +673,8 @@ private fun SeekBarLeaf(
                     interactionSource = sliderInteraction,
                     colors = sliderColors,
                     thumbSize = DpSize(
-                        width = if (isThumbDragged || draggingPosition >= 0f) 5.dp else 4.dp,
-                        height = if (isThumbDragged || draggingPosition >= 0f) 32.dp else 26.dp
+                        width = if (isThumbDragged || draggingPosition >= 0f) 6.dp else 5.dp,
+                        height = if (isThumbDragged || draggingPosition >= 0f) 34.dp else 28.dp
                     )
                 )
             },
@@ -680,9 +683,9 @@ private fun SeekBarLeaf(
                     sliderState = sliderState,
                     colors = sliderColors,
                     drawStopIndicator = null,
-                    thumbTrackGapSize = 5.dp,
-                    trackInsideCornerSize = 2.dp,
-                    modifier = Modifier.height(8.dp)
+                    thumbTrackGapSize = 6.dp,
+                    trackInsideCornerSize = 3.dp,
+                    modifier = Modifier.height(if (isThumbDragged || draggingPosition >= 0f) 14.dp else 12.dp)
                 )
             },
             modifier = Modifier

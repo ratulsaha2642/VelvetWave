@@ -221,6 +221,9 @@ fun DiscoverScreen(
     val effectiveState = remember(homeState, tracks, recentlyPlayed, mixes, playbackState, settings) {
         homeState ?: buildFallbackHomeState(tracks, recentlyPlayed, mixes, playbackState, settings)
     }
+    val uniqueRecentlyAdded = remember(effectiveState.recentlyAdded) {
+        effectiveState.recentlyAdded.distinctBy { it.id }
+    }
 
     var showSearchSheet by remember { mutableStateOf(false) }
     var showCustomizeSheet by remember { mutableStateOf(false) }
@@ -575,8 +578,7 @@ fun DiscoverScreen(
                             }
                         }
 
-                        HomeSectionId.RECENTLY_ADDED -> if (effectiveState.recentlyAdded.isNotEmpty()) {
-                            val uniqueRecentlyAdded = effectiveState.recentlyAdded.distinctBy { it.id }
+                        HomeSectionId.RECENTLY_ADDED -> if (uniqueRecentlyAdded.isNotEmpty()) {
                             item(key = "sec_recently_added_header", contentType = "section_header") {
                                 Text(
                                     text = stringResource(R.string.discover_recent),
@@ -794,22 +796,6 @@ private fun HomeContinueHeroCard(
         candidate.track
     }
     val isPlaying = isCurrentCandidate && playbackState.isPlaying
-    val liveProgress = if (isCurrentCandidate) {
-        progressFlow?.collectAsStateWithLifecycle()?.value
-    } else {
-        null
-    }
-    val durationMs = (liveProgress?.durationMs?.takeIf { it > 0L } ?: if (isCurrentCandidate) playbackState.durationMs else activeTrack.durationMs)
-        .coerceAtLeast(activeTrack.durationMs.coerceAtLeast(1L))
-    val positionMs = (liveProgress?.positionMs ?: if (isCurrentCandidate) playbackState.positionMs else candidate.savedPositionMs)
-        .coerceIn(0L, durationMs)
-    val progress = (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
-    val eyebrow = when {
-        isPlaying -> "Now Playing"
-        !candidate.isFileAvailable -> "File unavailable"
-        positionMs > 0L -> "Continue Listening"
-        else -> "Up Next"
-    }
 
     Surface(
         shape = VelvetShapes.card,
@@ -840,13 +826,12 @@ private fun HomeContinueHeroCard(
                 Spacer(Modifier.width(14.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = eyebrow,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Medium,
-                        color = if (!candidate.isFileAvailable) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                    HeroEyebrowLeaf(
+                        isPlaying = isPlaying,
+                        isFileAvailable = candidate.isFileAvailable,
+                        isCurrentCandidate = isCurrentCandidate,
+                        progressFlow = progressFlow,
+                        fallbackPositionMs = if (isCurrentCandidate) playbackState.positionMs else candidate.savedPositionMs
                     )
                     Text(
                         text = activeTrack.title,
@@ -928,18 +913,76 @@ private fun HomeContinueHeroCard(
                 }
             }
 
-            if (positionMs > 0L) {
-                VelvetWavyLinearProgress(
-                    progress = { progress },
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
-                    isPlaying = isPlaying,
-                    height = 4.dp,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+            HeroProgressLeaf(
+                isCurrentCandidate = isCurrentCandidate,
+                isPlaying = isPlaying,
+                trackDurationMs = activeTrack.durationMs,
+                playbackDurationMs = if (isCurrentCandidate) playbackState.durationMs else activeTrack.durationMs,
+                fallbackPositionMs = if (isCurrentCandidate) playbackState.positionMs else candidate.savedPositionMs,
+                progressFlow = progressFlow
+            )
         }
     }
+}
+
+@Composable
+private fun HeroEyebrowLeaf(
+    isPlaying: Boolean,
+    isFileAvailable: Boolean,
+    isCurrentCandidate: Boolean,
+    progressFlow: StateFlow<PlaybackProgress>?,
+    fallbackPositionMs: Long
+) {
+    val livePos = if (isCurrentCandidate) {
+        progressFlow?.collectAsStateWithLifecycle()?.value?.positionMs
+    } else {
+        null
+    }
+    val positionMs = (livePos ?: fallbackPositionMs).coerceAtLeast(0L)
+    val eyebrow = when {
+        isPlaying -> "Now Playing"
+        !isFileAvailable -> "File unavailable"
+        positionMs > 0L -> "Continue Listening"
+        else -> "Up Next"
+    }
+    Text(
+        text = eyebrow,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Medium,
+        color = if (!isFileAvailable) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
+}
+
+@Composable
+private fun HeroProgressLeaf(
+    isCurrentCandidate: Boolean,
+    isPlaying: Boolean,
+    trackDurationMs: Long,
+    playbackDurationMs: Long,
+    fallbackPositionMs: Long,
+    progressFlow: StateFlow<PlaybackProgress>?
+) {
+    val liveProgress = if (isCurrentCandidate) {
+        progressFlow?.collectAsStateWithLifecycle()?.value
+    } else {
+        null
+    }
+    val durationMs = (liveProgress?.durationMs?.takeIf { it > 0L } ?: playbackDurationMs)
+        .coerceAtLeast(trackDurationMs.coerceAtLeast(1L))
+    val positionMs = (liveProgress?.positionMs ?: fallbackPositionMs)
+        .coerceIn(0L, durationMs)
+    if (positionMs <= 0L) return
+    val progress = (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+    VelvetWavyLinearProgress(
+        progress = { progress },
+        color = MaterialTheme.colorScheme.primary,
+        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.6f),
+        isPlaying = isPlaying,
+        height = 4.dp,
+        modifier = Modifier.fillMaxWidth()
+    )
 }
 
 @Composable

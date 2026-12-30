@@ -225,6 +225,7 @@ class AudioIntentAndWidgetCompatTest {
             Triple(R.layout.widget_velvet_player_mini, 136, 56),
             Triple(R.layout.widget_velvet_player_square, 136, 108),
             Triple(R.layout.widget_velvet_player_square, 136, 128),
+            Triple(R.layout.widget_velvet_player_square, 136, 168),
             Triple(R.layout.widget_velvet_player_compact, 196, 56),
             Triple(R.layout.widget_velvet_player_wide, 276, 56),
             Triple(R.layout.widget_velvet_player, 250, 110),
@@ -232,6 +233,7 @@ class AudioIntentAndWidgetCompatTest {
             Triple(R.layout.widget_velvet_player, 380, 156),
             Triple(R.layout.widget_velvet_player_large, 280, 184),
             Triple(R.layout.widget_velvet_player_large, 280, 190),
+            Triple(R.layout.widget_velvet_player_large, 380, 236),
             Triple(R.layout.widget_velvet_player_large, 440, 260)
         )
 
@@ -346,6 +348,19 @@ class AudioIntentAndWidgetCompatTest {
                 if (layoutId == R.layout.widget_velvet_player || layoutId == R.layout.widget_velvet_player_large) {
                     val chrono = root.findViewById<Chronometer>(R.id.player_widget_time_current)
                     assertNotNull("Real-time Chronometer missing in ${wDp}x${hDp}", chrono)
+                    val progressRow = root.findViewById<View>(R.id.widget_progress_row)
+                    val controlsRow = root.findViewById<View>(R.id.widget_controls_row)
+                    val stackParent = progressRow.parent as ViewGroup
+                    val headerRow = stackParent.getChildAt(0)
+                    val maxGapPx = (16 * density).toInt()
+                    assertTrue(
+                        "Excessive header->progress gap (${progressRow.top - headerRow.bottom}px) in ${wDp}x${hDp}",
+                        progressRow.top - headerRow.bottom <= maxGapPx
+                    )
+                    assertTrue(
+                        "Excessive progress->controls gap (${controlsRow.top - progressRow.bottom}px) in ${wDp}x${hDp}",
+                        controlsRow.top - progressRow.bottom <= maxGapPx
+                    )
                 }
                 assertEquals(
                     "Seek zones should be removed from resources",

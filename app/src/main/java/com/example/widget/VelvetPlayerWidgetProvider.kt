@@ -73,6 +73,8 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
         hasWidgetsCache = false
         pendingUpdateJob?.cancel()
         pendingUpdateJob = null
+        progressUpdateJob?.cancel()
+        progressUpdateJob = null
         clearMemoryCaches()
     }
 
@@ -245,6 +247,33 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
         @Volatile
         private var pendingUpdateJob: Job? = null
 
+        private class ProgressDrawScratch {
+            val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeCap = Paint.Cap.ROUND
+            }
+            val activePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeCap = Paint.Cap.ROUND
+                strokeJoin = Paint.Join.ROUND
+            }
+            val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.FILL
+            }
+            val wavePath = Path()
+            val handleRect = RectF()
+        }
+
+        private val progressScratchLocal = object : ThreadLocal<ProgressDrawScratch>() {
+            override fun initialValue(): ProgressDrawScratch = ProgressDrawScratch()
+        }
+
+        @Volatile
+        private var progressUpdateJob: Job? = null
+
+        @Volatile
+        private var cachedDynamicColorsEnabled: Boolean? = null
+
         @Volatile
         private var lastFullStateSignature: String? = null
 
@@ -260,6 +289,7 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
                 cachedFallbackArtBitmap = null
                 cachedPaletteKey = null
                 cachedPalette = null
+                cachedDynamicColorsEnabled = null
                 lastFullStateSignature = null
             }
         }
@@ -291,6 +321,7 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
                     val dynamicColorsEnabled = runCatching {
                         app?.preferencesRepository?.settingsFlow?.first()?.widgetDynamicColors ?: true
                     }.getOrDefault(true)
+                    cachedDynamicColorsEnabled = dynamicColorsEnabled
                     val artBitmap = loadRoundedArtwork(appContext, track?.artworkKey.orEmpty())
                     val palette = resolvePaletteForTrack(
                         context = appContext,
@@ -320,9 +351,10 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
          */
         fun requestProgressUpdate(context: Context, state: PlayerPlaybackState) {
             if (hasWidgetsCache == false) return
+            if (progressUpdateJob?.isActive == true) return
             val appContext = context.applicationContext
             val app = appContext as? VelvetWaveApp
-            widgetScope.launch(Dispatchers.IO) {
+            progressUpdateJob = widgetScope.launch(Dispatchers.IO) {
                 val manager = runCatching { AppWidgetManager.getInstance(appContext) }.getOrNull() ?: return@launch
                 val ids = runCatching {
                     manager.getAppWidgetIds(
@@ -334,9 +366,9 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
                     return@launch
                 }
                 hasWidgetsCache = true
-                val dynamicColorsEnabled = runCatching {
+                val dynamicColorsEnabled = cachedDynamicColorsEnabled ?: runCatching {
                     app?.preferencesRepository?.settingsFlow?.first()?.widgetDynamicColors ?: true
-                }.getOrDefault(true)
+                }.getOrDefault(true).also { cachedDynamicColorsEnabled = it }
                 val sig = stateSignature(state, dynamicColorsEnabled)
                 if (lastFullStateSignature != sig) {
                     requestUpdate(appContext, state)
@@ -436,6 +468,7 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
             val dynamicColorsEnabled = runCatching {
                 app?.preferencesRepository?.settingsFlow?.first()?.widgetDynamicColors ?: true
             }.getOrDefault(true)
+            cachedDynamicColorsEnabled = dynamicColorsEnabled
             withContext(Dispatchers.IO) {
                 val artBitmap = loadRoundedArtwork(context, track?.artworkKey.orEmpty())
                 val palette = resolvePaletteForTrack(
@@ -1113,7 +1146,7 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
                 R.layout.widget_velvet_player_square -> 7
                 R.layout.widget_velvet_player_wide -> 8
                 R.layout.widget_velvet_player -> 12
-                R.layout.widget_velvet_player_large -> 14
+                R.layout.widget_velvet_player_large -> 16
                 else -> 10
             }
             val scale = (720f / containerWidthDp.toFloat()).coerceIn(1.5f, 2.5f)
@@ -1131,22 +1164,17 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
             val thumbX = padX + usableW * clamped
             val gapPx = strokeW * 1.15f
 
-            val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            val scratch = progressScratchLocal.get() ?: ProgressDrawScratch()
+            val trackPaint = scratch.trackPaint.apply {
                 color = trackColor
-                style = Paint.Style.STROKE
                 strokeWidth = strokeW
-                strokeCap = Paint.Cap.ROUND
             }
-            val activePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            val activePaint = scratch.activePaint.apply {
                 color = activeColor
-                style = Paint.Style.STROKE
                 strokeWidth = strokeW
-                strokeCap = Paint.Cap.ROUND
-                strokeJoin = Paint.Join.ROUND
             }
-            val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            val fillPaint = scratch.fillPaint.apply {
                 color = activeColor
-                style = Paint.Style.FILL
             }
 
             // Inactive rounded track to the right of the thumb handle gap
@@ -1166,7 +1194,8 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
             val activeEnd = (thumbX - gapPx).coerceAtLeast(padX)
             if (activeEnd > padX + 2f) {
                 if (isPlaying) {
-                    val path = Path()
+                    val path = scratch.wavePath
+                    path.reset()
                     val waveLen = (heightPx * 1.65f).coerceAtLeast(36f)
                     val amp = ((heightPx - strokeW) * 0.22f).coerceAtLeast(2.2f)
                     val steps = ((activeEnd - padX) / 4f).toInt().coerceAtLeast(8)
@@ -1185,12 +1214,14 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
             }
 
             // Expressive vertical pill handle
-            val handleRect = RectF(
-                thumbX - handleW / 2f,
-                cy - handleH / 2f,
-                thumbX + handleW / 2f,
-                cy + handleH / 2f
-            )
+            val handleRect = scratch.handleRect.apply {
+                set(
+                    thumbX - handleW / 2f,
+                    cy - handleH / 2f,
+                    thumbX + handleW / 2f,
+                    cy + handleH / 2f
+                )
+            }
             canvas.drawRoundRect(handleRect, handleW / 2f, handleW / 2f, fillPaint)
 
             return bmp

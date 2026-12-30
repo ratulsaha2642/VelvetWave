@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/player_widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
@@ -54,16 +53,17 @@
         android:scaleType="fitXY"
         android:src="@drawable/bg_widget_stroke" />
 
-    <!-- Safe sum: 7 + 36 + 2(min) + 12 + 2(min) + 36 + 7 = 102dp; flexible spacers distribute height cleanly -->
+    <!-- Cohesive centered stack (no hollow middle gaps): 4 + 36 + 7 + 13 + 7 + 36 + 4 = 107dp inside 108dp+ -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:baselineAligned="false"
+        android:gravity="center_vertical"
         android:orientation="vertical"
         android:paddingStart="14dp"
-        android:paddingTop="7dp"
+        android:paddingTop="4dp"
         android:paddingEnd="14dp"
-        android:paddingBottom="7dp">
+        android:paddingBottom="4dp">
 
         <!-- Track header: rounded artwork + bold title/artist + favorite & open-player actions -->
         <LinearLayout
@@ -183,19 +183,12 @@
             </FrameLayout>
         </LinearLayout>
 
-        <!-- android.widget.Space is unsupported in RemoteViews; FrameLayout acts as a flexible spacer -->
-        <FrameLayout
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:minHeight="2dp"
-            tools:ignore="UselessLeaf" />
-
         <!-- M3 Expressive wavy/pill progress bar with fixed-width live Chronometer to prevent jitter -->
         <LinearLayout
             android:id="@+id/widget_progress_row"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="7dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -243,18 +236,12 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- android.widget.Space is unsupported in RemoteViews; FrameLayout acts as a flexible spacer -->
-        <FrameLayout
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:minHeight="2dp"
-            tools:ignore="UselessLeaf" />
-
         <!-- Expressive transport hierarchy: ghost tertiary toggles, tonal skip circles, hero morphing Play/Pause -->
         <LinearLayout
+            android:id="@+id/widget_controls_row"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="7dp"
             android:baselineAligned="false"
             android:gravity="center_vertical"
             android:orientation="horizontal">

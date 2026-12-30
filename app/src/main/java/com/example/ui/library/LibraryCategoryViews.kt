@@ -217,7 +217,7 @@ fun LazyListScope.songsCategoryItems(
     }
 
     items(
-        items = songs.distinctBy { it.id },
+        items = songs,
         key = { "song_${it.id}" },
         contentType = { "song_row" }
     ) { track ->
@@ -271,8 +271,9 @@ fun SongsCategoryPane(
     modifier: Modifier = Modifier,
     sortOption: LibrarySortOption = LibrarySortOption.ADDED_DESC
 ) {
+    val uniqueSongs = remember(songs) { songs.distinctBy { it.id } }
     val listState = rememberLazyListState()
-    val showQuickActions = !selectionMode && songs.isNotEmpty()
+    val showQuickActions = !selectionMode && uniqueSongs.isNotEmpty()
     val isAlphaSorted = sortOption == LibrarySortOption.TITLE_ASC ||
         sortOption == LibrarySortOption.ARTIST_ASC ||
         sortOption == LibrarySortOption.ALBUM_ASC
@@ -297,7 +298,7 @@ fun SongsCategoryPane(
             modifier = Modifier.fillMaxSize()
         ) {
             songsCategoryItems(
-                songs = songs,
+                songs = uniqueSongs,
                 filterState = filterState,
                 layoutMode = layoutMode,
                 playbackState = playbackState,
@@ -384,7 +385,7 @@ fun LazyListScope.albumsCategoryItems(
         }
     } else {
         items(
-            items = albums.distinctBy { "${it.name}_${it.artist}" },
+            items = albums,
             key = { "album_list_${it.name}_${it.artist}" },
             contentType = { "album_list_row" }
         ) { album ->
@@ -475,7 +476,7 @@ fun LazyListScope.artistsCategoryItems(
         return
     }
     items(
-        items = artists.distinctBy { it.name },
+        items = artists,
         key = { "artist_${it.name}" },
         contentType = { "artist_row" }
     ) { artist ->
@@ -601,7 +602,7 @@ fun LazyListScope.playlistsCategoryItems(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.padding(bottom = 10.dp)
             ) {
-                items(visibleSmart.distinctBy { it.definition.id }, key = { it.definition.id }) { sp ->
+                items(visibleSmart, key = { it.definition.id }) { sp ->
                     Surface(
                         shape = VelvetShapes.card,
                         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -663,7 +664,7 @@ fun LazyListScope.playlistsCategoryItems(
         }
     } else {
         items(
-            items = playlists.distinctBy { it.playlist.id },
+            items = playlists,
             key = { "playlist_${it.playlist.id}" },
             contentType = { "playlist_card" }
         ) { item ->
@@ -787,8 +788,9 @@ fun PlaylistsCategoryPane(
     onRequestDeletePlaylist: (PlaylistWithItems) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val uniquePlaylists = remember(playlists) { playlists.distinctBy { it.playlist.id } }
     val visibleSmart = remember(smartPlaylists) {
-        LibraryGroupingEngine.visibleSmartPlaylists(smartPlaylists)
+        LibraryGroupingEngine.visibleSmartPlaylists(smartPlaylists).distinctBy { it.definition.id }
     }
 
     LazyColumn(
@@ -796,7 +798,7 @@ fun PlaylistsCategoryPane(
         modifier = modifier.fillMaxSize()
     ) {
         playlistsCategoryItems(
-            playlists = playlists,
+            playlists = uniquePlaylists,
             visibleSmart = visibleSmart,
             onCreatePlaylist = onCreatePlaylist,
             onCreateSmartPlaylist = onCreateSmartPlaylist,
@@ -914,7 +916,7 @@ fun LazyListScope.foldersCategoryItems(
         return
     }
     items(
-        items = folders.distinctBy { it.path },
+        items = folders,
         key = { "folder_${it.path}" },
         contentType = { "folder_row" }
     ) { folder ->
@@ -1219,6 +1221,10 @@ fun SongsFilterSheetContent(
             .entries
             .sortedByDescending { it.value }
     }
+    val uniqueGenres = remember(genres) { genres.distinctBy { it.name } }
+    val uniqueArtists = remember(artists) { artists.distinctBy { it.name } }
+    val uniqueAlbums = remember(albums) { albums.distinctBy { "${it.name}_${it.artist}" } }
+    val uniqueFolders = remember(folders) { folders.distinctBy { it.path } }
     Column(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier
@@ -1266,10 +1272,10 @@ fun SongsFilterSheetContent(
             }
         }
 
-        if (genres.isNotEmpty()) {
+        if (uniqueGenres.isNotEmpty()) {
             Text("Genre", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(genres.distinctBy { it.name }, key = { it.name }) { gen ->
+                items(uniqueGenres, key = { it.name }) { gen ->
                     val selected = filter.genreFilter.equals(gen.name, ignoreCase = true)
                     FilterChip(
                         selected = selected,
@@ -1279,10 +1285,10 @@ fun SongsFilterSheetContent(
                 }
             }
         }
-        if (artists.isNotEmpty()) {
+        if (uniqueArtists.isNotEmpty()) {
             Text("Artist", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(artists.distinctBy { it.name }, key = { it.name }) { art ->
+                items(uniqueArtists, key = { it.name }) { art ->
                     val selected = filter.artistFilter.equals(art.name, ignoreCase = true)
                     FilterChip(
                         selected = selected,
@@ -1292,10 +1298,10 @@ fun SongsFilterSheetContent(
                 }
             }
         }
-        if (albums.isNotEmpty()) {
+        if (uniqueAlbums.isNotEmpty()) {
             Text("Album", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(albums.distinctBy { "${it.name}_${it.artist}" }, key = { "${it.name}_${it.artist}" }) { alb ->
+                items(uniqueAlbums, key = { "${it.name}_${it.artist}" }) { alb ->
                     val selected = filter.albumFilter.equals(alb.name, ignoreCase = true)
                     FilterChip(
                         selected = selected,
@@ -1305,10 +1311,10 @@ fun SongsFilterSheetContent(
                 }
             }
         }
-        if (folders.isNotEmpty()) {
+        if (uniqueFolders.isNotEmpty()) {
             Text("Folder", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(folders.distinctBy { it.path }, key = { it.path }) { folder ->
+                items(uniqueFolders, key = { it.path }) { folder ->
                     val selected = filter.folderFilter.equals(folder.path, ignoreCase = true)
                     FilterChip(
                         selected = selected,

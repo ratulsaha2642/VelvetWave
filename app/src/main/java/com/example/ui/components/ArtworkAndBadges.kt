@@ -57,6 +57,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -501,23 +502,23 @@ fun MiniPlayerBar(
 
     var dragOffsetX by remember { mutableFloatStateOf(0f) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
-    val animatedOffsetX = if (lightweightMotion) {
-        dragOffsetX
+    val animatedOffsetXState = if (lightweightMotion) {
+        rememberUpdatedState(dragOffsetX)
     } else {
         animateFloatAsState(
             targetValue = dragOffsetX,
             animationSpec = motion.expressiveSpring(),
             label = "miniPlayerSwipeX"
-        ).value
+        )
     }
-    val animatedOffsetY = if (lightweightMotion) {
-        dragOffsetY
+    val animatedOffsetYState = if (lightweightMotion) {
+        rememberUpdatedState(dragOffsetY)
     } else {
         animateFloatAsState(
             targetValue = dragOffsetY,
             animationSpec = motion.expressiveSpring(),
             label = "miniPlayerSwipeY"
-        ).value
+        )
     }
 
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -575,14 +576,14 @@ fun MiniPlayerBar(
     }
     val playShape = RoundedCornerShape(playCornerDp)
 
-    val artScale = if (lightweightMotion) {
-        1.0f
+    val artScaleState = if (lightweightMotion) {
+        rememberUpdatedState(1.0f)
     } else {
         animateFloatAsState(
             targetValue = if (playbackState.isPlaying) 1.0f else 0.92f,
             animationSpec = motion.expressiveSpring(),
             label = "miniArtBreath"
-        ).value
+        )
     }
     val capsuleShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 12.dp, bottomEnd = 12.dp)
 
@@ -598,8 +599,8 @@ fun MiniPlayerBar(
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer {
-                translationX = animatedOffsetX
-                translationY = animatedOffsetY
+                translationX = animatedOffsetXState.value
+                translationY = animatedOffsetYState.value
             }
             .then(if (motion.isLowEndDevice) Modifier else Modifier.hoverable(interactionSource = interactionSource))
             .draggable(
@@ -655,8 +656,9 @@ fun MiniPlayerBar(
                     modifier = Modifier
                         .size(48.dp)
                         .graphicsLayer {
-                            scaleX = artScale
-                            scaleY = artScale
+                            val s = artScaleState.value
+                            scaleX = s
+                            scaleY = s
                         },
                     shape = RoundedCornerShape(14.dp),
                     targetSizePx = 160,
@@ -795,7 +797,7 @@ private fun MiniPlayerProgressBar(
     var isDragging by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(0f) }
 
-    val smoothedProgress by animateFloatAsState(
+    val smoothedProgressState = animateFloatAsState(
         targetValue = rawProgress,
         animationSpec = if (lightweightMotion || !isPlaying || isDragging) {
             tween(durationMillis = 0)
@@ -804,25 +806,25 @@ private fun MiniPlayerProgressBar(
         },
         label = "miniSeekProgress"
     )
-    val displayFraction = if (isDragging) dragFraction else smoothedProgress
+    val semanticsFraction = if (isDragging) dragFraction else rawProgress
 
-    val trackHeight = if (lightweightMotion) {
-        if (isDragging) 5.dp else 3.dp
+    val trackHeightState = if (lightweightMotion) {
+        rememberUpdatedState(if (isDragging) 5.dp else 3.dp)
     } else {
         animateDpAsState(
             targetValue = if (isDragging) 5.dp else 3.dp,
             animationSpec = motion.spatialFast(),
             label = "miniSeekHeight"
-        ).value
+        )
     }
-    val thumbRadius = if (lightweightMotion) {
-        if (isDragging) 6.dp else 0.dp
+    val thumbRadiusState = if (lightweightMotion) {
+        rememberUpdatedState(if (isDragging) 6.dp else 0.dp)
     } else {
         animateDpAsState(
             targetValue = if (isDragging) 6.dp else 0.dp,
             animationSpec = motion.spatialFast(),
             label = "miniSeekThumb"
-        ).value
+        )
     }
 
     val subtleTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f)
@@ -836,7 +838,7 @@ private fun MiniPlayerProgressBar(
             .semantics {
                 contentDescription = "Playback progress"
                 progressBarRangeInfo = ProgressBarRangeInfo(
-                    current = displayFraction,
+                    current = semanticsFraction,
                     range = 0f..1f
                 )
                 if (durationMs > 0L) {
@@ -882,7 +884,8 @@ private fun MiniPlayerProgressBar(
                 .height(12.dp)
         ) {
             if (size.width <= 0f || size.height <= 0f) return@Canvas
-            val barH = trackHeight.toPx()
+            val displayFraction = if (isDragging) dragFraction else smoothedProgressState.value
+            val barH = trackHeightState.value.toPx()
             val barTop = size.height - barH
             val playedW = (size.width * displayFraction.coerceIn(0f, 1f)).coerceIn(0f, size.width)
 
@@ -901,7 +904,7 @@ private fun MiniPlayerProgressBar(
                 )
             }
             // Active scrubbing thumb
-            val r = thumbRadius.toPx()
+            val r = thumbRadiusState.value.toPx()
             if (r > 0.5f) {
                 val cx = playedW.coerceIn(r, (size.width - r).coerceAtLeast(r))
                 val cy = (size.height - barH / 2f).coerceIn(r, size.height - r)

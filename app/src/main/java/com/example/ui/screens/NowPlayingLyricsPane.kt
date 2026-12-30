@@ -57,6 +57,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -582,17 +583,17 @@ private fun LyricsLinesList(
             val isActive = highlightCurrentLyric && effectiveSynced && !isSearching && index == activeIndex
             val isPast = effectiveSynced && !isSearching && activeIndex >= 0 && index < activeIndex
             val animateLyrics = !motion.isReduced && !motion.isLowEndDevice && !motion.disableAnimations && effectiveSynced
-            val scale = if (!animateLyrics) {
-                1.0f
+            val scaleState = if (!animateLyrics) {
+                rememberUpdatedState(1.0f)
             } else {
                 animateFloatAsState(
                     targetValue = if (isActive) 1.025f else 0.98f,
                     animationSpec = motion.spatialSpring(),
                     label = "lyricScale"
-                ).value
+                )
             }
-            val lineAlpha = if (!animateLyrics) {
-                1.0f
+            val lineAlphaState = if (!animateLyrics) {
+                rememberUpdatedState(1.0f)
             } else {
                 animateFloatAsState(
                     targetValue = when {
@@ -603,7 +604,7 @@ private fun LyricsLinesList(
                     },
                     animationSpec = motion.fastTween(260),
                     label = "lyricAlpha"
-                ).value
+                )
             }
             val targetTextColor = when {
                 !effectiveSynced -> MaterialTheme.colorScheme.onBackground.copy(alpha = 0.92f)
@@ -688,9 +689,10 @@ private fun LyricsLinesList(
                 modifier = Modifier
                     .fillMaxWidth()
                     .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                        alpha = lineAlpha
+                        val s = scaleState.value
+                        scaleX = s
+                        scaleY = s
+                        alpha = lineAlphaState.value
                     }
                     .clip(VelvetShapes.card)
                     .background(bgColor)

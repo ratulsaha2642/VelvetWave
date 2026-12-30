@@ -121,7 +121,8 @@ fun LibraryTopAppHeader(
     onPickFiles: () -> Unit,
     onImportPlaylist: () -> Unit,
     modifier: Modifier = Modifier,
-    onEnterSelectionMode: (() -> Unit)? = null
+    onEnterSelectionMode: (() -> Unit)? = null,
+    onCreatePlaylist: (() -> Unit)? = null
 ) {
     var showImportMenu by remember { mutableStateOf(false) }
 
@@ -172,6 +173,16 @@ fun LibraryTopAppHeader(
                     expanded = showImportMenu,
                     onDismissRequest = { showImportMenu = false }
                 ) {
+                    if (onCreatePlaylist != null) {
+                        DropdownMenuItem(
+                            text = { Text("New Playlist") },
+                            leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null) },
+                            onClick = {
+                                showImportMenu = false
+                                onCreatePlaylist()
+                            }
+                        )
+                    }
                     DropdownMenuItem(
                         text = {
                             Text(if (hasAudioPermission) "Scan Device Audio" else "Grant Permission & Scan")

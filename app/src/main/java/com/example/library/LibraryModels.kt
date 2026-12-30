@@ -332,6 +332,7 @@ object LibraryGroupingEngine {
         nowMs: Long = System.currentTimeMillis()
     ): List<TrackEntity> {
         val recentCutoffMs = nowMs - (14L * 24L * 60L * 60L * 1000L)
+        val normalizedArtistFilter = filter.artistFilter?.takeIf { it.isNotBlank() }?.let(::normalizeArtistKey)
         val filtered = tracks.filter { track ->
             (!filter.favoritesOnly || track.isFavorite) &&
                 (!filter.recentlyAddedOnly || track.addedAt >= recentCutoffMs) &&
@@ -340,7 +341,7 @@ object LibraryGroupingEngine {
                 (!filter.topRatedOnly || track.rating >= 4 || track.isFavorite) &&
                 (filter.qualityTierFilter == null || track.qualityTier == filter.qualityTierFilter) &&
                 (filter.codecFilter.isNullOrBlank() || track.codec.equals(filter.codecFilter, ignoreCase = true)) &&
-                (filter.artistFilter.isNullOrBlank() || normalizeArtistKey(track.artist) == normalizeArtistKey(filter.artistFilter)) &&
+                (normalizedArtistFilter == null || normalizeArtistKey(track.artist) == normalizedArtistFilter) &&
                 (filter.albumFilter.isNullOrBlank() || track.album.equals(filter.albumFilter, ignoreCase = true)) &&
                 (filter.genreFilter.isNullOrBlank() || splitGenres(track.genre).any { it.equals(filter.genreFilter, ignoreCase = true) }) &&
                 (filter.folderFilter.isNullOrBlank() || track.folderPath.equals(filter.folderFilter, ignoreCase = true))

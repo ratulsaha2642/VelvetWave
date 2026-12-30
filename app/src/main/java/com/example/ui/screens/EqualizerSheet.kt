@@ -513,6 +513,10 @@ private fun EqResponseCurveCanvas(
 ) {
     val gridColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
     val zeroLineColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)
+    val strokePath = remember { Path() }
+    val fillPath = remember { Path() }
+    val xs = remember(bandLevelsMb.size) { FloatArray(bandLevelsMb.size) }
+    val ys = remember(bandLevelsMb.size) { FloatArray(bandLevelsMb.size) }
 
     Canvas(
         modifier = Modifier
@@ -527,33 +531,35 @@ private fun EqResponseCurveCanvas(
         drawLine(zeroLineColor, Offset(0f, midY), Offset(w, midY), 1.5.dp.toPx())
         drawLine(gridColor, Offset(0f, h * 0.75f), Offset(w, h * 0.75f), 1.dp.toPx())
 
-        if (bandLevelsMb.isEmpty()) return@Canvas
+        val count = bandLevelsMb.size
+        if (count == 0) return@Canvas
 
         val range = (maxMb - minMb).coerceAtLeast(1).toFloat()
         val preampOffsetMb = preampDb * 100f
-        val points = bandLevelsMb.mapIndexed { idx, mb ->
-            val x = if (bandLevelsMb.size == 1) w / 2f else (idx.toFloat() / (bandLevelsMb.size - 1)) * w
+        for (idx in 0 until count) {
+            val mb = bandLevelsMb[idx]
+            xs[idx] = if (count == 1) w / 2f else (idx.toFloat() / (count - 1)) * w
             val effective = (mb + preampOffsetMb).coerceIn(minMb.toFloat(), maxMb.toFloat())
             val norm = (effective - minMb) / range
-            Offset(x, h - (norm * h))
+            ys[idx] = h - (norm * h)
         }
 
-        val strokePath = Path().apply {
-            moveTo(points.first().x, points.first().y)
-            for (i in 0 until points.lastIndex) {
-                val p0 = points[i]
-                val p1 = points[i + 1]
-                val cx = (p0.x + p1.x) / 2f
-                cubicTo(cx, p0.y, cx, p1.y, p1.x, p1.y)
-            }
+        strokePath.reset()
+        strokePath.moveTo(xs[0], ys[0])
+        for (i in 0 until count - 1) {
+            val x0 = xs[i]
+            val y0 = ys[i]
+            val x1 = xs[i + 1]
+            val y1 = ys[i + 1]
+            val cx = (x0 + x1) / 2f
+            strokePath.cubicTo(cx, y0, cx, y1, x1, y1)
         }
 
-        val fillPath = Path().apply {
-            addPath(strokePath)
-            lineTo(points.last().x, h)
-            lineTo(points.first().x, h)
-            close()
-        }
+        fillPath.reset()
+        fillPath.addPath(strokePath)
+        fillPath.lineTo(xs[count - 1], h)
+        fillPath.lineTo(xs[0], h)
+        fillPath.close()
 
         val activeColor = if (enabled) accentColor else gridColor
         drawPath(
@@ -567,8 +573,10 @@ private fun EqResponseCurveCanvas(
             color = activeColor,
             style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
         )
-        points.forEach { pt ->
-            drawCircle(color = if (enabled) secondaryColor else gridColor, radius = 4.dp.toPx(), center = pt)
+        val dotColor = if (enabled) secondaryColor else gridColor
+        val dotRadius = 4.dp.toPx()
+        for (idx in 0 until count) {
+            drawCircle(color = dotColor, radius = dotRadius, center = Offset(xs[idx], ys[idx]))
         }
     }
 }

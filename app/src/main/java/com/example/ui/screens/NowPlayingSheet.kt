@@ -79,6 +79,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -265,26 +266,29 @@ fun NowPlayingSheet(
         val midBackdrop = lerp(topBackdrop, MaterialTheme.colorScheme.background, 0.52f)
 
         var collapseDragY by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-        val animatedDragY = if (lightweightMotion) {
-            collapseDragY
+        val animatedDragYState = if (lightweightMotion) {
+            rememberUpdatedState(collapseDragY)
         } else {
             animateFloatAsState(
                 targetValue = collapseDragY,
                 animationSpec = motion.spatialSpring(),
                 label = "npCollapseDrag"
-            ).value
+            )
         }
-        val dragFraction = (animatedDragY / 600f).coerceIn(0f, 1f)
-        val dragScale = if (lightweightMotion) 1f else 1f - dragFraction * 0.08f
-        val dragCorner = if (lightweightMotion) 0.dp else (dragFraction * 36f).dp
+        val activeCornerShape = remember(collapseDragY > 0f, lightweightMotion) {
+            if (lightweightMotion || collapseDragY <= 0f) RoundedCornerShape(0.dp) else RoundedCornerShape(28.dp)
+        }
 
         Surface(
             color = MaterialTheme.colorScheme.background,
-            shape = RoundedCornerShape(dragCorner),
+            shape = activeCornerShape,
             modifier = modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    translationY = animatedDragY.coerceAtLeast(0f)
+                    val dragY = animatedDragYState.value
+                    val dragFraction = (dragY / 600f).coerceIn(0f, 1f)
+                    val dragScale = if (lightweightMotion) 1f else 1f - dragFraction * 0.08f
+                    translationY = dragY.coerceAtLeast(0f)
                     scaleX = dragScale
                     scaleY = dragScale
                 }
