@@ -12,7 +12,7 @@ This guide explains how to connect **VelvetWave** from Google AI Studio to GitHu
 | Application ID | `com.aistudio.velvetwave` |
 | Namespace | `com.example` |
 | SDK Versions | `minSdk 24` · `targetSdk 36` · `compileSdk 36.1` |
-| Version | `versionName = "1.0"` · `versionCode = 1` (in `app/build.gradle.kts`) |
+| Version | `versionName = "1.0.0"` · `versionCode = 1` (in `app/build.gradle.kts`) |
 | Build Variants | `debug`, `release` (no product flavors) |
 | Toolchain | Gradle `9.3.1` · AGP `9.1.1` · Kotlin `2.2.10` · JDK `21` (Temurin) |
 | Signing Alias (Release) | `upload` (configured via `KEYSTORE_PATH`, `STORE_PASSWORD`, `KEY_PASSWORD`) |
@@ -40,7 +40,7 @@ Google AI Studio does **not** automatically push every edit to GitHub in the bac
    git push -u origin main
    ```
 
-> **Note:** Make sure `.github/workflows/android-build.yml`, `.gitignore`, `gradlew`, `gradle/wrapper/gradle-wrapper.jar`, `gradle/wrapper/gradle-wrapper.properties`, and `.env.example` are all committed. Never commit `.env`, `*.jks`, `*.keystore`, or `key.properties`.
+> **Note:** Make sure `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.github/workflows/security.yml`, `.gitignore`, `gradlew`, `gradle/wrapper/gradle-wrapper.jar`, `gradle/wrapper/gradle-wrapper.properties`, and `.env.example` are all committed. Never commit `.env`, `*.jks`, `*.keystore`, or `key.properties`.
 
 ---
 
@@ -48,26 +48,25 @@ Google AI Studio does **not** automatically push every edit to GitHub in the bac
 
 After editing VelvetWave in Google AI Studio:
 1. Open the **GitHub** panel in AI Studio and push/sync your latest changes to `main` (or export the ZIP, copy changed files into your local clone, and push with `git push`).
-2. Before pushing, verify you did **not** accidentally overwrite or delete `.github/workflows/android-build.yml` or `.gitignore`.
-3. Every push to `main` automatically triggers the **Android APK Build & Release** workflow in GitHub Actions.
+2. Before pushing, verify you did **not** accidentally overwrite or delete `.github/workflows/` (`ci.yml`, `release.yml`, `security.yml`) or `.gitignore`.
+3. Every non-doc push to `main` automatically triggers **CI** (`ci.yml`) and **Security** (`security.yml`) in GitHub Actions. Releases are only published by pushing a `v*` tag or running **Release** (`release.yml`) manually.
 
 ---
 
-## 3. How the Automated APK Workflow Works
+## 3. How the Standardized Workflows Work
 
-The workflow lives at `.github/workflows/android-build.yml` and runs on `ubuntu-latest` with JDK 21 and cached Gradle dependencies:
+The workflows live under `.github/workflows/` and run on `ubuntu-latest` with JDK 21, SHA-pinned actions, least-privilege token permissions, and cached Gradle dependencies:
 
-| Trigger | Tests | Debug APK | Release APK | GitHub Release |
-| :--- | :---: | :---: | :---: | :---: |
-| Push to `main` | Yes | Yes | Yes (signed if secrets set, else unsigned) | **Latest** (if signed) / Pre-release (if unsigned) |
-| Pull Request to `main` | Yes | Yes | Yes (unsigned for verification if secrets unavailable) | No |
-| Push Git tag `v*` (e.g., `v1.0.0`) | Yes | No | **Signed required** | **Yes (production)** |
-| Manual (`workflow_dispatch`) | Configurable | Configurable | Configurable | Configurable (requires signing secrets) |
+| Workflow | Trigger | Lint & Tests | Build Output | GitHub Release |
+| :--- | :--- | :---: | :---: | :---: |
+| **`ci.yml`** | Push / PR to `main` (docs-only ignored), `workflow_dispatch` | Yes (parallel) | Debug APK + unsigned Release check | No |
+| **`release.yml`** | Push Git tag `v*` (e.g., `v1.0.0`) or `workflow_dispatch` | Yes | **Signed APK required** + `SHA256SUMS.txt` + `version.json` | **Yes** (draft/prerelease supported) |
+| **`security.yml`** | Push / PR to `main`, weekly schedule (`Mon 06:00 UTC`), `workflow_dispatch` | Static audit & wrapper check | PR dependency review / Dependency Graph | No |
 
 ### Keeping AI Studio & GitHub Compatible
 - Debug and release builds are kept completely separate.
-- Release builds **never** modify `app/build.gradle.kts`. When signing secrets are missing on non-release runs, the workflow uses a temporary Gradle init script to build an unsigned release APK for testing only.
-- On tagged releases (`v*`) or manual release runs, the workflow fails fast if signing secrets are missing so unsigned or broken builds are never published.
+- Release builds **never** modify `app/build.gradle.kts`. During CI verification (`ci.yml`), a temporary Gradle init script clears `release.signingConfig` during `finalizeDsl` to validate R8 minification and resource shrinking without a keystore.
+- On `release.yml`, the workflow fails fast if signing secrets are missing, if the tag differs from `versionName` (unless overridden manually), or if the release tag already exists — preventing unsigned builds or overwritten history.
 - When running unit tests/CI on Windows locally, use `gradle` or run `gradle wrapper` to generate `gradlew.bat`; GitHub Actions runs on Linux using `./gradlew`.
 
 ---
@@ -75,11 +74,11 @@ The workflow lives at `.github/workflows/android-build.yml` and runs on `ubuntu-
 ## 4. Download APK Artifacts
 
 1. Open your repository on GitHub and click the **Actions** tab.
-2. Select the latest **Android APK Build & Release** run (green checkmark = success).
-3. Scroll down to **Artifacts** at the bottom of the summary page:
-   - **`velvetwave-debug-apk`** — installable debug APK (kept for 30 days).
-   - **`velvetwave-release-apk`** — signed production release APK, verified with `apksigner` (kept for 90 days).
-   - **`velvetwave-release-unsigned-apk`** — unsigned release APK for build testing when signing secrets are not set (kept for 30 days; cannot be installed directly until signed).
+2. Select a completed **CI** or **Release** workflow run (green checkmark = success).
+3. Scroll down to **Artifacts** at the bottom of the summary page (naming format `{app-name}-{version}-{build-variant}-{commit-sha}`):
+   - **`VelvetWave-<version>-debug-<sha>`** — installable debug APK (14 days on PRs, 30 days on `main`).
+   - **`VelvetWave-<version>-release-unsigned-<sha>`** — unsigned release APK for CI build validation only (14 days; cannot be installed directly until signed).
+   - **`VelvetWave-<version>-release-<sha>`** — signed production release bundle containing the `apksigner`-verified APK, `SHA256SUMS.txt`, `version.json`, and `release-notes.md` (90 days).
 4. Click an artifact to download the `.zip`, extract the `.apk`, or download it directly with `SHA256SUMS.txt` from the **Releases** page.
 
 ---
@@ -134,7 +133,7 @@ Delete `keystore.b64` from your computer afterward and **never** commit `my-uplo
    ```
 4. GitHub Actions will run unit tests, build the **signed** release APK, verify it exists, and publish a GitHub Release under **Releases** with auto-generated release notes and the downloadable APK attached.
 
-Alternatively, run the workflow manually from **Actions → Android APK Build & Release → Run workflow**, choose `release`, and check **Publish signed release APK as a GitHub Release**.
+Alternatively, run the workflow manually from **Actions → Release → Run workflow**, optionally specify a `version_tag`, and choose whether to mark it as a draft or pre-release.
 
 ---
 
@@ -142,11 +141,12 @@ Alternatively, run the workflow manually from **Actions → Android APK Build & 
 
 - **`Keystore file not found` / signing secret error:** Ensure all three secrets (`RELEASE_KEYSTORE_BASE64`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_PASSWORD`) are set and the keystore alias is exactly `upload`.
 - **`Decoded release keystore is empty`:** Re-encode `my-upload-key.jks` without line breaks or extra spaces and update `RELEASE_KEYSTORE_BASE64`.
-- **Android SDK / `android-36.1` not found:** Open the failed step log; the workflow automatically accepts licenses and lets Gradle download missing SDK packages, so check for temporary network errors and click **Re-run failed jobs**.
-- **Unit test failure:** Download the **`velvetwave-unit-test-report`** artifact from the failed workflow run and open `index.html` to inspect the exact failing test and stack trace.
+- **Android SDK / `android-36.1` not found:** Open the failed step log; the workflow checks the runner's `ANDROID_HOME`/`ANDROID_SDK_ROOT`, accepts licenses, and falls back to `android-36` if `android-36.1` is unavailable via `sdkmanager`.
+- **Unit test or lint failure:** Download the **`VelvetWave-<version>-test-report-<sha>`** or **`VelvetWave-<version>-lint-<sha>`** artifact from the failed **CI** run to inspect the exact report and stack trace.
+- **Tag/version mismatch or duplicate release error:** Ensure your Git tag matches `v<versionName>` in `app/build.gradle.kts` and has not already been published under **Releases**.
 - **Compilation or dependency error:** Expand the failing Gradle step in the Actions log (`--stacktrace` is enabled) to see the exact file, line number, or missing artifact.
 - **Missing `google-services.json`:** Safe to ignore unless you enable Firebase features (`googleServices.missing.passthrough=true` is enabled in `gradle.properties`).
-- **Out of sync workflow after AI Studio export:** Copy back `.github/workflows/android-build.yml` and `.gitignore` before committing.
+- **Out of sync workflows after AI Studio export:** Copy back `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.github/workflows/security.yml`, and `.gitignore` before committing.
 
 ---
 

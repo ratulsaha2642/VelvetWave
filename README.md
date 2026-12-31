@@ -90,8 +90,10 @@ VelvetWave uses **no background network traffic** and only declares permissions 
 ├── .github/
 │   ├── ISSUE_TEMPLATE/         # Bug report & feature request forms
 │   ├── workflows/
-│   │   └── android-build.yml   # Automated test, APK build & release workflow
-│   ├── dependabot.yml          # Dependency update automation
+│   │   ├── ci.yml              # PR & push validation, lint, unit tests, debug & unsigned release build
+│   │   ├── release.yml         # Tagged/manual signed release build, checksums & GitHub Release publish
+│   │   └── security.yml        # PR dependency review, static security checks & scheduled dependency graph
+│   ├── dependabot.yml          # Dependency & SHA-pinned action update automation
 │   └── pull_request_template.md
 ├── app/
 │   ├── proguard-rules.pro
@@ -159,13 +161,26 @@ For signed production builds, release signing secrets, and GitHub Release publis
 
 ---
 
-## Downloading APKs from GitHub Actions
+## GitHub Actions CI/CD & Artifacts
 
-Every push to `main` runs `.github/workflows/android-build.yml`, which executes unit tests and uploads downloadable APK artifacts under the **Actions** tab:
+VelvetWave follows a standardized 3-workflow GitHub Actions architecture under `.github/workflows/` with full 40-character commit SHA pinning, least-privilege token permissions, concurrency controls, and Gradle caching:
 
-- **`velvetwave-debug-apk`** — installable debug APK (retained 30 days).
-- **`velvetwave-release-apk`** — signed release APK when repository signing secrets are configured (retained 90 days).
-- **`velvetwave-release-unsigned-apk`** — unsigned release test build when signing secrets are not set (retained 30 days).
+| Workflow | Triggers | Purpose |
+| :--- | :--- | :--- |
+| **`ci.yml`** | Pull requests & pushes to `main` (ignoring docs-only edits), `workflow_dispatch` | Validates metadata/wrapper, then runs Android Lint (`:app:lintDebug`), unit/Robolectric tests (`:app:testDebugUnitTest`), debug APK build, and unsigned release build check in parallel with an aggregate `CI Status Gate`. |
+| **`release.yml`** | Version tags (`v*`) & `workflow_dispatch` | Validates SemVer tag against `app/build.gradle.kts`, prevents duplicate releases, requires signing secrets, runs lint & tests, builds & `apksigner`-verifies the signed APK, generates `SHA256SUMS.txt` + `version.json` + release notes, and publishes the GitHub Release (supporting draft & prerelease). |
+| **`security.yml`** | Pull requests & pushes to `main`, weekly schedule (`Mon 06:00 UTC`), `workflow_dispatch` | Runs PR dependency review (`high` severity gate), static security & workflow SHA-pinning hygiene checks, Gradle wrapper validation, and non-PR Dependency Graph submission. |
+
+### Artifact Naming Convention
+Artifacts and release binaries use `{app-name}-{version}-{build-variant}-{commit-sha}.{extension}`:
+- **Debug APK (CI):** `VelvetWave-<version>-debug-<sha>.apk` (retained 14 days on PRs, 30 days on `main`).
+- **Unsigned Release APK (CI validation):** `VelvetWave-<version>-release-unsigned-<sha>.apk` (retained 14 days).
+- **Signed Release APK (Release):** `VelvetWave-<version>-release-<sha>.apk`, paired with `SHA256SUMS.txt` and `version.json` (retained 90 days in Actions and attached to the GitHub Release).
+- **Lint & Test Reports (CI):** `VelvetWave-<version>-lint-<sha>` and `VelvetWave-<version>-test-report-<sha>` (retained 14 days).
+
+### Required Secrets & Maintenance
+- Configure `RELEASE_KEYSTORE_BASE64`, `RELEASE_STORE_PASSWORD`, and `RELEASE_KEY_PASSWORD` (key alias `upload`) under **Settings → Secrets and variables → Actions** for `release.yml`. See **[BUILDING.md](BUILDING.md)** for setup steps.
+- External actions are pinned to immutable 40-character commit SHAs with version comments so `.github/dependabot.yml` can propose monthly updates automatically.
 
 ---
 

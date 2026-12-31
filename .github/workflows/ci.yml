@@ -1,0 +1,531 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - 'docs/**'
+      - 'LICENSE'
+      - 'README.md'
+      - 'BUILDING.md'
+      - 'CHANGELOG.md'
+      - 'CODE_OF_CONDUCT.md'
+      - 'CONTRIBUTING.md'
+      - 'SECURITY.md'
+      - '.gitignore'
+  pull_request:
+    branches:
+      - main
+    paths-ignore:
+      - 'docs/**'
+      - 'LICENSE'
+      - 'README.md'
+      - 'BUILDING.md'
+      - 'CHANGELOG.md'
+      - 'CODE_OF_CONDUCT.md'
+      - 'CONTRIBUTING.md'
+      - 'SECURITY.md'
+      - '.gitignore'
+  workflow_dispatch:
+    inputs:
+      build_release_check:
+        description: 'Verify unsigned release APK compilation (R8 minification & resource shrinking)'
+        required: false
+        type: boolean
+        default: true
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  APP_NAME: VelvetWave
+  JAVA_VERSION: '21'
+
+jobs:
+  validate:
+    name: Validate Metadata & Wrapper
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version_name: ${{ steps.meta.outputs.version_name }}
+      version_code: ${{ steps.meta.outputs.version_code }}
+      min_sdk: ${{ steps.meta.outputs.min_sdk }}
+      target_sdk: ${{ steps.meta.outputs.target_sdk }}
+      short_sha: ${{ steps.meta.outputs.short_sha }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Validate project structure, wrapper & version metadata
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          REQUIRED_FILES=(
+            "gradlew"
+            "gradle/wrapper/gradle-wrapper.jar"
+            "gradle/wrapper/gradle-wrapper.properties"
+            "settings.gradle.kts"
+            "build.gradle.kts"
+            "app/build.gradle.kts"
+            "app/proguard-rules.pro"
+            "app/src/main/AndroidManifest.xml"
+          )
+          for file in "${REQUIRED_FILES[@]}"; do
+            if [[ ! -f "$file" ]]; then
+              echo "::error::Required project file missing: ${file}"
+              exit 1
+            fi
+          done
+
+          bash -n gradlew
+
+          VERSION_NAME=$(grep -m1 'versionName' app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/' || true)
+          VERSION_CODE=$(grep -m1 'versionCode' app/build.gradle.kts | sed -E 's/[^0-9]*([0-9]+).*/\1/' || true)
+          MIN_SDK=$(grep -m1 'minSdk' app/build.gradle.kts | sed -E 's/[^0-9]*([0-9]+).*/\1/' || true)
+          TARGET_SDK=$(grep -m1 'targetSdk' app/build.gradle.kts | sed -E 's/[^0-9]*([0-9]+).*/\1/' || true)
+          SHORT_SHA=$(git rev-parse --short=7 HEAD)
+
+          if [[ ! "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::versionName '${VERSION_NAME}' in app/build.gradle.kts must follow Semantic Versioning (MAJOR.MINOR.PATCH)."
+            exit 1
+          fi
+          if [[ ! "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::versionCode '${VERSION_CODE}' in app/build.gradle.kts must be a positive integer."
+            exit 1
+          fi
+
+          {
+            echo "version_name=${VERSION_NAME}"
+            echo "version_code=${VERSION_CODE}"
+            echo "min_sdk=${MIN_SDK:-24}"
+            echo "target_sdk=${TARGET_SDK:-36}"
+            echo "short_sha=${SHORT_SHA}"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Validated ${APP_NAME} v${VERSION_NAME} (code ${VERSION_CODE}, API ${MIN_SDK:-24}-${TARGET_SDK:-36}, sha ${SHORT_SHA})."
+
+  lint:
+    name: Static Analysis (Android Lint)
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }} (Temurin)
+        uses: actions/setup-java@0f481fcb613427c0f801b606911222b5b6f3083a # v5.5.0
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: temurin
+
+      - name: Configure Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [[ ! -d "$SDK_DIR" && -d "$HOME/Android/Sdk" ]]; then
+            SDK_DIR="$HOME/Android/Sdk"
+          fi
+          if [[ ! -d "$SDK_DIR" ]]; then
+            echo "::error::Android SDK directory not found on runner."
+            exit 1
+          fi
+          {
+            echo "ANDROID_HOME=${SDK_DIR}"
+            echo "ANDROID_SDK_ROOT=${SDK_DIR}"
+          } >> "$GITHUB_ENV"
+
+          SDKMANAGER=""
+          if [[ -x "${SDK_DIR}/cmdline-tools/latest/bin/sdkmanager" ]]; then
+            SDKMANAGER="${SDK_DIR}/cmdline-tools/latest/bin/sdkmanager"
+          else
+            SDKMANAGER=$(find "${SDK_DIR}/cmdline-tools" -maxdepth 3 -type f -name sdkmanager 2>/dev/null | head -n1 || true)
+          fi
+          if [[ -z "$SDKMANAGER" ]]; then
+            echo "::error::Android sdkmanager not found under ${SDK_DIR}/cmdline-tools."
+            exit 1
+          fi
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "${SDK_DIR}/platform-tools" >> "$GITHUB_PATH"
+
+          SDK_CMD=("$SDKMANAGER" "--sdk_root=${SDK_DIR}")
+          if [[ ! -w "$SDK_DIR" ]] && command -v sudo > /dev/null 2>&1; then
+            SDK_CMD=("sudo" "-E" "$SDKMANAGER" "--sdk_root=${SDK_DIR}")
+          fi
+
+          set +o pipefail
+          yes | "${SDK_CMD[@]}" --licenses > /dev/null || true
+          set -o pipefail
+
+          "${SDK_CMD[@]}" "platform-tools" || true
+          if ! "${SDK_CMD[@]}" "platforms;android-36.1"; then
+            echo "::notice::platforms;android-36.1 unavailable via sdkmanager; installing android-36."
+            "${SDK_CMD[@]}" "platforms;android-36"
+          fi
+          "${SDK_CMD[@]}" "build-tools;36.0.0"
+
+      - name: Set up Gradle & build cache
+        uses: gradle/actions/setup-gradle@017a9effdb900e5b5b2fddfb590a105619dca3c3 # v4.4.2
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+          dependency-graph: disabled
+          validate-wrappers: true
+
+      - name: Prepare Gradle wrapper & debug keystore
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          if [[ ! -f "debug.keystore" ]]; then
+            if [[ -f "debug.keystore.base64" ]]; then
+              base64 --decode debug.keystore.base64 > debug.keystore
+            else
+              keytool -genkeypair \
+                -keystore debug.keystore \
+                -storepass android \
+                -keypass android \
+                -alias androiddebugkey \
+                -keyalg RSA \
+                -keysize 2048 \
+                -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US" > /dev/null 2>&1
+            fi
+          fi
+
+      - name: Run Android Lint (debug)
+        shell: bash
+        run: ./gradlew :app:lintDebug --stacktrace --no-configuration-cache
+
+      - name: Upload Lint report artifact
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ env.APP_NAME }}-${{ needs.validate.outputs.version_name }}-lint-${{ needs.validate.outputs.short_sha }}
+          path: app/build/reports/lint-results-debug.*
+          if-no-files-found: warn
+          retention-days: 14
+
+  test:
+    name: Automated Tests (Unit & Robolectric)
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }} (Temurin)
+        uses: actions/setup-java@0f481fcb613427c0f801b606911222b5b6f3083a # v5.5.0
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: temurin
+
+      - name: Configure Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [[ ! -d "$SDK_DIR" && -d "$HOME/Android/Sdk" ]]; then
+            SDK_DIR="$HOME/Android/Sdk"
+          fi
+          if [[ ! -d "$SDK_DIR" ]]; then
+            echo "::error::Android SDK directory not found on runner."
+            exit 1
+          fi
+          {
+            echo "ANDROID_HOME=${SDK_DIR}"
+            echo "ANDROID_SDK_ROOT=${SDK_DIR}"
+          } >> "$GITHUB_ENV"
+
+          SDKMANAGER=""
+          if [[ -x "${SDK_DIR}/cmdline-tools/latest/bin/sdkmanager" ]]; then
+            SDKMANAGER="${SDK_DIR}/cmdline-tools/latest/bin/sdkmanager"
+          else
+            SDKMANAGER=$(find "${SDK_DIR}/cmdline-tools" -maxdepth 3 -type f -name sdkmanager 2>/dev/null | head -n1 || true)
+          fi
+          if [[ -z "$SDKMANAGER" ]]; then
+            echo "::error::Android sdkmanager not found under ${SDK_DIR}/cmdline-tools."
+            exit 1
+          fi
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "${SDK_DIR}/platform-tools" >> "$GITHUB_PATH"
+
+          SDK_CMD=("$SDKMANAGER" "--sdk_root=${SDK_DIR}")
+          if [[ ! -w "$SDK_DIR" ]] && command -v sudo > /dev/null 2>&1; then
+            SDK_CMD=("sudo" "-E" "$SDKMANAGER" "--sdk_root=${SDK_DIR}")
+          fi
+
+          set +o pipefail
+          yes | "${SDK_CMD[@]}" --licenses > /dev/null || true
+          set -o pipefail
+
+          "${SDK_CMD[@]}" "platform-tools" || true
+          if ! "${SDK_CMD[@]}" "platforms;android-36.1"; then
+            echo "::notice::platforms;android-36.1 unavailable via sdkmanager; installing android-36."
+            "${SDK_CMD[@]}" "platforms;android-36"
+          fi
+          "${SDK_CMD[@]}" "build-tools;36.0.0"
+
+      - name: Set up Gradle & build cache
+        uses: gradle/actions/setup-gradle@017a9effdb900e5b5b2fddfb590a105619dca3c3 # v4.4.2
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+          dependency-graph: disabled
+          validate-wrappers: true
+
+      - name: Prepare Gradle wrapper & debug keystore
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          if [[ ! -f "debug.keystore" ]]; then
+            if [[ -f "debug.keystore.base64" ]]; then
+              base64 --decode debug.keystore.base64 > debug.keystore
+            else
+              keytool -genkeypair \
+                -keystore debug.keystore \
+                -storepass android \
+                -keypass android \
+                -alias androiddebugkey \
+                -keyalg RSA \
+                -keysize 2048 \
+                -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US" > /dev/null 2>&1
+            fi
+          fi
+
+      - name: Run unit & Robolectric tests
+        shell: bash
+        run: ./gradlew :app:testDebugUnitTest --stacktrace --no-configuration-cache
+
+      - name: Upload test report artifact
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ env.APP_NAME }}-${{ needs.validate.outputs.version_name }}-test-report-${{ needs.validate.outputs.short_sha }}
+          path: app/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  build:
+    name: Build & Validate APKs
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }} (Temurin)
+        uses: actions/setup-java@0f481fcb613427c0f801b606911222b5b6f3083a # v5.5.0
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: temurin
+
+      - name: Configure Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [[ ! -d "$SDK_DIR" && -d "$HOME/Android/Sdk" ]]; then
+            SDK_DIR="$HOME/Android/Sdk"
+          fi
+          if [[ ! -d "$SDK_DIR" ]]; then
+            echo "::error::Android SDK directory not found on runner."
+            exit 1
+          fi
+          {
+            echo "ANDROID_HOME=${SDK_DIR}"
+            echo "ANDROID_SDK_ROOT=${SDK_DIR}"
+          } >> "$GITHUB_ENV"
+
+          SDKMANAGER=""
+          if [[ -x "${SDK_DIR}/cmdline-tools/latest/bin/sdkmanager" ]]; then
+            SDKMANAGER="${SDK_DIR}/cmdline-tools/latest/bin/sdkmanager"
+          else
+            SDKMANAGER=$(find "${SDK_DIR}/cmdline-tools" -maxdepth 3 -type f -name sdkmanager 2>/dev/null | head -n1 || true)
+          fi
+          if [[ -z "$SDKMANAGER" ]]; then
+            echo "::error::Android sdkmanager not found under ${SDK_DIR}/cmdline-tools."
+            exit 1
+          fi
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "${SDK_DIR}/platform-tools" >> "$GITHUB_PATH"
+
+          SDK_CMD=("$SDKMANAGER" "--sdk_root=${SDK_DIR}")
+          if [[ ! -w "$SDK_DIR" ]] && command -v sudo > /dev/null 2>&1; then
+            SDK_CMD=("sudo" "-E" "$SDKMANAGER" "--sdk_root=${SDK_DIR}")
+          fi
+
+          set +o pipefail
+          yes | "${SDK_CMD[@]}" --licenses > /dev/null || true
+          set -o pipefail
+
+          "${SDK_CMD[@]}" "platform-tools" || true
+          if ! "${SDK_CMD[@]}" "platforms;android-36.1"; then
+            echo "::notice::platforms;android-36.1 unavailable via sdkmanager; installing android-36."
+            "${SDK_CMD[@]}" "platforms;android-36"
+          fi
+          "${SDK_CMD[@]}" "build-tools;36.0.0"
+
+      - name: Set up Gradle & build cache
+        uses: gradle/actions/setup-gradle@017a9effdb900e5b5b2fddfb590a105619dca3c3 # v4.4.2
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+          dependency-graph: disabled
+          validate-wrappers: true
+
+      - name: Prepare Gradle wrapper & debug keystore
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          if [[ ! -f "debug.keystore" ]]; then
+            if [[ -f "debug.keystore.base64" ]]; then
+              base64 --decode debug.keystore.base64 > debug.keystore
+            else
+              keytool -genkeypair \
+                -keystore debug.keystore \
+                -storepass android \
+                -keypass android \
+                -alias androiddebugkey \
+                -keyalg RSA \
+                -keysize 2048 \
+                -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US" > /dev/null 2>&1
+            fi
+          fi
+          mkdir -p "${RUNNER_TEMP}/dist"
+
+      - name: Build Debug APK
+        shell: bash
+        env:
+          VERSION_NAME: ${{ needs.validate.outputs.version_name }}
+          SHORT_SHA: ${{ needs.validate.outputs.short_sha }}
+        run: |
+          set -euo pipefail
+          ./gradlew :app:assembleDebug --stacktrace
+          APK_SRC="app/build/outputs/apk/debug/app-debug.apk"
+          if [[ ! -f "$APK_SRC" ]]; then
+            echo "::error::Expected debug APK not found at ${APK_SRC}."
+            exit 1
+          fi
+          cp "$APK_SRC" "${RUNNER_TEMP}/dist/${APP_NAME}-${VERSION_NAME}-debug-${SHORT_SHA}.apk"
+
+      - name: Upload Debug APK artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ env.APP_NAME }}-${{ needs.validate.outputs.version_name }}-debug-${{ needs.validate.outputs.short_sha }}
+          path: ${{ runner.temp }}/dist/${{ env.APP_NAME }}-${{ needs.validate.outputs.version_name }}-debug-${{ needs.validate.outputs.short_sha }}.apk
+          if-no-files-found: error
+          retention-days: ${{ github.event_name == 'pull_request' && 14 || 30 }}
+
+      - name: Build Unsigned Release APK (validation only)
+        if: github.event_name != 'workflow_dispatch' || inputs.build_release_check != false
+        shell: bash
+        env:
+          VERSION_NAME: ${{ needs.validate.outputs.version_name }}
+          SHORT_SHA: ${{ needs.validate.outputs.short_sha }}
+        run: |
+          set -euo pipefail
+          cat <<'EOF' > "${RUNNER_TEMP}/unsigned-release.init.gradle"
+          gradle.allprojects { proj ->
+              proj.plugins.withId("com.android.application") {
+                  def androidComponents = proj.extensions.findByName("androidComponents")
+                  if (androidComponents != null) {
+                      androidComponents.finalizeDsl { ext ->
+                          def releaseType = ext.buildTypes.findByName("release")
+                          if (releaseType != null) {
+                              releaseType.signingConfig = null
+                          }
+                      }
+                  }
+              }
+          }
+          EOF
+          ./gradlew :app:assembleRelease \
+            --init-script "${RUNNER_TEMP}/unsigned-release.init.gradle" \
+            --stacktrace \
+            --no-configuration-cache
+          APK_SRC="app/build/outputs/apk/release/app-release-unsigned.apk"
+          if [[ ! -f "$APK_SRC" ]]; then
+            echo "::error::Expected unsigned release APK not found at ${APK_SRC}."
+            exit 1
+          fi
+          cp "$APK_SRC" "${RUNNER_TEMP}/dist/${APP_NAME}-${VERSION_NAME}-release-unsigned-${SHORT_SHA}.apk"
+
+      - name: Clean up temporary init script
+        if: always()
+        shell: bash
+        run: rm -f "${RUNNER_TEMP}/unsigned-release.init.gradle"
+
+      - name: Upload Unsigned Release APK artifact
+        if: github.event_name != 'workflow_dispatch' || inputs.build_release_check != false
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ env.APP_NAME }}-${{ needs.validate.outputs.version_name }}-release-unsigned-${{ needs.validate.outputs.short_sha }}
+          path: ${{ runner.temp }}/dist/${{ env.APP_NAME }}-${{ needs.validate.outputs.version_name }}-release-unsigned-${{ needs.validate.outputs.short_sha }}.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  ci-status:
+    name: CI Status Gate
+    needs: [validate, lint, test, build]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Write summary & enforce aggregate result
+        shell: bash
+        env:
+          VERSION_NAME: ${{ needs.validate.outputs.version_name || 'unknown' }}
+          VERSION_CODE: ${{ needs.validate.outputs.version_code || 'unknown' }}
+          SHORT_SHA: ${{ needs.validate.outputs.short_sha || 'unknown' }}
+          VALIDATE_RESULT: ${{ needs.validate.result }}
+          LINT_RESULT: ${{ needs.lint.result }}
+          TEST_RESULT: ${{ needs.test.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          {
+            echo "## ${APP_NAME} CI Summary"
+            echo ""
+            echo "| Field | Value |"
+            echo "| :--- | :--- |"
+            echo "| Package ID | \`com.aistudio.velvetwave\` |"
+            echo "| Version | \`${VERSION_NAME}\` (code \`${VERSION_CODE}\`) |"
+            echo "| Commit | \`${SHORT_SHA}\` |"
+            echo "| Trigger | \`${EVENT_NAME}\` (\`${REF_NAME}\`) |"
+            echo "| Validate | \`${VALIDATE_RESULT}\` |"
+            echo "| Android Lint | \`${LINT_RESULT}\` |"
+            echo "| Unit Tests | \`${TEST_RESULT}\` |"
+            echo "| APK Build | \`${BUILD_RESULT}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [[ "$VALIDATE_RESULT" != "success" || "$LINT_RESULT" != "success" || "$TEST_RESULT" != "success" || "$BUILD_RESULT" != "success" ]]; then
+            echo "::error::One or more CI jobs did not succeed (validate=${VALIDATE_RESULT}, lint=${LINT_RESULT}, test=${TEST_RESULT}, build=${BUILD_RESULT})."
+            exit 1
+          fi

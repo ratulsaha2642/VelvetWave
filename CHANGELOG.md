@@ -16,11 +16,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Enabled R8 code minification and resource shrinking (`isMinifyEnabled = true`, `isShrinkResources = true`) in `release` builds with keep rules in `app/proguard-rules.pro` for stack traces, `kotlinx.serialization` models/routes, and Room database classes — reducing release APK size from **19 MB → 6.8 MB** (~64% smaller).
 - Split `NowPlayingSheet.kt` (2,098 lines) into focused modules (`NowPlayingStagePane.kt`, `NowPlayingLyricsPane.kt`, `NowPlayingQueuePane.kt`, and a trimmed `NowPlayingSheet.kt`) with no behavior changes.
 - Expanded `.gitignore` to exclude temporary artifacts, IDE settings, signing metadata, and unused AI Studio design prompt exports (`public/assets/aistudio/`).
-- Updated `.github/workflows/android-build.yml` to validate the upload keystore (`upload` alias), build a clean signed `VelvetWave-v1.0.apk` (removed `.aab`), verify signatures with `apksigner`, publish `SHA256SUMS.txt` checksums on the Latest GitHub Release on pushes to `main`, and upgrade artifact actions to Node 24-native versions.
-- Updated `.github/workflows/android-build.yml` unsigned release init script to clear `release.signingConfig` during AGP `finalizeDsl` so `:app:packageRelease` succeeds cleanly without a keystore during non-release CI runs.
-- Version kept at `v1.0` (`versionCode = 1`).
+- Replaced monolithic `.github/workflows/android-build.yml` with the standardized 3-workflow GitHub Actions architecture (`ci.yml`, `release.yml`, `security.yml`) featuring 40-char commit SHA pinning, least-privilege permissions, parallel lint/test/build jobs, standardized artifact naming (`{app-name}-{version}-{build-variant}-{commit-sha}.{extension}`), PR dependency review, static security scanning, and tag-gated release publishing.
+- Updated app versioning to semantic `v1.0.0` (`versionName = "1.0.0"`, `versionCode = 1`).
 
-## [1.0] — Initial Release Baseline (`versionCode = 1`)
+## [1.0.0] — Initial Release Baseline (`versionCode = 1`)
 
 ### Added
 - Native Android offline-first music player (`minSdk 24`, `targetSdk 36`, `compileSdk 36.1`) with Kotlin, Jetpack Compose (Material 3), and AndroidX Media3/ExoPlayer.

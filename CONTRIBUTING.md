@@ -49,7 +49,7 @@ Run locally before pushing:
 ./gradlew :app:assembleDebug
 ```
 
-If you changed workflow files or build settings, confirm `.github/workflows/android-build.yml` stays valid and passes in your pull request.
+If you changed workflow files or build settings, confirm `.github/workflows/` (`ci.yml`, `release.yml`, `security.yml`) stay valid and that CI & Security checks pass in your pull request.
 
 ---
 

@@ -1,0 +1,528 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version_tag:
+        description: 'Release tag to publish (leave blank to use v<versionName> from app/build.gradle.kts)'
+        required: false
+        type: string
+        default: ''
+      prerelease:
+        description: 'Mark GitHub Release as a pre-release'
+        required: false
+        type: boolean
+        default: false
+      draft:
+        description: 'Create GitHub Release as a draft instead of publishing immediately'
+        required: false
+        type: boolean
+        default: false
+      allow_tag_mismatch:
+        description: 'Allow release tag to differ from versionName in app/build.gradle.kts'
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  APP_NAME: VelvetWave
+  JAVA_VERSION: '21'
+
+jobs:
+  validate:
+    name: Validate Tag, Version & Signing Secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version_name: ${{ steps.meta.outputs.version_name }}
+      version_code: ${{ steps.meta.outputs.version_code }}
+      min_sdk: ${{ steps.meta.outputs.min_sdk }}
+      target_sdk: ${{ steps.meta.outputs.target_sdk }}
+      short_sha: ${{ steps.meta.outputs.short_sha }}
+      release_tag: ${{ steps.meta.outputs.release_tag }}
+      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
+      is_draft: ${{ steps.meta.outputs.is_draft }}
+      apk_name: ${{ steps.meta.outputs.apk_name }}
+      artifact_name: ${{ steps.meta.outputs.artifact_name }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Validate release tag, app version & duplicate release guard
+        id: meta
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.version_tag }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+          INPUT_DRAFT: ${{ inputs.draft }}
+          ALLOW_MISMATCH: ${{ inputs.allow_tag_mismatch }}
+        run: |
+          set -euo pipefail
+
+          VERSION_NAME=$(grep -m1 'versionName' app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/' || true)
+          VERSION_CODE=$(grep -m1 'versionCode' app/build.gradle.kts | sed -E 's/[^0-9]*([0-9]+).*/\1/' || true)
+          MIN_SDK=$(grep -m1 'minSdk' app/build.gradle.kts | sed -E 's/[^0-9]*([0-9]+).*/\1/' || true)
+          TARGET_SDK=$(grep -m1 'targetSdk' app/build.gradle.kts | sed -E 's/[^0-9]*([0-9]+).*/\1/' || true)
+          SHORT_SHA=$(git rev-parse --short=7 HEAD)
+
+          if [[ ! "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::versionName '${VERSION_NAME}' in app/build.gradle.kts must follow Semantic Versioning."
+            exit 1
+          fi
+          if [[ ! "$VERSION_CODE" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::versionCode '${VERSION_CODE}' in app/build.gradle.kts must be a positive integer."
+            exit 1
+          fi
+
+          if [[ "$EVENT_NAME" == "workflow_dispatch" && -n "${INPUT_TAG// /}" ]]; then
+            RELEASE_TAG="${INPUT_TAG// /}"
+          elif [[ "$EVENT_NAME" == "push" ]]; then
+            RELEASE_TAG="$REF_NAME"
+          else
+            RELEASE_TAG="v${VERSION_NAME}"
+          fi
+
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Release tag '${RELEASE_TAG}' must match vMAJOR.MINOR.PATCH (with optional -prerelease suffix)."
+            exit 1
+          fi
+
+          TAG_WITHOUT_V="${RELEASE_TAG#v}"
+          BASE_TAG_VERSION="${TAG_WITHOUT_V%%-*}"
+          BASE_APP_VERSION="${VERSION_NAME%%-*}"
+
+          if [[ "$TAG_WITHOUT_V" != "$VERSION_NAME" && "$BASE_TAG_VERSION" != "$BASE_APP_VERSION" ]]; then
+            if [[ "$EVENT_NAME" == "workflow_dispatch" && "$ALLOW_MISMATCH" == "true" ]]; then
+              echo "::warning::Proceeding with tag '${RELEASE_TAG}' differing from versionName '${VERSION_NAME}' because allow_tag_mismatch=true."
+            else
+              echo "::error::Release tag '${RELEASE_TAG}' does not match versionName '${VERSION_NAME}' in app/build.gradle.kts."
+              exit 1
+            fi
+          fi
+
+          IS_PRERELEASE="false"
+          if [[ "$RELEASE_TAG" == *-* || "$INPUT_PRERELEASE" == "true" ]]; then
+            IS_PRERELEASE="true"
+          fi
+
+          IS_DRAFT="false"
+          if [[ "$INPUT_DRAFT" == "true" ]]; then
+            IS_DRAFT="true"
+          fi
+
+          if gh release view "$RELEASE_TAG" --repo "$GH_REPO" > /dev/null 2>&1; then
+            echo "::error::GitHub Release '${RELEASE_TAG}' already exists. Bump versionName/versionCode and push a new tag to preserve release history."
+            exit 1
+          fi
+
+          ARTIFACT_NAME="${APP_NAME}-${VERSION_NAME}-release-${SHORT_SHA}"
+          APK_NAME="${ARTIFACT_NAME}.apk"
+
+          {
+            echo "version_name=${VERSION_NAME}"
+            echo "version_code=${VERSION_CODE}"
+            echo "min_sdk=${MIN_SDK:-24}"
+            echo "target_sdk=${TARGET_SDK:-36}"
+            echo "short_sha=${SHORT_SHA}"
+            echo "release_tag=${RELEASE_TAG}"
+            echo "is_prerelease=${IS_PRERELEASE}"
+            echo "is_draft=${IS_DRAFT}"
+            echo "apk_name=${APK_NAME}"
+            echo "artifact_name=${ARTIFACT_NAME}"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Validated release target ${RELEASE_TAG} -> ${APK_NAME} (prerelease=${IS_PRERELEASE}, draft=${IS_DRAFT})."
+
+      - name: Verify release signing secrets are configured
+        shell: bash
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$RELEASE_KEYSTORE_BASE64" || -z "$RELEASE_STORE_PASSWORD" || -z "$RELEASE_KEY_PASSWORD" ]]; then
+            echo "::error::Release builds require RELEASE_KEYSTORE_BASE64, RELEASE_STORE_PASSWORD, and RELEASE_KEY_PASSWORD secrets (key alias 'upload'). Unsigned releases are never published."
+            exit 1
+          fi
+          echo "All required release signing secrets are present."
+
+  build:
+    name: Build, Verify & Package Signed Release
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }} (Temurin)
+        uses: actions/setup-java@0f481fcb613427c0f801b606911222b5b6f3083a # v5.5.0
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: temurin
+
+      - name: Configure Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [[ ! -d "$SDK_DIR" && -d "$HOME/Android/Sdk" ]]; then
+            SDK_DIR="$HOME/Android/Sdk"
+          fi
+          if [[ ! -d "$SDK_DIR" ]]; then
+            echo "::error::Android SDK directory not found on runner."
+            exit 1
+          fi
+          {
+            echo "ANDROID_HOME=${SDK_DIR}"
+            echo "ANDROID_SDK_ROOT=${SDK_DIR}"
+          } >> "$GITHUB_ENV"
+
+          SDKMANAGER=""
+          if [[ -x "${SDK_DIR}/cmdline-tools/latest/bin/sdkmanager" ]]; then
+            SDKMANAGER="${SDK_DIR}/cmdline-tools/latest/bin/sdkmanager"
+          else
+            SDKMANAGER=$(find "${SDK_DIR}/cmdline-tools" -maxdepth 3 -type f -name sdkmanager 2>/dev/null | head -n1 || true)
+          fi
+          if [[ -z "$SDKMANAGER" ]]; then
+            echo "::error::Android sdkmanager not found under ${SDK_DIR}/cmdline-tools."
+            exit 1
+          fi
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "${SDK_DIR}/platform-tools" >> "$GITHUB_PATH"
+
+          SDK_CMD=("$SDKMANAGER" "--sdk_root=${SDK_DIR}")
+          if [[ ! -w "$SDK_DIR" ]] && command -v sudo > /dev/null 2>&1; then
+            SDK_CMD=("sudo" "-E" "$SDKMANAGER" "--sdk_root=${SDK_DIR}")
+          fi
+
+          set +o pipefail
+          yes | "${SDK_CMD[@]}" --licenses > /dev/null || true
+          set -o pipefail
+
+          "${SDK_CMD[@]}" "platform-tools" || true
+          if ! "${SDK_CMD[@]}" "platforms;android-36.1"; then
+            echo "::notice::platforms;android-36.1 unavailable via sdkmanager; installing android-36."
+            "${SDK_CMD[@]}" "platforms;android-36"
+          fi
+          "${SDK_CMD[@]}" "build-tools;36.0.0"
+
+      - name: Set up Gradle & build cache
+        uses: gradle/actions/setup-gradle@017a9effdb900e5b5b2fddfb590a105619dca3c3 # v4.4.2
+        with:
+          cache-read-only: false
+          dependency-graph: disabled
+          validate-wrappers: true
+
+      - name: Prepare Gradle wrapper & debug keystore
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          if [[ ! -f "debug.keystore" ]]; then
+            if [[ -f "debug.keystore.base64" ]]; then
+              base64 --decode debug.keystore.base64 > debug.keystore
+            else
+              keytool -genkeypair \
+                -keystore debug.keystore \
+                -storepass android \
+                -keypass android \
+                -alias androiddebugkey \
+                -keyalg RSA \
+                -keysize 2048 \
+                -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US" > /dev/null 2>&1
+            fi
+          fi
+          mkdir -p "${RUNNER_TEMP}/release-dist"
+
+      - name: Run Android Lint & unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew :app:lintDebug :app:testDebugUnitTest --stacktrace --no-configuration-cache
+
+      - name: Decode & validate release upload keystore
+        shell: bash
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "${RUNNER_TEMP}/my-upload-key.jks"
+          if [[ ! -s "${RUNNER_TEMP}/my-upload-key.jks" ]]; then
+            echo "::error::Decoded release keystore is empty. Verify RELEASE_KEYSTORE_BASE64 secret."
+            exit 1
+          fi
+          if ! keytool -list -keystore "${RUNNER_TEMP}/my-upload-key.jks" -alias upload -storepass:env STORE_PASSWORD > /dev/null 2>&1; then
+            echo "::error::Failed to open release keystore with alias 'upload'. Verify RELEASE_KEYSTORE_BASE64 and RELEASE_STORE_PASSWORD secrets."
+            exit 1
+          fi
+          echo "Validated release keystore and confirmed alias 'upload' exists."
+
+      - name: Build Signed Release APK
+        shell: bash
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/my-upload-key.jks
+          STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          ./gradlew :app:assembleRelease --stacktrace
+
+      - name: Clean up temporary keystore
+        if: always()
+        shell: bash
+        run: rm -f "${RUNNER_TEMP}/my-upload-key.jks"
+
+      - name: Verify signature, generate checksums, update manifest & release notes
+        shell: bash
+        env:
+          VERSION_NAME: ${{ needs.validate.outputs.version_name }}
+          VERSION_CODE: ${{ needs.validate.outputs.version_code }}
+          MIN_SDK: ${{ needs.validate.outputs.min_sdk }}
+          TARGET_SDK: ${{ needs.validate.outputs.target_sdk }}
+          SHORT_SHA: ${{ needs.validate.outputs.short_sha }}
+          RELEASE_TAG: ${{ needs.validate.outputs.release_tag }}
+          IS_PRERELEASE: ${{ needs.validate.outputs.is_prerelease }}
+          APK_NAME: ${{ needs.validate.outputs.apk_name }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          APK_SRC="app/build/outputs/apk/release/app-release.apk"
+          if [[ ! -f "$APK_SRC" ]]; then
+            echo "::error::Expected signed release APK not found at ${APK_SRC}."
+            exit 1
+          fi
+
+          APKSIGNER=$(find "${ANDROID_HOME}/build-tools" -maxdepth 2 -type f -name apksigner 2>/dev/null | sort -V | tail -n1 || true)
+          if [[ -z "$APKSIGNER" ]]; then
+            echo "::error::apksigner not found under ${ANDROID_HOME}/build-tools."
+            exit 1
+          fi
+          "$APKSIGNER" verify --verbose "$APK_SRC"
+
+          DIST_DIR="${RUNNER_TEMP}/release-dist"
+          cp "$APK_SRC" "${DIST_DIR}/${APK_NAME}"
+
+          (
+            cd "$DIST_DIR"
+            sha256sum "$APK_NAME" > SHA256SUMS.txt
+          )
+          APK_SHA256=$(awk '{print tolower($1)}' "${DIST_DIR}/SHA256SUMS.txt")
+
+          PREV_TAG=$(git tag --list 'v*' --sort=-creatordate | grep -vxF "$RELEASE_TAG" | head -n1 || true)
+          if [[ -n "$PREV_TAG" ]]; then
+            COMMIT_NOTES=$(git log "${PREV_TAG}..HEAD" --no-merges --pretty='- %s (%h)' | head -n 40 || true)
+          else
+            COMMIT_NOTES=$(git log --no-merges -n 20 --pretty='- %s (%h)' || true)
+          fi
+          if [[ -z "$COMMIT_NOTES" ]]; then
+            COMMIT_NOTES="- ${APP_NAME} ${RELEASE_TAG} release."
+          fi
+
+          # Preserve AppUpdateChecker compatibility (version.json schema).
+          DOWNLOAD_URL="https://github.com/${GH_REPO}/releases/download/${RELEASE_TAG}/${APK_NAME}"
+          RELEASE_CHANGELOG=$(printf '%s' "$COMMIT_NOTES" | head -c 3500)
+          APK_SHA256="$APK_SHA256" DOWNLOAD_URL="$DOWNLOAD_URL" RELEASE_CHANGELOG="$RELEASE_CHANGELOG" python3 - <<'PY'
+          import json, os
+
+          version_code = int(os.environ["VERSION_CODE"])
+          version_name = os.environ["VERSION_NAME"].strip()
+          download_url = os.environ["DOWNLOAD_URL"].strip()
+          sha256 = os.environ["APK_SHA256"].strip().lower()
+          changelog = os.environ.get("RELEASE_CHANGELOG", "").strip()
+
+          if version_code <= 0 or not version_name or not download_url.startswith("https://"):
+              raise SystemExit("Invalid release metadata for version.json")
+
+          manifest = {
+              "versionCode": version_code,
+              "versionName": version_name,
+              "downloadUrl": download_url,
+              "sha256": sha256,
+              "changelog": changelog,
+          }
+          with open(os.path.join(os.environ["RUNNER_TEMP"], "release-dist", "version.json"), "w", encoding="utf-8") as f:
+              json.dump(manifest, f, indent=2, ensure_ascii=False)
+              f.write("\n")
+          PY
+
+          CHANNEL="Stable Release"
+          if [[ "$IS_PRERELEASE" == "true" ]]; then
+            CHANNEL="Pre-release"
+          fi
+          RELEASE_DATE=$(date -u +%Y-%m-%d)
+          CHECKSUMS=$(cat "${DIST_DIR}/SHA256SUMS.txt")
+
+          CHANGELOG_SECTION=""
+          if [[ -f "CHANGELOG.md" ]]; then
+            CHANGELOG_SECTION=$(awk -v ver="$VERSION_NAME" '
+              $0 ~ "^## \\[" ver "\\]" {flag=1; next}
+              flag && $0 ~ "^## \\[" {flag=0}
+              flag {print}
+            ' CHANGELOG.md | sed -e '/./,$!d' || true)
+          fi
+
+          {
+            echo "## ${APP_NAME} ${RELEASE_TAG} (${CHANNEL})"
+            echo ""
+            echo "- **Version Name:** \`${VERSION_NAME}\`"
+            echo "- **Version Code:** \`${VERSION_CODE}\`"
+            echo "- **Commit:** \`${SHORT_SHA}\`"
+            echo "- **Release Date:** ${RELEASE_DATE} (UTC)"
+            echo "- **Compatibility:** Android 7.0+ (API ${MIN_SDK}–${TARGET_SDK})"
+            echo ""
+            if [[ -n "$CHANGELOG_SECTION" ]]; then
+              echo "### Highlights"
+              echo ""
+              echo "$CHANGELOG_SECTION"
+              echo ""
+            fi
+            echo "### Changes"
+            echo ""
+            echo "$COMMIT_NOTES"
+            echo ""
+            echo "### Installation"
+            echo ""
+            echo "1. Download \`${APK_NAME}\` from **Assets** below."
+            echo "2. Optionally verify integrity against \`SHA256SUMS.txt\`:"
+            echo ""
+            echo "   \`\`\`bash"
+            echo "   sha256sum -c SHA256SUMS.txt"
+            echo "   \`\`\`"
+            echo ""
+            echo "3. Open the APK on your Android device and approve installation if prompted."
+            echo ""
+            echo "### Checksums"
+            echo ""
+            echo "\`\`\`text"
+            echo "$CHECKSUMS"
+            echo "\`\`\`"
+            echo ""
+            if [[ -n "$PREV_TAG" ]]; then
+              echo "**Full Changelog:** https://github.com/${GH_REPO}/compare/${PREV_TAG}...${RELEASE_TAG}"
+            else
+              echo "**Full Changelog:** https://github.com/${GH_REPO}/commits/${RELEASE_TAG}"
+            fi
+          } > "${DIST_DIR}/release-notes.md"
+
+      - name: Upload release bundle artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ needs.validate.outputs.artifact_name }}
+          path: |
+            ${{ runner.temp }}/release-dist/${{ needs.validate.outputs.apk_name }}
+            ${{ runner.temp }}/release-dist/SHA256SUMS.txt
+            ${{ runner.temp }}/release-dist/version.json
+            ${{ runner.temp }}/release-dist/release-notes.md
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Write build summary
+        if: always()
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ needs.validate.outputs.release_tag }}
+          VERSION_NAME: ${{ needs.validate.outputs.version_name }}
+          VERSION_CODE: ${{ needs.validate.outputs.version_code }}
+          APK_NAME: ${{ needs.validate.outputs.apk_name }}
+        run: |
+          {
+            echo "## ${APP_NAME} Release Build Summary"
+            echo ""
+            echo "| Field | Value |"
+            echo "| :--- | :--- |"
+            echo "| Release Tag | \`${RELEASE_TAG}\` |"
+            echo "| Version | \`${VERSION_NAME}\` (code \`${VERSION_CODE}\`) |"
+            echo "| Artifact | \`${APK_NAME}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    name: Publish GitHub Release
+    needs: [validate, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download release bundle artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.validate.outputs.artifact_name }}
+          path: release-assets
+
+      - name: Verify checksums & prevent duplicate release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.validate.outputs.release_tag }}
+        run: |
+          set -euo pipefail
+          (
+            cd release-assets
+            sha256sum -c SHA256SUMS.txt
+          )
+          if gh release view "$RELEASE_TAG" --repo "$GH_REPO" > /dev/null 2>&1; then
+            echo "::error::GitHub Release '${RELEASE_TAG}' already exists. Aborting publish to avoid overwriting release history."
+            exit 1
+          fi
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@3d0d9888cb7fd7b750713d6e236d1fcb99157228 # v3
+        with:
+          tag_name: ${{ needs.validate.outputs.release_tag }}
+          target_commitish: ${{ github.sha }}
+          name: ${{ env.APP_NAME }} ${{ needs.validate.outputs.release_tag }}
+          draft: ${{ needs.validate.outputs.is_draft == 'true' }}
+          prerelease: ${{ needs.validate.outputs.is_prerelease == 'true' }}
+          make_latest: ${{ (needs.validate.outputs.is_prerelease == 'true' || needs.validate.outputs.is_draft == 'true') && 'false' || 'true' }}
+          body_path: release-assets/release-notes.md
+          generate_release_notes: false
+          fail_on_unmatched_files: true
+          files: |
+            release-assets/${{ needs.validate.outputs.apk_name }}
+            release-assets/SHA256SUMS.txt
+            release-assets/version.json
+
+      - name: Write publish summary
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ needs.validate.outputs.release_tag }}
+          IS_DRAFT: ${{ needs.validate.outputs.is_draft }}
+          IS_PRERELEASE: ${{ needs.validate.outputs.is_prerelease }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          {
+            echo "## Published ${APP_NAME} ${RELEASE_TAG}"
+            echo ""
+            echo "- **Draft:** \`${IS_DRAFT}\`"
+            echo "- **Pre-release:** \`${IS_PRERELEASE}\`"
+            echo "- **URL:** https://github.com/${GH_REPO}/releases/tag/${RELEASE_TAG}"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,256 @@
+name: Security
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: security-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
+
+permissions:
+  contents: read
+
+env:
+  APP_NAME: VelvetWave
+  JAVA_VERSION: '21'
+
+jobs:
+  dependency-review:
+    name: Dependency Review (PR)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Run GitHub Dependency Review
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: on-failure
+
+  static-security:
+    name: Static Security & Workflow Hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Audit workflows, manifest, secrets & tracked keystores
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, re, subprocess, sys
+
+          errors = []
+          warnings = []
+
+          # 1. Verify all external GitHub Actions are SHA-pinned and no pull_request_target is used.
+          wf_dir = ".github/workflows"
+          sha_pin_re = re.compile(r"^\s*-?\s*uses:\s*([^#\s]+)")
+          full_sha_re = re.compile(r"@[0-9a-f]{40}$")
+          for fname in sorted(os.listdir(wf_dir)):
+              if not fname.endswith((".yml", ".yaml")):
+                  continue
+              fpath = os.path.join(wf_dir, fname)
+              with open(fpath, "r", encoding="utf-8") as f:
+                  for idx, line in enumerate(f, 1):
+                      stripped = line.lstrip()
+                      if stripped.startswith("#"):
+                          continue
+                      if re.match(r"^\s*pull_request_target\s*:", line):
+                          errors.append(f"{fpath}:{idx}: Avoid unsafe pull_request_target trigger.")
+                      m = sha_pin_re.match(line)
+                      if m:
+                          ref = m.group(1).strip("'\"")
+                          if ref.startswith("./") or ref.startswith("docker://"):
+                              continue
+                          if not full_sha_re.search(ref):
+                              errors.append(f"{fpath}:{idx}: Action '{ref}' must be pinned to a full 40-char commit SHA.")
+
+          # 2. Verify no production keystores or .env files are tracked in Git.
+          tracked = subprocess.check_output(["git", "ls-files"], text=True).splitlines()
+          allowed_keystores = {"debug.keystore", "debug.keystore.base64"}
+          for path in tracked:
+              base = os.path.basename(path)
+              if (base.endswith(".jks") or base.endswith(".keystore") or base.endswith(".p12")) and base not in allowed_keystores:
+                  errors.append(f"Tracked keystore/certificate file found: {path}")
+              if base == ".env" or base == "local.properties" or base == "key.properties":
+                  errors.append(f"Tracked secret/local config file found: {path}")
+
+          # 3. Audit AndroidManifest.xml against high-risk settings.
+          manifest_path = "app/src/main/AndroidManifest.xml"
+          with open(manifest_path, "r", encoding="utf-8") as f:
+              manifest = f.read()
+          forbidden_manifest_tokens = [
+              ('android:debuggable="true"', "Release builds must never hardcode android:debuggable=true."),
+              ('android:usesCleartextTraffic="true"', "Cleartext HTTP traffic should stay disabled."),
+              ("REQUEST_INSTALL_PACKAGES", "Prohibited/high-risk self-install permission."),
+              ("MANAGE_EXTERNAL_STORAGE", "Overbroad storage permission."),
+              ("READ_MEDIA_IMAGES", "Use Android Photo Picker instead of broad image permission."),
+              ("READ_MEDIA_VIDEO", "Use Android Photo Picker instead of broad video permission."),
+          ]
+          for token, msg in forbidden_manifest_tokens:
+              if token in manifest:
+                  errors.append(f"{manifest_path}: Found '{token}' — {msg}")
+
+          # 4. Scan tracked text files for obvious hardcoded credential patterns.
+          secret_patterns = [
+              ("Private Key Block", re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----")),
+              ("GitHub PAT", re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36}\b")),
+              ("GitHub Fine-Grained PAT", re.compile(r"\bgithub_pat_[A-Za-z0-9_]{82}\b")),
+              ("AWS Access Key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+              ("Google API Key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b")),
+          ]
+          skip_exts = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".ico", ".jar", ".ttf", ".otf", ".zip", ".apk", ".aab", ".keystore", ".jks", ".pdf")
+          for path in tracked:
+              if path.lower().endswith(skip_exts) or path.startswith(".github/workflows/security.yml"):
+                  continue
+              if not os.path.isfile(path):
+                  continue
+              try:
+                  with open(path, "r", encoding="utf-8") as f:
+                      content = f.read()
+              except UnicodeDecodeError:
+                  continue
+              for label, pat in secret_patterns:
+                  if pat.search(content):
+                      errors.append(f"{path}: Potential hardcoded secret detected ({label}).")
+
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as s:
+                  s.write("## Static Security & Hygiene Audit\n\n")
+                  s.write(f"- **Errors:** {len(errors)}\n")
+                  s.write(f"- **Warnings:** {len(warnings)}\n")
+                  if errors:
+                      s.write("\n### Findings\n")
+                      for e in errors:
+                          s.write(f"- {e}\n")
+
+          for w in warnings:
+              print(f"::warning::{w}")
+          for e in errors:
+              print(f"::error::{e}")
+
+          if errors:
+              sys.exit(1)
+          print("All static security and workflow hygiene checks passed.")
+          PY
+
+  dependency-audit:
+    name: Dependency Graph & Wrapper Validation
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }} (Temurin)
+        uses: actions/setup-java@0f481fcb613427c0f801b606911222b5b6f3083a # v5.5.0
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: temurin
+
+      - name: Configure Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [[ ! -d "$SDK_DIR" && -d "$HOME/Android/Sdk" ]]; then
+            SDK_DIR="$HOME/Android/Sdk"
+          fi
+          if [[ ! -d "$SDK_DIR" ]]; then
+            echo "::error::Android SDK directory not found on runner."
+            exit 1
+          fi
+          {
+            echo "ANDROID_HOME=${SDK_DIR}"
+            echo "ANDROID_SDK_ROOT=${SDK_DIR}"
+          } >> "$GITHUB_ENV"
+
+          SDKMANAGER=""
+          if [[ -x "${SDK_DIR}/cmdline-tools/latest/bin/sdkmanager" ]]; then
+            SDKMANAGER="${SDK_DIR}/cmdline-tools/latest/bin/sdkmanager"
+          else
+            SDKMANAGER=$(find "${SDK_DIR}/cmdline-tools" -maxdepth 3 -type f -name sdkmanager 2>/dev/null | head -n1 || true)
+          fi
+          if [[ -z "$SDKMANAGER" ]]; then
+            echo "::error::Android sdkmanager not found under ${SDK_DIR}/cmdline-tools."
+            exit 1
+          fi
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "${SDK_DIR}/platform-tools" >> "$GITHUB_PATH"
+
+          SDK_CMD=("$SDKMANAGER" "--sdk_root=${SDK_DIR}")
+          if [[ ! -w "$SDK_DIR" ]] && command -v sudo > /dev/null 2>&1; then
+            SDK_CMD=("sudo" "-E" "$SDKMANAGER" "--sdk_root=${SDK_DIR}")
+          fi
+
+          set +o pipefail
+          yes | "${SDK_CMD[@]}" --licenses > /dev/null || true
+          set -o pipefail
+
+          "${SDK_CMD[@]}" "platform-tools" || true
+          if ! "${SDK_CMD[@]}" "platforms;android-36.1"; then
+            echo "::notice::platforms;android-36.1 unavailable via sdkmanager; installing android-36."
+            "${SDK_CMD[@]}" "platforms;android-36"
+          fi
+          "${SDK_CMD[@]}" "build-tools;36.0.0"
+
+      - name: Set up Gradle, validate wrapper & submit dependency graph
+        uses: gradle/actions/setup-gradle@017a9effdb900e5b5b2fddfb590a105619dca3c3 # v4.4.2
+        with:
+          cache-read-only: false
+          validate-wrappers: true
+          dependency-graph: generate-and-submit
+          dependency-graph-continue-on-failure: false
+
+      - name: Export runtime dependency snapshot
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          SHORT_SHA=$(git rev-parse --short=7 HEAD)
+          VERSION_NAME=$(grep -m1 'versionName' app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/' || true)
+          echo "SHORT_SHA=${SHORT_SHA}" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=${VERSION_NAME:-1.0.0}" >> "$GITHUB_ENV"
+          mkdir -p "${RUNNER_TEMP}/security"
+          ./gradlew :app:dependencies \
+            --configuration releaseRuntimeClasspath \
+            --no-configuration-cache \
+            > "${RUNNER_TEMP}/security/${APP_NAME}-${VERSION_NAME:-1.0.0}-dependencies-${SHORT_SHA}.txt"
+
+      - name: Upload dependency snapshot artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ env.APP_NAME }}-${{ env.VERSION_NAME }}-dependencies-${{ env.SHORT_SHA }}
+          path: ${{ runner.temp }}/security/${{ env.APP_NAME }}-${{ env.VERSION_NAME }}-dependencies-${{ env.SHORT_SHA }}.txt
+          if-no-files-found: error
+          retention-days: 30

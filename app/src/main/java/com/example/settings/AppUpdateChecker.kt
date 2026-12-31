@@ -218,7 +218,7 @@ object AppUpdateChecker {
 
     /**
      * Static HTTPS URL for the update manifest (version.json) published automatically
-     * by .github/workflows/android-build.yml on each signed GitHub Release.
+     * by .github/workflows/release.yml on each signed GitHub Release.
      */
     val MANIFEST_URL: String
         get() = "https://github.com/$defaultRepository/releases/latest/download/version.json"
