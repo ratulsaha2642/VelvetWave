@@ -212,7 +212,7 @@ jobs:
 
       - name: Upload Lint report artifact
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ env.APP_NAME }}-${{ needs.validate.outputs.version_name }}-lint-${{ needs.validate.outputs.short_sha }}
           path: app/build/reports/lint-results-debug.*
@@ -317,7 +317,7 @@ jobs:
 
       - name: Upload test report artifact
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ env.APP_NAME }}-${{ needs.validate.outputs.version_name }}-test-report-${{ needs.validate.outputs.short_sha }}
           path: app/build/reports/tests/testDebugUnitTest/
@@ -433,7 +433,7 @@ jobs:
           cp "$APK_SRC" "${RUNNER_TEMP}/dist/${APP_NAME}-${VERSION_NAME}-debug-${SHORT_SHA}.apk"
 
       - name: Upload Debug APK artifact
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ env.APP_NAME }}-${{ needs.validate.outputs.version_name }}-debug-${{ needs.validate.outputs.short_sha }}
           path: ${{ runner.temp }}/dist/${{ env.APP_NAME }}-${{ needs.validate.outputs.version_name }}-debug-${{ needs.validate.outputs.short_sha }}.apk
@@ -481,7 +481,7 @@ jobs:
 
       - name: Upload Unsigned Release APK artifact
         if: github.event_name != 'workflow_dispatch' || inputs.build_release_check != false
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ env.APP_NAME }}-${{ needs.validate.outputs.version_name }}-release-unsigned-${{ needs.validate.outputs.short_sha }}
           path: ${{ runner.temp }}/dist/${{ env.APP_NAME }}-${{ needs.validate.outputs.version_name }}-release-unsigned-${{ needs.validate.outputs.short_sha }}.apk
