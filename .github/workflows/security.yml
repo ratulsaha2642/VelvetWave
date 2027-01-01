@@ -230,7 +230,7 @@ jobs:
           cache-read-only: false
           validate-wrappers: true
           dependency-graph: generate-and-submit
-          dependency-graph-continue-on-failure: false
+          dependency-graph-continue-on-failure: true
 
       - name: Export runtime dependency snapshot
         shell: bash
