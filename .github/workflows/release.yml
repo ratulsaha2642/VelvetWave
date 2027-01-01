@@ -2,6 +2,8 @@ name: Release
 
 on:
   push:
+    branches:
+      - main
     tags:
       - 'v*'
   workflow_dispatch:
@@ -54,6 +56,7 @@ jobs:
       is_draft: ${{ steps.meta.outputs.is_draft }}
       apk_name: ${{ steps.meta.outputs.apk_name }}
       artifact_name: ${{ steps.meta.outputs.artifact_name }}
+      should_release: ${{ steps.meta.outputs.should_release }}
 
     steps:
       - name: Checkout repository
@@ -68,6 +71,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
           INPUT_TAG: ${{ inputs.version_tag }}
           INPUT_PRERELEASE: ${{ inputs.prerelease }}
@@ -93,7 +97,7 @@ jobs:
 
           if [[ "$EVENT_NAME" == "workflow_dispatch" && -n "${INPUT_TAG// /}" ]]; then
             RELEASE_TAG="${INPUT_TAG// /}"
-          elif [[ "$EVENT_NAME" == "push" ]]; then
+          elif [[ "$EVENT_NAME" == "push" && "$REF_TYPE" == "tag" ]]; then
             RELEASE_TAG="$REF_NAME"
           else
             RELEASE_TAG="v${VERSION_NAME}"
@@ -128,6 +132,17 @@ jobs:
           fi
 
           if gh release view "$RELEASE_TAG" --repo "$GH_REPO" > /dev/null 2>&1; then
+            if [[ "$EVENT_NAME" == "push" && "$REF_TYPE" == "branch" ]]; then
+              echo "should_release=false" >> "$GITHUB_OUTPUT"
+              echo "::notice::GitHub Release '${RELEASE_TAG}' already exists. Skipping auto-release on push to ${REF_NAME}; bump versionName/versionCode in app/build.gradle.kts to publish a new release."
+              {
+                echo "## ${APP_NAME} Auto-Release Skipped"
+                echo ""
+                echo "- **Reason:** Release \`${RELEASE_TAG}\` already exists."
+                echo "- **Next release:** Bump \`versionName\` and \`versionCode\` in \`app/build.gradle.kts\` and push to \`main\`."
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
             echo "::error::GitHub Release '${RELEASE_TAG}' already exists. Delete the existing release/draft to retry, or bump versionName/versionCode and push a new tag."
             exit 1
           fi
@@ -146,11 +161,13 @@ jobs:
             echo "is_draft=${IS_DRAFT}"
             echo "apk_name=${APK_NAME}"
             echo "artifact_name=${ARTIFACT_NAME}"
+            echo "should_release=true"
           } >> "$GITHUB_OUTPUT"
 
           echo "Validated release target ${RELEASE_TAG} -> ${APK_NAME} (prerelease=${IS_PRERELEASE}, draft=${IS_DRAFT})."
 
       - name: Verify release signing secrets are configured
+        if: steps.meta.outputs.should_release == 'true'
         shell: bash
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
@@ -171,6 +188,7 @@ jobs:
   build:
     name: Build, Verify & Package Signed Release
     needs: validate
+    if: needs.validate.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -527,6 +545,7 @@ jobs:
   publish:
     name: Publish GitHub Release
     needs: [validate, build]
+    if: needs.validate.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
