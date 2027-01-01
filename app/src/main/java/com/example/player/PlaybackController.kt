@@ -147,6 +147,8 @@ class PlaybackController(
     private var activePlayAccumulatedMs: Long = 0L
     private var lastTickWallMs: Long = 0L
     private var lastPositionPersistWallMs: Long = 0L
+    @Volatile
+    private var lastWidgetPushWallMs: Long = 0L
     private var sleepEndTimeMs: Long = 0L
 
     private fun resolveReplayGain(track: TrackEntity? = _state.value.currentTrack): ReplayGainApplication {
@@ -461,13 +463,28 @@ class PlaybackController(
 
     fun setUiVisibility(visible: Boolean) {
         uiVisible = visible
-        if (visible && _state.value.isPlaying) {
+        val playingNow = _state.value.isPlaying || runCatching { controller?.isPlaying == true }.getOrDefault(false)
+        if (visible && playingNow) {
             startPositionTicker()
         } else if (!visible) {
-            positionTickerJob?.cancel()
-            val playingNow = runCatching { controller?.isPlaying == true }.getOrDefault(false)
             if (!continuePlayingMinimized && playingNow) {
+                positionTickerJob?.cancel()
+                positionTickerJob = null
                 pause()
+            } else if (playingNow && VelvetPlayerWidgetProvider.mightHaveWidgets()) {
+                lastWidgetPushWallMs = System.currentTimeMillis()
+                val st = _state.value
+                val prog = _progress.value
+                if (st.currentTrack != null && prog.durationMs > 0L) {
+                    VelvetPlayerWidgetProvider.requestProgressUpdate(
+                        context,
+                        st.copy(positionMs = prog.positionMs, durationMs = prog.durationMs)
+                    )
+                }
+                startPositionTicker()
+            } else {
+                positionTickerJob?.cancel()
+                positionTickerJob = null
             }
         }
     }
@@ -502,12 +519,15 @@ class PlaybackController(
                         )
                     }
                 }
-                _state.update {
-                    it.copy(
-                        isPlaying = isPlaying,
-                        positionMs = syncedPos ?: it.positionMs,
-                        durationMs = syncedDur ?: it.durationMs
-                    )
+                val nextState = _state.value.copy(
+                    isPlaying = isPlaying,
+                    positionMs = syncedPos ?: _state.value.positionMs,
+                    durationMs = syncedDur ?: _state.value.durationMs
+                )
+                _state.value = nextState
+                if (VelvetPlayerWidgetProvider.mightHaveWidgets() && nextState.currentTrack != null) {
+                    lastWidgetPushWallMs = System.currentTimeMillis()
+                    VelvetPlayerWidgetProvider.requestUpdate(context, nextState)
                 }
                 if (isPlaying && (uiVisible || VelvetPlayerWidgetProvider.mightHaveWidgets())) {
                     startPositionTicker()
@@ -528,7 +548,7 @@ class PlaybackController(
                 }
                 syncQueueState(mc)
                 maybeExtendForwardWindow(mc, _state.value.currentIndex)
-                val needsSingleDeckFadeIn = fadeInEnabled || (performanceProfile.isExtremeLow && crossfadeEnabled && crossfadeSeconds > 0)
+                val needsSingleDeckFadeIn = fadeInEnabled || ((ecoModeEnabled || performanceProfile.isExtremeLow) && crossfadeEnabled && crossfadeSeconds > 0)
                 if (needsSingleDeckFadeIn && mc.isPlaying && !isMuted) {
                     runFadeIn(mc)
                 }
@@ -543,6 +563,10 @@ class PlaybackController(
                     activePlayAccumulatedMs = 0L
                     lastRecordedPlayId = null
                     lastTickWallMs = System.currentTimeMillis()
+                }
+                if (VelvetPlayerWidgetProvider.mightHaveWidgets() && _state.value.currentTrack != null) {
+                    lastWidgetPushWallMs = System.currentTimeMillis()
+                    VelvetPlayerWidgetProvider.requestUpdate(context, _state.value)
                 }
             }
 
@@ -834,7 +858,8 @@ class PlaybackController(
             runCatching { mc.seekTo(clamped) }
         }
         if (VelvetPlayerWidgetProvider.mightHaveWidgets()) {
-            VelvetPlayerWidgetProvider.requestUpdate(
+            lastWidgetPushWallMs = System.currentTimeMillis()
+            VelvetPlayerWidgetProvider.requestProgressUpdate(
                 context,
                 _state.value.copy(positionMs = clamped, durationMs = duration)
             )
@@ -862,7 +887,7 @@ class PlaybackController(
                     }
                 }
                 if (mc.hasNextMediaItem()) {
-                    if (crossfadeEnabled && crossfadeSeconds > 0 && !performanceProfile.isExtremeLow && mc.isPlaying) {
+                    if (crossfadeEnabled && crossfadeSeconds > 0 && !ecoModeEnabled && !performanceProfile.isExtremeLow && mc.isPlaying) {
                         mc.sendCustomCommand(PlaybackService.CMD_CROSSFADE_SKIP_NEXT, Bundle.EMPTY)
                         return@runCatching
                     }
@@ -1484,7 +1509,6 @@ class PlaybackController(
         positionTickerJob = scope.launch {
             var cachedDurationMediaId: String? = null
             var cachedDurationMs = 0L
-            var lastWidgetPushWallMs = 0L
             while (isActive) {
                 val mc = controller
                 val isPlaying = mc != null && runCatching { mc.isPlaying }.getOrDefault(false)
@@ -1514,8 +1538,8 @@ class PlaybackController(
                     val nowWall = System.currentTimeMillis()
                     if (VelvetPlayerWidgetProvider.mightHaveWidgets() && curState.currentTrack != null && dur > 0L) {
                         val widgetIntervalMs = when {
-                            uiVisible && (ecoModeEnabled || performanceProfile.isExtremeLow) -> 8_000L
-                            uiVisible -> 4_000L
+                            uiVisible && ecoModeEnabled -> 4_000L
+                            uiVisible -> 2_000L
                             ecoModeEnabled || performanceProfile.isExtremeLow -> 2_000L
                             else -> 1_000L
                         }
@@ -1581,11 +1605,13 @@ class PlaybackController(
         val prog = _progress.value
         if (st.isPlaying && VelvetPlayerWidgetProvider.mightHaveWidgets()) {
             if (st.currentTrack != null && prog.durationMs > 0L) {
+                lastWidgetPushWallMs = System.currentTimeMillis()
                 VelvetPlayerWidgetProvider.requestProgressUpdate(
                     context,
                     st.copy(positionMs = prog.positionMs, durationMs = prog.durationMs)
                 )
             }
+            startPositionTicker()
         } else {
             positionTickerJob?.cancel()
             positionTickerJob = null

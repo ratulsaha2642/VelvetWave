@@ -564,28 +564,21 @@ fun MiniPlayerBar(
         ).value
     }
 
-    // M3 Expressive shape morph: circle Play when paused <-> rounded squircle Pause when playing
-    val playCornerDp = if (lightweightMotion) {
-        if (playbackState.isPlaying) 14.dp else 22.dp
-    } else {
-        animateDpAsState(
-            targetValue = if (playbackState.isPlaying) 14.dp else 22.dp,
-            animationSpec = motion.expressiveSpring(),
-            label = "miniPlayMorph"
-        ).value
-    }
-    val playShape = RoundedCornerShape(playCornerDp)
+    // Harmonized M3 concentric shape radii: 20dp outer bar - 8dp padding = 12dp inner art & play button
+    val outerRadius = 20.dp
+    val innerRadius = 12.dp
+    val capsuleShape = RoundedCornerShape(outerRadius)
+    val playShape = RoundedCornerShape(innerRadius)
 
     val artScaleState = if (lightweightMotion) {
         rememberUpdatedState(1.0f)
     } else {
         animateFloatAsState(
-            targetValue = if (playbackState.isPlaying) 1.0f else 0.92f,
+            targetValue = if (playbackState.isPlaying) 1.0f else 0.94f,
             animationSpec = motion.expressiveSpring(),
             label = "miniArtBreath"
         )
     }
-    val capsuleShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 12.dp, bottomEnd = 12.dp)
 
     Surface(
         shape = capsuleShape,
@@ -648,7 +641,7 @@ fun MiniPlayerBar(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = spacing.sm + 2.dp, end = spacing.xs + 4.dp, top = spacing.sm, bottom = spacing.sm + 5.dp)
+                    .padding(start = 8.dp, end = 6.dp, top = 8.dp, bottom = 12.dp)
             ) {
                 AlbumArtwork(
                     artworkKey = track.artworkKey,
@@ -660,7 +653,7 @@ fun MiniPlayerBar(
                             scaleX = s
                             scaleY = s
                         },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(innerRadius),
                     targetSizePx = 160,
                     animateTransition = !motion.isReduced && !motion.isLowEndDevice
                 )
@@ -881,26 +874,30 @@ private fun MiniPlayerProgressBar(
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(12.dp)
+                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .height(10.dp)
         ) {
             if (size.width <= 0f || size.height <= 0f) return@Canvas
             val displayFraction = if (isDragging) dragFraction else smoothedProgressState.value
             val barH = trackHeightState.value.toPx()
             val barTop = size.height - barH
+            val barRadius = CornerRadius(barH / 2f, barH / 2f)
             val playedW = (size.width * displayFraction.coerceIn(0f, 1f)).coerceIn(0f, size.width)
 
-            // Remaining subtle track edge-to-edge along the very bottom
-            drawRect(
+            // Remaining rounded pill track inset cleanly inside outer 20dp corner clearance
+            drawRoundRect(
                 color = subtleTrackColor,
                 topLeft = Offset(0f, barTop),
-                size = Size(size.width, barH)
+                size = Size(size.width, barH),
+                cornerRadius = barRadius
             )
-            // Bright played portion edge-to-edge from start
+            // Bright rounded played portion from start
             if (playedW > 0f) {
-                drawRect(
+                drawRoundRect(
                     color = playedColor,
                     topLeft = Offset(0f, barTop),
-                    size = Size(playedW, barH)
+                    size = Size(playedW.coerceAtLeast(barH), barH),
+                    cornerRadius = barRadius
                 )
             }
             // Active scrubbing thumb

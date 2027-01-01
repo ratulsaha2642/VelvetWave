@@ -69,7 +69,7 @@
 
     <string name="settings_title">সেটিংস</string>
     <string name="settings_eco_hifi">ইকো ব্যাটারি মোড</string>
-    <string name="settings_eco_hifi_desc">প্লেব্যাকের সময় অ্যানিমেশন কমায় এবং ব্যাটারি সাশ্রয় করে।</string>
+    <string name="settings_eco_hifi_desc">ডিফল্টভাবে বন্ধ এবং স্বয়ংক্রিয়ভাবে চালু হয় না। অ্যানিমেশন কমায়, অতিরিক্ত প্রসেসিং এড়ায় ও ব্যাটারি সাশ্রয় করে।</string>
     <string name="setting_app_language_title">অ্যাপের ভাষা</string>
     <string name="setting_app_language_subtitle">ইন্টারফেসের ভাষা (English ও বাংলা)</string>
 

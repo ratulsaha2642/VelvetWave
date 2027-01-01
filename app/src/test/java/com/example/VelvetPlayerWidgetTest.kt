@@ -158,7 +158,7 @@ class VelvetPlayerWidgetTest {
         composeRule.onNodeWithTag("np_single_eco_badge").assertDoesNotExist()
         composeRule.onAllNodesWithText("Eco").assertCountEquals(0)
         composeRule.onNodeWithTag("np_pill_eq").assertIsDisplayed()
-        composeRule.onNodeWithTag("np_pill_replaygain").assertIsDisplayed()
+        composeRule.onNodeWithTag("np_pill_replaygain").assertDoesNotExist()
     }
 
     @Test

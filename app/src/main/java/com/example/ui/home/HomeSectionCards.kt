@@ -22,11 +22,13 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DashboardCustomize
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -45,9 +47,10 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import com.example.ui.components.VelvetDropdownMenu
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -811,9 +814,10 @@ private fun DiscoveryMixCardItem(
                             tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    VelvetDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         DropdownMenuItem(
                             text = { Text("Why this?") },
+                            leadingIcon = { Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null) },
                             onClick = {
                                 menuOpen = false
                                 onWhyThis()
@@ -821,6 +825,7 @@ private fun DiscoveryMixCardItem(
                         )
                         DropdownMenuItem(
                             text = { Text("Refresh mix") },
+                            leadingIcon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
                             onClick = {
                                 menuOpen = false
                                 onRefresh()
@@ -828,6 +833,7 @@ private fun DiscoveryMixCardItem(
                         )
                         DropdownMenuItem(
                             text = { Text("Hide this card") },
+                            leadingIcon = { Icon(Icons.Filled.VisibilityOff, contentDescription = null) },
                             onClick = {
                                 menuOpen = false
                                 onHideCard()
@@ -835,6 +841,7 @@ private fun DiscoveryMixCardItem(
                         )
                         DropdownMenuItem(
                             text = { Text("Disable ${card.kind.badge} suggestions") },
+                            leadingIcon = { Icon(Icons.Filled.Block, contentDescription = null) },
                             onClick = {
                                 menuOpen = false
                                 onDisableType()
@@ -954,10 +961,22 @@ fun RecentlyPlayedSection(
                                 ) {
                                     Icon(Icons.Filled.MoreVert, contentDescription = "Options", modifier = Modifier.size(18.dp))
                                 }
-                                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                                    DropdownMenuItem(text = { Text("Play Next") }, onClick = { menuOpen = false; onPlayNext(track) })
-                                    DropdownMenuItem(text = { Text("Add to Queue") }, onClick = { menuOpen = false; onAddToQueue(track) })
-                                    DropdownMenuItem(text = { Text("Exclude from suggestions") }, onClick = { menuOpen = false; onExcludeTrack(track) })
+                                VelvetDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text("Play Next") },
+                                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null) },
+                                        onClick = { menuOpen = false; onPlayNext(track) }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Add to Queue") },
+                                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null) },
+                                        onClick = { menuOpen = false; onAddToQueue(track) }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Exclude from suggestions") },
+                                        leadingIcon = { Icon(Icons.Filled.VisibilityOff, contentDescription = null) },
+                                        onClick = { menuOpen = false; onExcludeTrack(track) }
+                                    )
                                 }
                             }
                         }
@@ -1338,10 +1357,22 @@ fun RecentlyAddedTrackRow(
                     IconButton(onClick = { menuOpen = true }) {
                         Icon(Icons.Filled.MoreVert, contentDescription = "Track actions")
                     }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        DropdownMenuItem(text = { Text("Play Next") }, onClick = { menuOpen = false; onPlayNext() })
-                        DropdownMenuItem(text = { Text("Add to Queue") }, onClick = { menuOpen = false; onAddToQueue() })
-                        DropdownMenuItem(text = { Text("Exclude from suggestions") }, onClick = { menuOpen = false; onExcludeTrack() })
+                    VelvetDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Play Next") },
+                            leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null) },
+                            onClick = { menuOpen = false; onPlayNext() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Add to Queue") },
+                            leadingIcon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null) },
+                            onClick = { menuOpen = false; onAddToQueue() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Exclude from suggestions") },
+                            leadingIcon = { Icon(Icons.Filled.VisibilityOff, contentDescription = null) },
+                            onClick = { menuOpen = false; onExcludeTrack() }
+                        )
                     }
                 }
             }

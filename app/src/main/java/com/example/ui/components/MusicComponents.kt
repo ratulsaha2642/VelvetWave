@@ -50,7 +50,6 @@ import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -669,20 +668,14 @@ fun QueueItem(
     var dragAccumulatedPx by remember { mutableFloatStateOf(0f) }
     var showOverflow by remember { mutableStateOf(false) }
 
-    val targetContainerColor = when {
+    val containerColor = when {
         isDragging -> MaterialTheme.colorScheme.surfaceContainerHighest
-        isCurrent -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
+        isCurrent -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.40f)
         isHovered -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f)
         else -> Color.Transparent
     }
-    val containerColor = if (motion.isLowEndDevice || motion.disableAnimations || isDragging) {
-        targetContainerColor
-    } else {
-        animateColorAsState(
-            targetValue = targetContainerColor,
-            animationSpec = motion.fastTween(160),
-            label = "queueItemBg"
-        ).value
+    val subtitleLabel = remember(track.artist, track.durationMs) {
+        "${track.artist} • ${formatDuration(track.durationMs)}"
     }
 
     val a11yActions = remember(canMoveUp, canMoveDown, track.id) {
@@ -809,7 +802,7 @@ fun QueueItem(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "${track.artist} • ${formatDuration(track.durationMs)}",
+                    text = subtitleLabel,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -825,7 +818,7 @@ fun QueueItem(
                     ) {
                         Icon(Icons.Filled.MoreVert, contentDescription = "Queue actions for ${track.title}")
                     }
-                    DropdownMenu(
+                    VelvetDropdownMenu(
                         expanded = showOverflow,
                         onDismissRequest = { showOverflow = false }
                     ) {

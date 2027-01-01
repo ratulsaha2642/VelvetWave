@@ -315,10 +315,6 @@ internal fun StagePlaybackPane(
                     Surface(
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.86f),
-                        border = BorderStroke(
-                            0.5.dp,
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f)
-                        ),
                         onClick = onShowSignalPath,
                         modifier = Modifier
                             .weight(1f, fill = false)
@@ -427,10 +423,10 @@ internal fun StagePlaybackPane(
 
         Spacer(Modifier.height(10.dp))
 
-        // Expressive 4-pill control strip: EQ, ReplayGain, Speed, and Sleep
+        // Expressive 3-pill control strip: EQ, Speed, and Sleep
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("np_quick_actions_row")
@@ -445,22 +441,6 @@ internal fun StagePlaybackPane(
                 modifier = Modifier
                     .weight(1f)
                     .testTag("np_pill_eq")
-            )
-
-            val rgSelected = !ecoMode && playbackState.replayGainMode != ReplayGainMode.OFF
-            val rgLabel = when (playbackState.replayGainMode) {
-                ReplayGainMode.TRACK -> "Track"
-                ReplayGainMode.ALBUM -> "Album"
-                ReplayGainMode.OFF -> "Gain Off"
-            }
-            StageQuickControlPill(
-                icon = Icons.Filled.GraphicEq,
-                label = rgLabel,
-                selected = rgSelected,
-                onClick = onCycleReplayGain,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("np_pill_replaygain")
             )
 
             val speedSelected = playbackState.playbackSpeed != 1f || playbackState.isMuted || playbackState.volume < 0.99f

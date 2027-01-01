@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -43,7 +44,7 @@ import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
+import com.example.ui.components.VelvetDropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -137,7 +138,7 @@ fun LazyListScope.songsCategoryItems(
                 VelvetFilterChipOption("top_rated", "4–5★ & Liked", filterState.topRatedOnly, "filter_top_rated_chip")
             )
         }
-        Box(modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+        Box(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
             MusicFilterChips(
                 options = filterChipOptions,
                 onToggle = { id ->
@@ -186,11 +187,11 @@ fun LazyListScope.songsCategoryItems(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(end = endPadding, bottom = 10.dp)
+                    .padding(end = endPadding, bottom = 6.dp)
             ) {
                 Button(
                     onClick = { onPlayAll(songs, false) },
-                    shape = VelvetShapes.card,
+                    shape = CircleShape,
                     modifier = Modifier
                         .weight(1f)
                         .minimumInteractiveComponentSize()
@@ -202,7 +203,7 @@ fun LazyListScope.songsCategoryItems(
                 }
                 FilledTonalButton(
                     onClick = { onPlayAll(songs, true) },
-                    shape = VelvetShapes.card,
+                    shape = CircleShape,
                     modifier = Modifier
                         .weight(1f)
                         .minimumInteractiveComponentSize()
@@ -723,7 +724,7 @@ fun LazyListScope.playlistsCategoryItems(
                         ) {
                             Icon(Icons.Filled.MoreVert, contentDescription = "Playlist options")
                         }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        VelvetDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                             DropdownMenuItem(
                                 text = { Text("Shuffle") },
                                 leadingIcon = { Icon(Icons.Filled.Shuffle, contentDescription = null) },

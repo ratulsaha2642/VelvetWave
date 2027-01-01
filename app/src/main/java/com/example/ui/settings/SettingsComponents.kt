@@ -54,7 +54,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
+import com.example.ui.components.VelvetDropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -560,10 +560,9 @@ fun <T> SettingsDropdownRow(
                     )
                 }
             }
-            DropdownMenu(
+            VelvetDropdownMenu(
                 expanded = expanded,
-                onDismissRequest = { expanded = false },
-                shape = VelvetShapes.menu
+                onDismissRequest = { expanded = false }
             ) {
                 options.forEach { (item, label) ->
                     DropdownMenuItem(
@@ -1162,7 +1161,7 @@ fun DeviceProfilesDialog(
                             OutlinedButton(onClick = { menuOpen = true }) {
                                 Text(presetName, style = MaterialTheme.typography.labelSmall)
                             }
-                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            VelvetDropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                                 eqPresets.forEach { preset ->
                                     DropdownMenuItem(
                                         text = { Text(preset.name) },

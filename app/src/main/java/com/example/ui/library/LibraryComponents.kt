@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
@@ -36,17 +37,21 @@ import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.OfflinePin
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -57,8 +62,8 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import com.example.ui.components.VelvetDropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -169,7 +174,7 @@ fun LibraryTopAppHeader(
                 ) {
                     Icon(Icons.Filled.Add, contentDescription = "Import audio or playlists")
                 }
-                DropdownMenu(
+                VelvetDropdownMenu(
                     expanded = showImportMenu,
                     onDismissRequest = { showImportMenu = false }
                 ) {
@@ -314,12 +319,13 @@ fun LibraryMultiSelectTopBar(
                 ) {
                     Icon(Icons.Filled.MoreVert, contentDescription = "More batch actions")
                 }
-                DropdownMenu(
+                VelvetDropdownMenu(
                     expanded = overflowOpen,
                     onDismissRequest = { overflowOpen = false }
                 ) {
                     DropdownMenuItem(
                         text = { Text("Play Next") },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null) },
                         onClick = {
                             overflowOpen = false
                             onPlayNextSelected()
@@ -327,6 +333,7 @@ fun LibraryMultiSelectTopBar(
                     )
                     DropdownMenuItem(
                         text = { Text("Add to Queue") },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null) },
                         onClick = {
                             overflowOpen = false
                             onAddSelectedToQueue()
@@ -334,11 +341,13 @@ fun LibraryMultiSelectTopBar(
                     )
                     DropdownMenuItem(
                         text = { Text("Mark as Favourite") },
+                        leadingIcon = { Icon(Icons.Filled.FavoriteBorder, contentDescription = null) },
                         onClick = {
                             overflowOpen = false
                             onFavoriteSelected()
                         }
                     )
+                    HorizontalDivider()
                     DropdownMenuItem(
                         text = { Text("Remove from Library") },
                         leadingIcon = { Icon(Icons.Filled.DeleteOutline, contentDescription = null) },
@@ -509,10 +518,14 @@ fun LibraryContentHeader(
             .fillMaxWidth()
             .testTag("library_content_header")
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.weight(1f)
+        ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -671,24 +684,15 @@ fun SongListRow(
     onRequestRemoveFromLibrary: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val motion = LocalVelvetMotion.current
     var menuOpen by remember { mutableStateOf(false) }
-    val targetRowBg = when {
+    val rowBg = when {
         isSelected -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f)
-        isCurrent -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
+        isCurrent -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.36f)
         else -> Color.Transparent
     }
-    val rowBg = if (motion.isLowEndDevice || motion.disableAnimations || motion.isReduced) {
-        targetRowBg
-    } else {
-        animateColorAsState(
-            targetValue = targetRowBg,
-            animationSpec = motion.fastTween(180),
-            label = "songRowBg"
-        ).value
-    }
-    val verticalPad = if (layoutMode == SongsLayoutMode.COMPACT_LIST) 4.dp else 8.dp
-    val artSize = if (layoutMode == SongsLayoutMode.COMPACT_LIST) 40.dp else 48.dp
+    val durationLabel = remember(track.durationMs) { formatDuration(track.durationMs) }
+    val verticalPad = if (layoutMode == SongsLayoutMode.COMPACT_LIST) 4.dp else 7.dp
+    val artSize = if (layoutMode == SongsLayoutMode.COMPACT_LIST) 40.dp else 46.dp
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -759,18 +763,7 @@ fun SongListRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
                 )
-                if (layoutMode == SongsLayoutMode.LIST && track.album.isNotBlank()) {
-                    Text("•", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
-                    Text(
-                        text = track.album,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                }
-                Text("•", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
+                Text("•", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f))
                 LosslessSpecText(
                     text = track.compactFormatLabel,
                     isLossless = track.isLossless,
@@ -779,29 +772,15 @@ fun SongListRow(
             }
         }
 
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(8.dp))
 
         Text(
-            text = formatDuration(track.durationMs),
+            text = durationLabel,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         if (!selectionMode) {
-            IconButton(
-                onClick = onToggleFavorite,
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("favorite_btn_${track.id}")
-            ) {
-                Icon(
-                    imageVector = if (track.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                    contentDescription = if (track.isFavorite) "Remove favorite" else "Favorite track",
-                    tint = if (track.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-
             Box {
                 IconButton(
                     onClick = { menuOpen = true },
@@ -811,12 +790,27 @@ fun SongListRow(
                 ) {
                     Icon(Icons.Filled.MoreVert, contentDescription = "More options")
                 }
-                DropdownMenu(
+                VelvetDropdownMenu(
                     expanded = menuOpen,
                     onDismissRequest = { menuOpen = false }
                 ) {
                     DropdownMenuItem(
+                        text = { Text(if (track.isFavorite) "Remove from Favourites" else "Add to Favourites") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = if (track.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                                contentDescription = null,
+                                tint = if (track.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        onClick = {
+                            menuOpen = false
+                            onToggleFavorite()
+                        }
+                    )
+                    DropdownMenuItem(
                         text = { Text("Play Next") },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistPlay, contentDescription = null) },
                         onClick = {
                             menuOpen = false
                             onPlayNext()
@@ -824,6 +818,7 @@ fun SongListRow(
                     )
                     DropdownMenuItem(
                         text = { Text("Add to Queue") },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null) },
                         onClick = {
                             menuOpen = false
                             onAddToQueue()
@@ -831,11 +826,13 @@ fun SongListRow(
                     )
                     DropdownMenuItem(
                         text = { Text("Add to Playlist") },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null) },
                         onClick = {
                             menuOpen = false
                             onAddToPlaylist()
                         }
                     )
+                    HorizontalDivider()
                     DropdownMenuItem(
                         text = { Text("Track Details") },
                         leadingIcon = { Icon(Icons.Filled.Info, contentDescription = null) },
@@ -846,6 +843,7 @@ fun SongListRow(
                     )
                     DropdownMenuItem(
                         text = { Text("Edit Tags & Rating") },
+                        leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
                         onClick = {
                             menuOpen = false
                             onOpenTagEditor()
@@ -853,6 +851,12 @@ fun SongListRow(
                     )
                     DropdownMenuItem(
                         text = { Text(if (track.offlineReady) "Unpin Offline" else "Pin Offline") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = if (track.offlineReady) Icons.Filled.DownloadDone else Icons.Filled.OfflinePin,
+                                contentDescription = null
+                            )
+                        },
                         onClick = {
                             menuOpen = false
                             onToggleOfflineReady()
@@ -860,6 +864,7 @@ fun SongListRow(
                     )
                     DropdownMenuItem(
                         text = { Text("Create Lyric Card") },
+                        leadingIcon = { Icon(Icons.Filled.FormatQuote, contentDescription = null) },
                         onClick = {
                             menuOpen = false
                             onOpenLyricCardStudio()

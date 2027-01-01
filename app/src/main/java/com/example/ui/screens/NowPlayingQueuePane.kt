@@ -129,8 +129,21 @@ internal fun QueuePane(
 
     var draggedStableKey by remember { mutableStateOf<String?>(null) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
-    var avgItemHeightPx by remember { mutableFloatStateOf(168f) }
+    val avgItemHeightRef = remember { FloatArray(1) { 168f } }
+    val lastAutoScrollRef = remember { LongArray(1) }
     val currentStableQueue by rememberUpdatedState(stableQueue)
+
+    val remainingMinutes = remember(playbackState.queue, playbackState.currentIndex) {
+        val start = playbackState.currentIndex.coerceAtLeast(0)
+        if (start >= playbackState.queue.size) 0L
+        else {
+            var totalMs = 0L
+            for (i in start until playbackState.queue.size) {
+                totalMs += playbackState.queue[i].durationMs.coerceAtLeast(0L)
+            }
+            totalMs / 60_000L
+        }
+    }
 
     var recentlyRemoved by remember { mutableStateOf<RemovedQueueTrack?>(null) }
     var savedBannerText by remember { mutableStateOf<String?>(null) }
@@ -165,7 +178,11 @@ internal fun QueuePane(
                 color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f)
             ) {
                 Text(
-                    text = "${playbackState.queue.size} in queue",
+                    text = if (remainingMinutes > 0L) {
+                        "${playbackState.queue.size} in queue • ${remainingMinutes}m left"
+                    } else {
+                        "${playbackState.queue.size} in queue"
+                    },
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -318,23 +335,35 @@ internal fun QueuePane(
                     val index = entry.queueIndex
                     val track = entry.track
                     val isCurrent = index == playbackState.currentIndex
+                    val isPlayed = playbackState.currentIndex >= 0 && index < playbackState.currentIndex
                     val isDraggingThis = draggedStableKey == entry.stableKey
 
-                    val currentIndex by rememberUpdatedState(index)
+                    val stableKeyRef = entry.stableKey
                     val currentTrack by rememberUpdatedState(track)
                     val dismissState = rememberSwipeToDismissBoxState(
                         confirmValueChange = { value ->
                             if (value == SwipeToDismissBoxValue.EndToStart && draggedStableKey == null) {
-                                if (!motion.isLowEndDevice) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                val liveIdx = currentStableQueue.indexOfFirst { it.stableKey == stableKeyRef }
+                                if (liveIdx in currentStableQueue.indices) {
+                                    if (!motion.isLowEndDevice) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    removeWithUndo(liveIdx, currentTrack)
+                                    true
+                                } else {
+                                    false
                                 }
-                                removeWithUndo(currentIndex, currentTrack)
-                                true
                             } else {
                                 false
                             }
                         }
                     )
+
+                    val itemMotionModifier = if (!isDraggingThis && !motion.isReduced && !motion.isLowEndDevice) {
+                        Modifier.animateItem()
+                    } else {
+                        Modifier
+                    }
 
                     SwipeToDismissBox(
                         state = dismissState,
@@ -360,14 +389,15 @@ internal fun QueuePane(
                                 )
                             }
                         },
-                        modifier = Modifier
+                        modifier = itemMotionModifier
                             .zIndex(if (isDraggingThis) 1f else 0f)
                             .graphicsLayer {
                                 translationY = if (isDraggingThis) dragOffsetY else 0f
                                 shadowElevation = if (isDraggingThis && !motion.isLowEndDevice) 10f else 0f
+                                alpha = if (isPlayed && !isDraggingThis) 0.58f else 1f
                             }
                             .onSizeChanged { sz ->
-                                if (sz.height > 0) avgItemHeightPx = sz.height.toFloat()
+                                if (sz.height > 0) avgItemHeightRef[0] = sz.height.toFloat()
                             }
                     ) {
                         QueueItem(
@@ -379,9 +409,22 @@ internal fun QueuePane(
                             isDragging = isDraggingThis,
                             onPlay = { onPlayQueueItem(index) },
                             onToggleFavorite = { onToggleFavorite(track) },
-                            onMoveUp = { onMoveQueueItem(index, index - 1) },
-                            onMoveDown = { onMoveQueueItem(index, index + 1) },
-                            onRemove = { removeWithUndo(index, track) },
+                            onMoveUp = {
+                                if (index > 0 && index <= currentStableQueue.lastIndex) {
+                                    onMoveQueueItem(index, index - 1)
+                                }
+                            },
+                            onMoveDown = {
+                                if (index >= 0 && index < currentStableQueue.lastIndex) {
+                                    onMoveQueueItem(index, index + 1)
+                                }
+                            },
+                            onRemove = {
+                                val liveIdx = currentStableQueue.indexOfFirst { it.stableKey == stableKeyRef }
+                                if (liveIdx in currentStableQueue.indices) {
+                                    removeWithUndo(liveIdx, track)
+                                }
+                            },
                             onDragStart = if (allowReorder) {
                                 {
                                     draggedStableKey = entry.stableKey
@@ -395,10 +438,11 @@ internal fun QueuePane(
                                 { delta ->
                                     if (draggedStableKey == entry.stableKey) {
                                         dragOffsetY += delta
-                                        val stepPx = avgItemHeightPx.coerceAtLeast(80f)
+                                        val stepPx = avgItemHeightRef[0].coerceAtLeast(80f)
                                         val liveQueue = currentStableQueue
                                         val liveIdx = liveQueue.indexOfFirst { it.stableKey == entry.stableKey }
                                         if (liveIdx >= 0) {
+                                            val nowMs = System.currentTimeMillis()
                                             if (dragOffsetY > stepPx * 0.6f && liveIdx < liveQueue.lastIndex) {
                                                 onMoveQueueItem(liveIdx, liveIdx + 1)
                                                 dragOffsetY -= stepPx
@@ -406,7 +450,8 @@ internal fun QueuePane(
                                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                 }
                                                 val lastVis = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
-                                                if (liveIdx + 1 >= lastVis - 1) {
+                                                if (liveIdx + 1 >= lastVis - 1 && nowMs - lastAutoScrollRef[0] >= 120L) {
+                                                    lastAutoScrollRef[0] = nowMs
                                                     scope.launch { listState.scrollToItem((listState.firstVisibleItemIndex + 1).coerceAtMost(liveQueue.lastIndex)) }
                                                 }
                                             } else if (dragOffsetY < -stepPx * 0.6f && liveIdx > 0) {
@@ -415,7 +460,8 @@ internal fun QueuePane(
                                                 if (!motion.isLowEndDevice) {
                                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                 }
-                                                if (liveIdx - 1 <= listState.firstVisibleItemIndex) {
+                                                if (liveIdx - 1 <= listState.firstVisibleItemIndex && nowMs - lastAutoScrollRef[0] >= 120L) {
+                                                    lastAutoScrollRef[0] = nowMs
                                                     scope.launch { listState.scrollToItem((listState.firstVisibleItemIndex - 1).coerceAtLeast(0)) }
                                                 }
                                             }

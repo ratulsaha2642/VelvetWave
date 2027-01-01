@@ -243,16 +243,13 @@ class AudiophileFeaturesTest {
             }
         }
 
-        // Verify clean 4-pill control strip on stage
+        // Verify clean 3-pill control strip on stage (Gain pill removed)
         composeRule.onNodeWithTag("np_quick_actions_row").assertIsDisplayed()
         composeRule.onNodeWithTag("np_pill_eq").assertIsDisplayed()
-        composeRule.onNodeWithTag("np_pill_replaygain").assertIsDisplayed()
+        composeRule.onNodeWithTag("np_pill_replaygain").assertDoesNotExist()
         composeRule.onNodeWithTag("np_pill_speed").assertIsDisplayed()
         composeRule.onNodeWithTag("np_sleep_timer_chip").assertIsDisplayed()
-
-        // Tap ReplayGain pill
-        composeRule.onNodeWithTag("np_pill_replaygain").performClick()
-        assertTrue(cycledRg)
+        assertFalse(cycledRg)
 
         // Open Track Menu and tap 4-star rating
         composeRule.onNodeWithTag("np_track_menu_button").performClick()

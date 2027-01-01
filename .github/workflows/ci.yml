@@ -424,10 +424,11 @@ jobs:
           SHORT_SHA: ${{ needs.validate.outputs.short_sha }}
         run: |
           set -euo pipefail
-          ./gradlew :app:assembleDebug --stacktrace
+          ./gradlew :app:assembleDebug --stacktrace --no-configuration-cache
           APK_SRC="app/build/outputs/apk/debug/app-debug.apk"
           if [[ ! -f "$APK_SRC" ]]; then
             echo "::error::Expected debug APK not found at ${APK_SRC}."
+            ls -la app/build/outputs/apk/debug/ 2>/dev/null || true
             exit 1
           fi
           cp "$APK_SRC" "${RUNNER_TEMP}/dist/${APP_NAME}-${VERSION_NAME}-debug-${SHORT_SHA}.apk"
@@ -470,6 +471,7 @@ jobs:
           APK_SRC="app/build/outputs/apk/release/app-release-unsigned.apk"
           if [[ ! -f "$APK_SRC" ]]; then
             echo "::error::Expected unsigned release APK not found at ${APK_SRC}."
+            ls -la app/build/outputs/apk/release/ 2>/dev/null || true
             exit 1
           fi
           cp "$APK_SRC" "${RUNNER_TEMP}/dist/${APP_NAME}-${VERSION_NAME}-release-unsigned-${SHORT_SHA}.apk"

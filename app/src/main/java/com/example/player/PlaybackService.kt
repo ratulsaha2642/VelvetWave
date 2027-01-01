@@ -546,7 +546,7 @@ class PlaybackService : MediaLibraryService() {
                             refreshActiveDeckReplayGainVolume()
                         }
 
-                        if (!crossfadeEnabled || crossfadeSeconds <= 0 || performanceProfile.isExtremeLow) {
+                        if (!crossfadeEnabled || crossfadeSeconds <= 0 || s.ecoHiFiMode || performanceProfile.isExtremeLow) {
                             if (isCrossfading) cancelActiveCrossfade(restoreVolume = true)
                             releaseStandbyPlayer()
                         }

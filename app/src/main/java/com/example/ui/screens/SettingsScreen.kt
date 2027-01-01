@@ -368,8 +368,8 @@ fun SettingsScreen(
                         hasAudioPermission = hasAudioPermission,
                         highlightedSettingId = highlightedSettingId,
                         onUpdate = onUpdateSettings,
-                        onRequestPermission = { permissionLauncher.launch(DeviceMusicScanner.requiredAudioPermission()) },
-                        onAddSafFolder = { folderPicker.launch(null) },
+                        onRequestPermission = { runCatching { permissionLauncher.launch(DeviceMusicScanner.requiredAudioPermission()) } },
+                        onAddSafFolder = { runCatching { folderPicker.launch(null) } },
                         onRemoveSavedFolder = onRemoveSavedFolder,
                         onRescanAll = onRescanSavedFolders,
                         onToggleExcludedFolder = onToggleExcludedFolder,
@@ -441,10 +441,10 @@ fun SettingsScreen(
                     SettingsCategoryId.BACKUP_RESTORE -> BackupRestoreCategoryPage(
                         settings = settings,
                         highlightedSettingId = highlightedSettingId,
-                        onExportFullBackup = { backupExporter.launch("velvetwave_backup.json") },
-                        onPreviewRestoreBackup = { backupRestorer.launch(arrayOf("application/json", "*/*")) },
-                        onExportSettingsOnly = { settingsExporter.launch("velvetwave_settings.json") },
-                        onPreviewImportSettings = { settingsImporter.launch(arrayOf("application/json", "*/*")) }
+                        onExportFullBackup = { runCatching { backupExporter.launch("velvetwave_backup.json") } },
+                        onPreviewRestoreBackup = { runCatching { backupRestorer.launch(arrayOf("application/json", "*/*")) } },
+                        onExportSettingsOnly = { runCatching { settingsExporter.launch("velvetwave_settings.json") } },
+                        onPreviewImportSettings = { runCatching { settingsImporter.launch(arrayOf("application/json", "*/*")) } }
                     )
                     SettingsCategoryId.PRIVACY_ACCESSIBILITY_ADVANCED -> PrivacyAccessibilityAdvancedCategoryPage(
                         settings = settings,
@@ -452,7 +452,7 @@ fun SettingsScreen(
                         onUpdate = onUpdateSettings,
                         onClearRecentSearches = onClearRecentSearches,
                         onClearHistory = onClearListeningHistory,
-                        onExportDiagnostics = { diagnosticExporter.launch("velvetwave_diagnostics.txt") },
+                        onExportDiagnostics = { runCatching { diagnosticExporter.launch("velvetwave_diagnostics.txt") } },
                         onOpenDiagnosticsDialog = { showAudioDiagnosticsDialog = true },
                         onNavigateCategory = { cat ->
                             selectedCategory = cat

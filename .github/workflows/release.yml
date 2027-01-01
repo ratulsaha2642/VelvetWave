@@ -128,7 +128,7 @@ jobs:
           fi
 
           if gh release view "$RELEASE_TAG" --repo "$GH_REPO" > /dev/null 2>&1; then
-            echo "::error::GitHub Release '${RELEASE_TAG}' already exists. Bump versionName/versionCode and push a new tag to preserve release history."
+            echo "::error::GitHub Release '${RELEASE_TAG}' already exists. Delete the existing release/draft to retry, or bump versionName/versionCode and push a new tag."
             exit 1
           fi
 
@@ -158,8 +158,12 @@ jobs:
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          if [[ -z "$RELEASE_KEYSTORE_BASE64" || -z "$RELEASE_STORE_PASSWORD" || -z "$RELEASE_KEY_PASSWORD" ]]; then
-            echo "::error::Release builds require RELEASE_KEYSTORE_BASE64, RELEASE_STORE_PASSWORD, and RELEASE_KEY_PASSWORD secrets (key alias 'upload'). Unsigned releases are never published."
+          MISSING=()
+          [[ -z "$RELEASE_KEYSTORE_BASE64" ]] && MISSING+=("RELEASE_KEYSTORE_BASE64")
+          [[ -z "$RELEASE_STORE_PASSWORD" ]] && MISSING+=("RELEASE_STORE_PASSWORD")
+          [[ -z "$RELEASE_KEY_PASSWORD" ]] && MISSING+=("RELEASE_KEY_PASSWORD")
+          if (( ${#MISSING[@]} > 0 )); then
+            echo "::error::Missing required GitHub Actions secret(s): ${MISSING[*]}. Configure them under Settings -> Secrets and variables -> Actions (key alias must be 'upload'). Unsigned releases are never published."
             exit 1
           fi
           echo "All required release signing secrets are present."
@@ -258,30 +262,87 @@ jobs:
           fi
           mkdir -p "${RUNNER_TEMP}/release-dist"
 
-      - name: Run Android Lint & unit tests
-        shell: bash
-        run: |
-          set -euo pipefail
-          ./gradlew :app:lintDebug :app:testDebugUnitTest --stacktrace --no-configuration-cache
-
       - name: Decode & validate release upload keystore
         shell: bash
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           umask 077
-          printf '%s' "$RELEASE_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "${RUNNER_TEMP}/my-upload-key.jks"
-          if [[ ! -s "${RUNNER_TEMP}/my-upload-key.jks" ]]; then
+          KEYSTORE_FILE="${RUNNER_TEMP}/my-upload-key.jks"
+          VERIFIER_FILE="${RUNNER_TEMP}/VerifyKeystore.java"
+          trap 'rm -f "$VERIFIER_FILE"' EXIT
+
+          if ! printf '%s' "$RELEASE_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_FILE"; then
+            echo "::error::RELEASE_KEYSTORE_BASE64 is not valid base64. Re-encode your keystore with: base64 -w 0 my-upload-key.jks"
+            exit 1
+          fi
+          if [[ ! -s "$KEYSTORE_FILE" ]]; then
             echo "::error::Decoded release keystore is empty. Verify RELEASE_KEYSTORE_BASE64 secret."
             exit 1
           fi
-          if ! keytool -list -keystore "${RUNNER_TEMP}/my-upload-key.jks" -alias upload -storepass:env STORE_PASSWORD > /dev/null 2>&1; then
-            echo "::error::Failed to open release keystore with alias 'upload'. Verify RELEASE_KEYSTORE_BASE64 and RELEASE_STORE_PASSWORD secrets."
-            exit 1
-          fi
-          echo "Validated release keystore and confirmed alias 'upload' exists."
+
+          cat <<'JAVA' > "$VERIFIER_FILE"
+          import java.io.File;
+          import java.security.Key;
+          import java.security.KeyStore;
+          import java.security.UnrecoverableKeyException;
+          import java.util.Collections;
+          import java.util.List;
+
+          public class VerifyKeystore {
+              public static void main(String[] args) throws Exception {
+                  File ksFile = new File(args[0]);
+                  String storePass = System.getenv("STORE_PASSWORD");
+                  String keyPass = System.getenv("KEY_PASSWORD");
+                  String alias = "upload";
+
+                  KeyStore ks;
+                  try {
+                      ks = KeyStore.getInstance(ksFile, storePass.toCharArray());
+                  } catch (Exception e) {
+                      System.err.println("::error::Failed to open release keystore. Verify RELEASE_KEYSTORE_BASE64 and RELEASE_STORE_PASSWORD (" + e.getClass().getSimpleName() + ").");
+                      System.exit(1);
+                      return;
+                  }
+
+                  if (!ks.containsAlias(alias)) {
+                      List<String> aliases = Collections.list(ks.aliases());
+                      System.err.println("::error::Keystore does not contain required alias '" + alias + "'. Found alias(es): " + (aliases.isEmpty() ? "(none)" : String.join(", ", aliases)) + ". app/build.gradle.kts requires keyAlias = \"upload\".");
+                      System.exit(1);
+                      return;
+                  }
+
+                  if (!ks.isKeyEntry(alias)) {
+                      System.err.println("::error::Alias '" + alias + "' is not a private key entry in the release keystore.");
+                      System.exit(1);
+                      return;
+                  }
+
+                  try {
+                      Key key = ks.getKey(alias, keyPass.toCharArray());
+                      if (key == null) {
+                          System.err.println("::error::Private key for alias '" + alias + "' could not be loaded.");
+                          System.exit(1);
+                      }
+                  } catch (UnrecoverableKeyException e) {
+                      System.err.println("::error::RELEASE_KEY_PASSWORD could not unlock private key alias '" + alias + "'. For PKCS12 keystores, RELEASE_KEY_PASSWORD usually must match RELEASE_STORE_PASSWORD.");
+                      System.exit(1);
+                  }
+
+                  System.out.println("Validated release keystore (" + ks.getType() + "), alias '" + alias + "', and private key password.");
+              }
+          }
+          JAVA
+          java "$VERIFIER_FILE" "$KEYSTORE_FILE"
+
+      - name: Run Android Lint & unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew :app:lintDebug :app:testDebugUnitTest --stacktrace --no-configuration-cache
 
       - name: Build Signed Release APK
         shell: bash
@@ -291,7 +352,7 @@ jobs:
           KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          ./gradlew :app:assembleRelease --stacktrace
+          ./gradlew :app:assembleRelease --stacktrace --no-configuration-cache
 
       - name: Clean up temporary keystore
         if: always()
@@ -316,6 +377,7 @@ jobs:
           APK_SRC="app/build/outputs/apk/release/app-release.apk"
           if [[ ! -f "$APK_SRC" ]]; then
             echo "::error::Expected signed release APK not found at ${APK_SRC}."
+            ls -la app/build/outputs/apk/release/ 2>/dev/null || true
             exit 1
           fi
 
@@ -324,7 +386,7 @@ jobs:
             echo "::error::apksigner not found under ${ANDROID_HOME}/build-tools."
             exit 1
           fi
-          "$APKSIGNER" verify --verbose "$APK_SRC"
+          "$APKSIGNER" verify --verbose --print-certs "$APK_SRC"
 
           DIST_DIR="${RUNNER_TEMP}/release-dist"
           cp "$APK_SRC" "${DIST_DIR}/${APK_NAME}"
@@ -382,8 +444,8 @@ jobs:
           CHANGELOG_SECTION=""
           if [[ -f "CHANGELOG.md" ]]; then
             CHANGELOG_SECTION=$(awk -v ver="$VERSION_NAME" '
-              $0 ~ "^## \\[" ver "\\]" {flag=1; next}
-              flag && $0 ~ "^## \\[" {flag=0}
+              index($0, "## [" ver "]") == 1 {flag=1; next}
+              flag && index($0, "## [") == 1 {flag=0}
               flag {print}
             ' CHANGELOG.md | sed -e '/./,$!d' || true)
           fi
@@ -526,3 +588,9 @@ jobs:
             echo "- **Pre-release:** \`${IS_PRERELEASE}\`"
             echo "- **URL:** https://github.com/${GH_REPO}/releases/tag/${RELEASE_TAG}"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Emit troubleshooting hint on publish failure
+        if: failure()
+        shell: bash
+        run: |
+          echo "::warning::If publishing failed with HTTP 403 / 'Resource not accessible by integration', enable Read and write permissions under Settings -> Actions -> General -> Workflow permissions."

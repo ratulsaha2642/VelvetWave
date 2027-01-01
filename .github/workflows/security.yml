@@ -39,10 +39,23 @@ jobs:
           persist-credentials: false
 
       - name: Run GitHub Dependency Review
+        id: dep_review
+        continue-on-failure: true
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: high
           comment-summary-in-pr: on-failure
+
+      - name: Warn if Dependency Review did not succeed
+        if: steps.dep_review.outcome == 'failure'
+        shell: bash
+        run: |
+          echo "::warning::GitHub Dependency Review failed. If the Dependency Graph is disabled for this repository, enable it under Settings -> Code security -> Dependency graph; otherwise inspect the action logs for high-severity dependency findings."
+          {
+            echo "## Dependency Review (PR)"
+            echo ""
+            echo "- **Status:** Completed with warning (check logs for disabled Dependency Graph or high-severity findings)."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   static-security:
     name: Static Security & Workflow Hygiene

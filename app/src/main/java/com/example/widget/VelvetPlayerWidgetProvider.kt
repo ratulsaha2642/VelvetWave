@@ -272,6 +272,9 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
         private var progressUpdateJob: Job? = null
 
         @Volatile
+        private var pendingProgressState: PlayerPlaybackState? = null
+
+        @Volatile
         private var cachedDynamicColorsEnabled: Boolean? = null
 
         @Volatile
@@ -351,81 +354,59 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
          */
         fun requestProgressUpdate(context: Context, state: PlayerPlaybackState) {
             if (hasWidgetsCache == false) return
+            pendingProgressState = state
             if (progressUpdateJob?.isActive == true) return
             val appContext = context.applicationContext
             val app = appContext as? VelvetWaveApp
             progressUpdateJob = widgetScope.launch(Dispatchers.IO) {
-                val manager = runCatching { AppWidgetManager.getInstance(appContext) }.getOrNull() ?: return@launch
-                val ids = runCatching {
-                    manager.getAppWidgetIds(
-                        ComponentName(appContext, VelvetPlayerWidgetProvider::class.java)
+                while (true) {
+                    val currentState = pendingProgressState ?: break
+                    pendingProgressState = null
+                    val manager = runCatching { AppWidgetManager.getInstance(appContext) }.getOrNull() ?: break
+                    val ids = runCatching {
+                        manager.getAppWidgetIds(
+                            ComponentName(appContext, VelvetPlayerWidgetProvider::class.java)
+                        )
+                    }.getOrDefault(intArrayOf())
+                    if (ids.isEmpty()) {
+                        hasWidgetsCache = false
+                        pendingProgressState = null
+                        break
+                    }
+                    hasWidgetsCache = true
+                    val dynamicColorsEnabled = cachedDynamicColorsEnabled ?: runCatching {
+                        app?.preferencesRepository?.settingsFlow?.first()?.widgetDynamicColors ?: true
+                    }.getOrDefault(true).also { cachedDynamicColorsEnabled = it }
+                    val sig = stateSignature(currentState, dynamicColorsEnabled)
+                    if (lastFullStateSignature != sig) {
+                        requestUpdate(appContext, currentState)
+                        break
+                    }
+                    val track = currentState.currentTrack
+                    val palette = resolvePaletteForTrack(
+                        context = appContext,
+                        artworkKey = track?.artworkKey.orEmpty(),
+                        dynamicEnabled = dynamicColorsEnabled
                     )
-                }.getOrDefault(intArrayOf())
-                if (ids.isEmpty()) {
-                    hasWidgetsCache = false
-                    return@launch
-                }
-                hasWidgetsCache = true
-                val dynamicColorsEnabled = cachedDynamicColorsEnabled ?: runCatching {
-                    app?.preferencesRepository?.settingsFlow?.first()?.widgetDynamicColors ?: true
-                }.getOrDefault(true).also { cachedDynamicColorsEnabled = it }
-                val sig = stateSignature(state, dynamicColorsEnabled)
-                if (lastFullStateSignature != sig) {
-                    requestUpdate(appContext, state)
-                    return@launch
-                }
-                val track = state.currentTrack
-                val palette = resolvePaletteForTrack(
-                    context = appContext,
-                    artworkKey = track?.artworkKey.orEmpty(),
-                    dynamicEnabled = dynamicColorsEnabled
-                )
-                val durMs = state.durationMs.coerceAtLeast(track?.durationMs ?: 0L)
-                val posMs = if (track != null && durMs > 0L) state.positionMs.coerceIn(0L, durMs) else 0L
-                val progressFraction = if (track != null && durMs > 0L) {
-                    (posMs.toFloat() / durMs.toFloat()).coerceIn(0f, 1f)
-                } else {
-                    0f
-                }
-                val phase = if (state.isPlaying) {
-                    progressWaveTick = (progressWaveTick + 1) % 60
-                    (progressWaveTick * 0.85f)
-                } else {
-                    0f
-                }
-                ids.forEach { widgetId ->
-                    val options = runCatching { manager.getAppWidgetOptions(widgetId) }.getOrNull()
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        val sizeMap = responsiveSizeMap().mapValues { (size, layoutId) ->
-                            val targetWidthDp = maxOf(
-                                size.width.toInt(),
-                                if (layoutId == R.layout.widget_velvet_player_wide ||
-                                    layoutId == R.layout.widget_velvet_player ||
-                                    layoutId == R.layout.widget_velvet_player_large
-                                ) {
-                                    resolveWidgetWidthDp(options, layoutId)
-                                } else {
-                                    size.width.toInt()
-                                }
-                            )
-                            buildPartialProgressRemoteViews(
-                                context = appContext,
-                                state = state,
-                                positionMs = posMs,
-                                durationMs = durMs,
-                                progressFraction = progressFraction,
-                                wavePhaseRad = phase,
-                                layoutResId = layoutId,
-                                palette = palette,
-                                widgetWidthDp = targetWidthDp
-                            )
-                        }
-                        runCatching { manager.partiallyUpdateAppWidget(widgetId, RemoteViews(sizeMap)) }
+                    val durMs = currentState.durationMs.coerceAtLeast(track?.durationMs ?: 0L)
+                    val posMs = if (track != null && durMs > 0L) currentState.positionMs.coerceIn(0L, durMs) else 0L
+                    val progressFraction = if (track != null && durMs > 0L) {
+                        (posMs.toFloat() / durMs.toFloat()).coerceIn(0f, 1f)
                     } else {
+                        0f
+                    }
+                    val phase = if (currentState.isPlaying) {
+                        progressWaveTick = (progressWaveTick + 1) % 60
+                        (progressWaveTick * 0.85f)
+                    } else {
+                        0f
+                    }
+                    ids.forEach { widgetId ->
+                        val options = runCatching { manager.getAppWidgetOptions(widgetId) }.getOrNull()
                         val layoutId = selectLayoutForOptions(options)
                         val partial = buildPartialProgressRemoteViews(
                             context = appContext,
-                            state = state,
+                            state = currentState,
                             positionMs = posMs,
                             durationMs = durMs,
                             progressFraction = progressFraction,
@@ -436,6 +417,7 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
                         )
                         runCatching { manager.partiallyUpdateAppWidget(widgetId, partial) }
                     }
+                    if (pendingProgressState == null) break
                 }
             }
         }
@@ -488,6 +470,7 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
                     )
                     runCatching { appWidgetManager.updateAppWidget(widgetId, views) }
                 }
+                lastFullStateSignature = stateSignature(effectiveState, dynamicColorsEnabled)
             }
         }
 
@@ -984,6 +967,7 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
                     widgetWidthDp = widgetWidthDp
                 )
                 views.setImageViewBitmap(R.id.widget_progress_bar, progressBmp)
+                views.setOnClickPendingIntent(R.id.widget_progress_container, openIntent)
             }
 
             if (hasPrev) {
@@ -1155,14 +1139,14 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
             val bmp = createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bmp)
             val cy = heightPx / 2f
-            val strokeW = (heightPx * 0.28f).coerceIn(5f, 9f)
-            val handleW = (strokeW * 0.62f).coerceIn(3.5f, 6f)
-            val handleH = (heightPx * 0.80f).coerceAtLeast(strokeW * 1.9f).coerceAtMost(heightPx - 2f)
+            val strokeW = (heightPx * 0.34f).coerceIn(6f, 11f)
+            val handleW = (strokeW * 0.60f).coerceIn(4f, 6.5f)
+            val handleH = (heightPx * 0.84f).coerceAtLeast(strokeW * 1.9f).coerceAtMost(heightPx - 2f)
             val padX = (strokeW * 0.65f).coerceAtLeast(handleW * 0.6f)
             val usableW = (widthPx - padX * 2f).coerceAtLeast(1f)
             val clamped = progressFraction.coerceIn(0f, 1f)
             val thumbX = padX + usableW * clamped
-            val gapPx = strokeW * 1.15f
+            val gapPx = strokeW * 1.05f
 
             val scratch = progressScratchLocal.get() ?: ProgressDrawScratch()
             val trackPaint = scratch.trackPaint.apply {
@@ -1197,7 +1181,7 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
                     val path = scratch.wavePath
                     path.reset()
                     val waveLen = (heightPx * 1.65f).coerceAtLeast(36f)
-                    val amp = ((heightPx - strokeW) * 0.22f).coerceAtLeast(2.2f)
+                    val amp = ((heightPx - strokeW) * 0.28f).coerceAtLeast(2.6f)
                     val steps = ((activeEnd - padX) / 4f).toInt().coerceAtLeast(8)
                     for (i in 0..steps) {
                         val t = i.toFloat() / steps.toFloat()

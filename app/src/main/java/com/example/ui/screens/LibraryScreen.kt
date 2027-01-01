@@ -316,7 +316,7 @@ fun LibraryScreen(
                     )
                 }
             }
-            else -> permissionLauncher.launch(perm)
+            else -> runCatching { permissionLauncher.launch(perm) }
         }
     }
 
@@ -502,10 +502,12 @@ fun LibraryScreen(
                                     hasAudioPermission = hasEffectiveAudioAccess,
                                     onOpenSortSheet = { showSortSheet = true },
                                     onScanOrRequestPermission = ::triggerScanOrPermission,
-                                    onPickFolder = { folderPicker.launch(null) },
-                                    onPickFiles = { audioPicker.launch(AudioCodecCatalog.PICKER_MIME_TYPES) },
+                                    onPickFolder = { runCatching { folderPicker.launch(null) } },
+                                    onPickFiles = { runCatching { audioPicker.launch(AudioCodecCatalog.PICKER_MIME_TYPES) } },
                                     onImportPlaylist = {
-                                        playlistImporter.launch(arrayOf("audio/x-mpegurl", "audio/mpegurl", "application/json", "text/plain", "*/*"))
+                                        runCatching {
+                                            playlistImporter.launch(arrayOf("audio/x-mpegurl", "audio/mpegurl", "application/json", "text/plain", "*/*"))
+                                        }
                                     },
                                     onEnterSelectionMode = if (activeTab == LibraryFilterTab.TRACKS && filteredSongs.isNotEmpty()) {
                                         {
@@ -537,14 +539,14 @@ fun LibraryScreen(
                                 debouncedQuery = it
                             },
                             onClearRecentSearches = onClearRecentSearches,
-                            modifier = Modifier.padding(bottom = 8.dp)
+                            modifier = Modifier.padding(bottom = 4.dp)
                         )
                     }
 
                     if (isScanning) {
                         item(key = "library_scanning_banner", contentType = "scanning_banner") {
                             LibraryScanningBanner(
-                                modifier = Modifier.padding(bottom = if (showTabBar) 6.dp else 8.dp)
+                                modifier = Modifier.padding(bottom = 4.dp)
                             )
                         }
                     }
@@ -554,7 +556,7 @@ fun LibraryScreen(
                             LibraryCategoryTabBar(
                                 activeTab = activeTab,
                                 onSelectTab = ::selectTab,
-                                modifier = Modifier.padding(bottom = 8.dp)
+                                modifier = Modifier.padding(bottom = 4.dp)
                             )
                         }
                     }
@@ -592,8 +594,8 @@ fun LibraryScreen(
                             LibraryEmptyLibraryState(
                                 hasAudioPermission = hasEffectiveAudioAccess,
                                 onGrantOrScan = ::triggerScanOrPermission,
-                                onPickFolder = { folderPicker.launch(null) },
-                                onPickFiles = { audioPicker.launch(AudioCodecCatalog.PICKER_MIME_TYPES) }
+                                onPickFolder = { runCatching { folderPicker.launch(null) } },
+                                onPickFiles = { runCatching { audioPicker.launch(AudioCodecCatalog.PICKER_MIME_TYPES) } }
                             )
                         }
                     } else {
@@ -774,7 +776,7 @@ fun LibraryScreen(
                                 onExportPlaylist = { pl ->
                                     pendingPlaylistExport = pl
                                     val slug = pl.playlist.name.lowercase().replace(" ", "_")
-                                    playlistExporter.launch("$slug.m3u8")
+                                    runCatching { playlistExporter.launch("$slug.m3u8") }
                                 },
                                 onShareMixtape = onShareMixtape,
                                 onRequestDeletePlaylist = { deletingPlaylist = it }
@@ -847,7 +849,7 @@ fun LibraryScreen(
                 onExportPlaylist = { pl ->
                     pendingPlaylistExport = pl
                     val slug = pl.playlist.name.lowercase().replace(" ", "_")
-                    playlistExporter.launch("$slug.m3u8")
+                    runCatching { playlistExporter.launch("$slug.m3u8") }
                 },
                 onShareMixtape = onShareMixtape,
                 onRequestDeletePlaylist = { deletingPlaylist = it }

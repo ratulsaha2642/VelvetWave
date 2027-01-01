@@ -435,6 +435,14 @@ fun AudioOutputCategoryPage(
                 highlightedSettingId = highlightedSettingId
             )
             SettingsConditionalBlock(visible = settings.ecoHiFiMode) {
+                SettingsStatusRow(
+                    settingId = "eco_active_savings_summary",
+                    title = "Active Eco savings",
+                    subtitle = "Audio offload enabled • EQ & ReplayGain bypassed • Single-deck playback • Reduced motion • 2s widget updates",
+                    statusLabel = "Manual",
+                    isPositive = true,
+                    highlightedSettingId = highlightedSettingId
+                )
                 SettingsSwitchRow(
                     settingId = "show_eco_badge_in_player",
                     title = "Show Eco indicator in player",

@@ -69,7 +69,7 @@
 
     <string name="settings_title">Settings</string>
     <string name="settings_eco_hifi">Eco Battery Mode</string>
-    <string name="settings_eco_hifi_desc">Reduces animations and saves battery during playback.</string>
+    <string name="settings_eco_hifi_desc">Off by default and never auto-enabled. Reduces motion, bypasses extra DSP, and saves battery.</string>
     <string name="setting_app_language_title">App language</string>
     <string name="setting_app_language_subtitle">Interface language (English &amp; বাংলা)</string>
 

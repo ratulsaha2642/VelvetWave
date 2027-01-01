@@ -283,7 +283,7 @@ internal fun VelvetWaveRoot(
             !MediaNotificationManager.hasNotificationPermission(view.context)
         ) {
             requestedNotificationPermission = true
-            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            runCatching { notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
         }
     }
 

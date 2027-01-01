@@ -1,8 +1,10 @@
 package com.example.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -16,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -300,10 +303,9 @@ fun VelvetSplitButton(
                         .size(SplitButtonDefaults.TrailingIconSize)
                         .graphicsLayer { rotationZ = chevronRotation }
                 )
-                DropdownMenu(
+                VelvetDropdownMenu(
                     expanded = menuExpanded,
-                    onDismissRequest = { menuExpanded = false },
-                    shape = VelvetShapes.menu
+                    onDismissRequest = { menuExpanded = false }
                 ) {
                     menuContent { menuExpanded = false }
                 }
@@ -509,5 +511,34 @@ fun VelvetTimeDurationPickerDialog(
                 Text("Cancel")
             }
         }
+    )
+}
+
+/**
+ * Unified dropdown / overflow menu used across the entire app so every popup shares
+ * identical rounded corners ([VelvetShapes.menu]), surface color, elevation, and hairline border.
+ */
+@Composable
+fun VelvetDropdownMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    offset: DpOffset = DpOffset(0.dp, 4.dp),
+    content: @Composable ColumnScope.() -> Unit
+) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        offset = offset,
+        shape = VelvetShapes.menu,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 2.dp,
+        shadowElevation = 6.dp,
+        border = BorderStroke(
+            width = com.example.ui.theme.VelvetDimensions.hairline,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)
+        ),
+        modifier = modifier,
+        content = content
     )
 }
