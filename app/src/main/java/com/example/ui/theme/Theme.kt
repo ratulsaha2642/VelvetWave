@@ -155,7 +155,8 @@ fun VelvetWaveTheme(
         }
     }
 
-    val animatedPrimary = if (animDuration == 0) {
+    val useDynamicScheme = dynamicColorEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val animatedPrimary = if (animDuration == 0 || useDynamicScheme) {
         safePrimaryTarget
     } else {
         animateColorAsState(
@@ -164,7 +165,7 @@ fun VelvetWaveTheme(
             label = "adaptivePrimary"
         ).value
     }
-    val animatedSecondary = if (animDuration == 0) {
+    val animatedSecondary = if (animDuration == 0 || useDynamicScheme) {
         safeSecondaryTarget
     } else {
         animateColorAsState(

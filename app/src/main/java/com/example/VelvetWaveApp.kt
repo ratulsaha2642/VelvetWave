@@ -97,7 +97,7 @@ class VelvetWaveApp : Application(), ImageLoaderFactory {
             runCatching { lyricsDiscoveryEngine.cacheStore.trimMemory(level) }
         }
         @Suppress("DEPRECATION")
-        val shouldClearCaches = level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN ||
+        val shouldClearCaches = level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
             level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
             level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
         if (shouldClearCaches) {

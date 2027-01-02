@@ -669,8 +669,20 @@ fun LazyListScope.playlistsCategoryItems(
             key = { "playlist_${it.playlist.id}" },
             contentType = { "playlist_card" }
         ) { item ->
-            val playableTracks = item.entries.mapNotNull { it.track }
-            val totalMs = playableTracks.sumOf { it.durationMs }
+            val playlistStats = remember(item.entries) {
+                var sum = 0L
+                var hasPlayable = false
+                for (entry in item.entries) {
+                    val t = entry.track
+                    if (t != null) {
+                        hasPlayable = true
+                        sum += t.durationMs
+                    }
+                }
+                sum to hasPlayable
+            }
+            val durationLabel = remember(playlistStats.first) { formatDuration(playlistStats.first) }
+            val hasPlayable = playlistStats.second
             var menuOpen by remember { mutableStateOf(false) }
 
             Surface(
@@ -696,7 +708,7 @@ fun LazyListScope.playlistsCategoryItems(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(item.playlist.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
-                            text = "${pluralStringResource(R.plurals.library_song_count, item.entries.size, item.entries.size)} • ${formatDuration(totalMs)}",
+                            text = "${pluralStringResource(R.plurals.library_song_count, item.entries.size, item.entries.size)} • $durationLabel",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -711,7 +723,7 @@ fun LazyListScope.playlistsCategoryItems(
 
                     IconButton(
                         onClick = { onPlayPlaylist(item) },
-                        enabled = playableTracks.isNotEmpty(),
+                        enabled = hasPlayable,
                         modifier = Modifier.minimumInteractiveComponentSize()
                     ) {
                         Icon(Icons.Filled.PlayArrow, contentDescription = "Play ${item.playlist.name}")

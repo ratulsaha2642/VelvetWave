@@ -615,10 +615,15 @@ fun PlaylistCoverCollage(
     shape: androidx.compose.ui.graphics.Shape = VelvetShapes.artworkSmall
 ) {
     val artKeys = remember(playlist.entries) {
-        playlist.entries
-            .mapNotNull { it.track?.artworkKey?.takeIf { key -> key.isNotBlank() } }
-            .distinct()
-            .take(4)
+        val unique = ArrayList<String>(4)
+        for (entry in playlist.entries) {
+            val key = entry.track?.artworkKey
+            if (!key.isNullOrBlank() && key !in unique) {
+                unique.add(key)
+                if (unique.size == 4) break
+            }
+        }
+        unique
     }
 
     Surface(

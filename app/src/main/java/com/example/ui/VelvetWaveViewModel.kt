@@ -225,8 +225,7 @@ class VelvetWaveViewModel(application: Application) : AndroidViewModel(applicati
             LibrarySortOption.PLAY_COUNT_DESC -> compareBy { it.playCount }
             LibrarySortOption.RATING_DESC -> compareBy<TrackEntity> { it.rating }.thenBy { it.isFavorite }
         }
-        val sorted = list.sortedWith(comparator)
-        if (sortAscending) sorted else sorted.reversed()
+        list.sortedWith(if (sortAscending) comparator else comparator.reversed())
     }.flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 

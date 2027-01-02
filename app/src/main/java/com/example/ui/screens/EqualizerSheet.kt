@@ -517,6 +517,17 @@ private fun EqResponseCurveCanvas(
     val fillPath = remember { Path() }
     val xs = remember(bandLevelsMb.size) { FloatArray(bandLevelsMb.size) }
     val ys = remember(bandLevelsMb.size) { FloatArray(bandLevelsMb.size) }
+    val activeColor = if (enabled) accentColor else gridColor
+    val dotColor = if (enabled) secondaryColor else gridColor
+    val fillBrush = remember(activeColor) {
+        Brush.verticalGradient(
+            colors = listOf(activeColor.copy(alpha = 0.28f), Color.Transparent)
+        )
+    }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val curveStroke = remember(density) {
+        Stroke(width = with(density) { 3.dp.toPx() }, cap = StrokeCap.Round)
+    }
 
     Canvas(
         modifier = Modifier
@@ -561,19 +572,15 @@ private fun EqResponseCurveCanvas(
         fillPath.lineTo(xs[0], h)
         fillPath.close()
 
-        val activeColor = if (enabled) accentColor else gridColor
         drawPath(
             path = fillPath,
-            brush = Brush.verticalGradient(
-                colors = listOf(activeColor.copy(alpha = 0.28f), Color.Transparent)
-            )
+            brush = fillBrush
         )
         drawPath(
             path = strokePath,
             color = activeColor,
-            style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+            style = curveStroke
         )
-        val dotColor = if (enabled) secondaryColor else gridColor
         val dotRadius = 4.dp.toPx()
         for (idx in 0 until count) {
             drawCircle(color = dotColor, radius = dotRadius, center = Offset(xs[idx], ys[idx]))

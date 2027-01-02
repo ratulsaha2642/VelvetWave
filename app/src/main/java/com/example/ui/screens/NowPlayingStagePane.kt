@@ -444,11 +444,10 @@ internal fun StagePlaybackPane(
             )
 
             val speedSelected = playbackState.playbackSpeed != 1f || playbackState.isMuted || playbackState.volume < 0.99f
-            val speedLabel = if (playbackState.isMuted) {
-                "Muted"
-            } else {
+            val formattedSpeed = remember(playbackState.playbackSpeed) {
                 String.format(Locale.getDefault(), "%.2gx", playbackState.playbackSpeed)
             }
+            val speedLabel = if (playbackState.isMuted) "Muted" else formattedSpeed
             StageQuickControlPill(
                 icon = Icons.Filled.Speed,
                 label = speedLabel,

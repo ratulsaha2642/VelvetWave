@@ -244,6 +244,31 @@ private fun AlphabetFastScrollerContent(
             }
         }
 
+        val colorScheme = MaterialTheme.colorScheme
+        val labelSmall = MaterialTheme.typography.labelSmall
+        val railColor = remember(isScrubbing, colorScheme.surfaceContainerHighest, colorScheme.surfaceContainerLow) {
+            if (isScrubbing) colorScheme.surfaceContainerHighest.copy(alpha = 0.85f)
+            else colorScheme.surfaceContainerLow.copy(alpha = 0.55f)
+        }
+        val activeTextStyle = remember(labelSmall) {
+            labelSmall.copy(
+                fontSize = 10.sp,
+                fontWeight = FontWeight.ExtraBold,
+                lineHeight = 11.sp
+            )
+        }
+        val inactiveTextStyle = remember(labelSmall) {
+            labelSmall.copy(
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Medium,
+                lineHeight = 11.sp
+            )
+        }
+        val activeLetterColor = colorScheme.primary
+        val inactiveLetterColor = remember(colorScheme.onSurfaceVariant) {
+            colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+        }
+
         // Compact, responsive touch rail
         Box(
             contentAlignment = Alignment.Center,
@@ -253,10 +278,7 @@ private fun AlphabetFastScrollerContent(
                 .width(28.dp)
                 .padding(vertical = 8.dp)
                 .clip(CircleShape)
-                .background(
-                    if (isScrubbing) MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f)
-                    else MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.55f)
-                )
+                .background(railColor)
                 .onSizeChanged { trackHeightPx = it.height.toFloat().coerceAtLeast(1f) }
                 .pointerInput(sections, indexData) {
                     detectTapGestures { offset ->
@@ -303,16 +325,8 @@ private fun AlphabetFastScrollerContent(
                     val isActive = letter == highlightedSection
                     Text(
                         text = letter,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = if (isActive) 10.sp else 9.sp,
-                            fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.Medium,
-                            lineHeight = 11.sp
-                        ),
-                        color = if (isActive) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
-                        },
+                        style = if (isActive) activeTextStyle else inactiveTextStyle,
+                        color = if (isActive) activeLetterColor else inactiveLetterColor,
                         maxLines = 1
                     )
                 }

@@ -78,7 +78,9 @@ fun CollectionDetailSheet(
     onToggleFavorite: (TrackEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val totalMs = detail.tracks.sumOf { it.durationMs }
+    val durationLabel = remember(detail.tracks) {
+        formatDuration(detail.tracks.sumOf { it.durationMs })
+    }
     val spacing = LocalVelvetSpacing.current
     Column(
         modifier = modifier
@@ -90,7 +92,7 @@ fun CollectionDetailSheet(
     ) {
         VelvetBottomSheetHeader(
             title = detail.title,
-            subtitle = "${detail.subtitle} • ${detail.tracks.size} tracks • ${formatDuration(totalMs)}",
+            subtitle = "${detail.subtitle} • ${detail.tracks.size} tracks • $durationLabel",
             artworkKey = detail.artworkKey,
             onClose = onDismiss
         )

@@ -84,6 +84,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -254,16 +255,16 @@ fun NowPlayingSheet(
             else -> lerp(MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.primaryContainer, 0.62f)
         }
         val animDuration = motion.colorTransitionDurationMs()
-        val topBackdrop = if (animDuration == 0) {
-            backdropTarget
+        val topBackdropState = if (animDuration == 0) {
+            rememberUpdatedState(backdropTarget)
         } else {
             animateColorAsState(
                 targetValue = backdropTarget,
                 animationSpec = motion.fastTween(animDuration),
                 label = "stageBackdrop"
-            ).value
+            )
         }
-        val midBackdrop = lerp(topBackdrop, MaterialTheme.colorScheme.background, 0.52f)
+        val baseBackground = MaterialTheme.colorScheme.background
 
         var collapseDragY by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
         val animatedDragYState = if (lightweightMotion) {
@@ -296,14 +297,18 @@ fun NowPlayingSheet(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0.0f to topBackdrop,
-                            0.42f to midBackdrop,
-                            0.78f to MaterialTheme.colorScheme.background,
-                            1.0f to MaterialTheme.colorScheme.background
+                    .drawBehind {
+                        val top = topBackdropState.value
+                        val mid = lerp(top, baseBackground, 0.52f)
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                0.0f to top,
+                                0.42f to mid,
+                                0.78f to baseBackground,
+                                1.0f to baseBackground
+                            )
                         )
-                    )
+                    }
                     .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout))
                     .windowInsetsPadding(WindowInsets.navigationBars)
             ) {

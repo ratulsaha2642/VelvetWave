@@ -565,10 +565,16 @@ fun MiniPlayerBar(
     }
 
     // Harmonized M3 concentric shape radii: 20dp outer bar - 8dp padding = 12dp inner art & play button
-    val outerRadius = 20.dp
     val innerRadius = 12.dp
-    val capsuleShape = RoundedCornerShape(outerRadius)
-    val playShape = RoundedCornerShape(innerRadius)
+    val capsuleShape = remember { RoundedCornerShape(20.dp) }
+    val playShape = remember { RoundedCornerShape(innerRadius) }
+    val innerArtShape = playShape
+    val miniBorder = remember(accentTint) {
+        BorderStroke(
+            VelvetDimensions.hairline,
+            accentTint.copy(alpha = 0.36f)
+        )
+    }
 
     val artScaleState = if (lightweightMotion) {
         rememberUpdatedState(1.0f)
@@ -585,10 +591,7 @@ fun MiniPlayerBar(
         tonalElevation = 2.dp,
         shadowElevation = if (lightweightMotion) 0.dp else if (isHovered) 6.dp else 3.dp,
         color = surfaceContainer,
-        border = BorderStroke(
-            VelvetDimensions.hairline,
-            accentTint.copy(alpha = 0.36f)
-        ),
+        border = miniBorder,
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer {
@@ -653,7 +656,7 @@ fun MiniPlayerBar(
                             scaleX = s
                             scaleY = s
                         },
-                    shape = RoundedCornerShape(innerRadius),
+                    shape = innerArtShape,
                     targetSizePx = 160,
                     animateTransition = !motion.isReduced && !motion.isLowEndDevice
                 )
@@ -820,7 +823,8 @@ private fun MiniPlayerProgressBar(
         )
     }
 
-    val subtleTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f)
+    val onSurfaceColor = MaterialTheme.colorScheme.onSurface
+    val subtleTrackColor = remember(onSurfaceColor) { onSurfaceColor.copy(alpha = 0.24f) }
     val playedColor = accentTint
 
     Box(

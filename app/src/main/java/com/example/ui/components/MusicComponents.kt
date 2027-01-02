@@ -462,20 +462,14 @@ fun ArtistCard(
 }
 
 @Composable
-fun PlaybackControls(
+private fun PlayPauseMorphButton(
     isPlaying: Boolean,
-    shuffleEnabled: Boolean,
-    repeatMode: RepeatModeState,
-    onToggleShuffle: () -> Unit,
-    onSkipPrevious: () -> Unit,
-    onTogglePlayPause: () -> Unit,
-    onSkipNext: () -> Unit,
-    onCycleRepeat: () -> Unit,
-    modifier: Modifier = Modifier
+    onTogglePlayPause: () -> Unit
 ) {
     val motion = LocalVelvetMotion.current
+    val lightweightMotion = motion.isReduced || motion.isExtremeLowEnd
     val targetPlayCorner = if (isPlaying) 24.dp else 40.dp
-    val playCorner = if (motion.isReduced || motion.isExtremeLowEnd) {
+    val playCorner = if (lightweightMotion) {
         targetPlayCorner
     } else {
         animateDpAsState(
@@ -485,7 +479,7 @@ fun PlaybackControls(
         ).value
     }
     val playWidth = if (isPlaying) 80.dp else 76.dp
-    val animatedPlayWidth = if (motion.isReduced || motion.isExtremeLowEnd) {
+    val animatedPlayWidth = if (lightweightMotion) {
         playWidth
     } else {
         animateDpAsState(
@@ -504,7 +498,7 @@ fun PlaybackControls(
     } else {
         MaterialTheme.colorScheme.onPrimaryContainer
     }
-    val playBg = if (motion.isReduced || motion.isExtremeLowEnd || motion.disableAnimations) {
+    val playBg = if (lightweightMotion || motion.disableAnimations) {
         targetPlayBg
     } else {
         animateColorAsState(
@@ -513,7 +507,7 @@ fun PlaybackControls(
             label = "playBgMorph"
         ).value
     }
-    val playFg = if (motion.isReduced || motion.isExtremeLowEnd || motion.disableAnimations) {
+    val playFg = if (lightweightMotion || motion.disableAnimations) {
         targetPlayFg
     } else {
         animateColorAsState(
@@ -523,6 +517,50 @@ fun PlaybackControls(
         ).value
     }
 
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(width = animatedPlayWidth, height = 76.dp)
+            .clip(RoundedCornerShape(playCorner))
+            .background(playBg)
+            .clickable(role = Role.Button, onClick = onTogglePlayPause)
+            .testTag("np_play_pause_button")
+    ) {
+        if (motion.isReduced || motion.isLowEndDevice || motion.disableAnimations) {
+            Icon(
+                imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                contentDescription = if (isPlaying) "Pause" else "Play",
+                tint = playFg,
+                modifier = Modifier.size(36.dp)
+            )
+        } else {
+            AnimatedContent(
+                targetState = isPlaying,
+                label = "playPauseIconMorph"
+            ) { playing ->
+                Icon(
+                    imageVector = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = if (playing) "Pause" else "Play",
+                    tint = playFg,
+                    modifier = Modifier.size(36.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun PlaybackControls(
+    isPlaying: Boolean,
+    shuffleEnabled: Boolean,
+    repeatMode: RepeatModeState,
+    onToggleShuffle: () -> Unit,
+    onSkipPrevious: () -> Unit,
+    onTogglePlayPause: () -> Unit,
+    onSkipNext: () -> Unit,
+    onCycleRepeat: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -565,36 +603,10 @@ fun PlaybackControls(
             )
         }
 
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(width = animatedPlayWidth, height = 76.dp)
-                .clip(RoundedCornerShape(playCorner))
-                .background(playBg)
-                .clickable(role = Role.Button, onClick = onTogglePlayPause)
-                .testTag("np_play_pause_button")
-        ) {
-            if (motion.isReduced || motion.isLowEndDevice || motion.disableAnimations) {
-                Icon(
-                    imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                    contentDescription = if (isPlaying) "Pause" else "Play",
-                    tint = playFg,
-                    modifier = Modifier.size(36.dp)
-                )
-            } else {
-                AnimatedContent(
-                    targetState = isPlaying,
-                    label = "playPauseIconMorph"
-                ) { playing ->
-                    Icon(
-                        imageVector = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                        contentDescription = if (playing) "Pause" else "Play",
-                        tint = playFg,
-                        modifier = Modifier.size(36.dp)
-                    )
-                }
-            }
-        }
+        PlayPauseMorphButton(
+            isPlaying = isPlaying,
+            onTogglePlayPause = onTogglePlayPause
+        )
 
         IconButton(
             onClick = onSkipNext,

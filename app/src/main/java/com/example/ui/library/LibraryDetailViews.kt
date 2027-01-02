@@ -126,14 +126,15 @@ fun LibraryDetailSheetContent(
 
             val discGroups = remember(album.tracks) { LibraryGroupingEngine.groupAlbumByDisc(album.tracks) }
             val progress = remember(album.tracks) { LibraryGroupingEngine.computeAlbumProgress(album.tracks) }
-            val totalMs = album.tracks.sumOf { it.durationMs }
+            val totalMs = remember(album.tracks) { album.tracks.sumOf { it.durationMs } }
+            val durationLabel = remember(totalMs) { formatDuration(totalMs) }
             val yearLabel = if (album.releaseYear > 0) " • ${album.releaseYear}" else ""
 
             Column(modifier = contentModifier.testTag("album_detail_sheet")) {
                 DetailHeaderRow(
                     artworkKey = album.artworkKey,
                     title = album.name,
-                    subtitle = "${album.artist}$yearLabel • ${pluralStringResource(R.plurals.library_song_count, album.tracks.size, album.tracks.size)} • ${formatDuration(totalMs)}",
+                    subtitle = "${album.artist}$yearLabel • ${pluralStringResource(R.plurals.library_song_count, album.tracks.size, album.tracks.size)} • $durationLabel",
                     onDismiss = onDismiss
                 )
                 if (progress.playedTracks > 0) {
@@ -288,8 +289,9 @@ fun LibraryDetailSheetContent(
                 EmptyDetailFallback("Playlist removed", onDismiss, contentModifier)
                 return
             }
-            val playableTracks = playlist.entries.mapNotNull { it.track }
-            val totalMs = playableTracks.sumOf { it.durationMs }
+            val playableTracks = remember(playlist.entries) { playlist.entries.mapNotNull { it.track } }
+            val totalMs = remember(playableTracks) { playableTracks.sumOf { it.durationMs } }
+            val durationLabel = remember(totalMs) { formatDuration(totalMs) }
             var menuOpen by remember { mutableStateOf(false) }
 
             Column(modifier = contentModifier.testTag("playlist_detail_sheet")) {
@@ -300,7 +302,7 @@ fun LibraryDetailSheetContent(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(playlist.playlist.name, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
-                                "${pluralStringResource(R.plurals.library_song_count, playlist.entries.size, playlist.entries.size)} • ${formatDuration(totalMs)}",
+                                "${pluralStringResource(R.plurals.library_song_count, playlist.entries.size, playlist.entries.size)} • $durationLabel",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1
@@ -414,9 +416,12 @@ fun LibraryDetailSheetContent(
                 EmptyDetailFallback("Genre unavailable", onDismiss, contentModifier)
                 return
             }
+            val genreDurationLabel = remember(genre.tracks) {
+                formatDuration(genre.tracks.sumOf { it.durationMs })
+            }
             SimpleTrackCollectionDetail(
                 title = genre.name,
-                subtitle = "${pluralStringResource(R.plurals.library_song_count, genre.tracks.size, genre.tracks.size)} • ${formatDuration(genre.tracks.sumOf { it.durationMs })}",
+                subtitle = "${pluralStringResource(R.plurals.library_song_count, genre.tracks.size, genre.tracks.size)} • $genreDurationLabel",
                 artworkKey = genre.artworkKey,
                 tracks = genre.tracks,
                 playbackState = playbackState,

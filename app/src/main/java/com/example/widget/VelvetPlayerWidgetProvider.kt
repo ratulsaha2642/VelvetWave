@@ -233,6 +233,9 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
         private var cachedArtKey: String? = null
 
         @Volatile
+        private var cachedFailedArtKey: String? = null
+
+        @Volatile
         private var cachedArtBitmap: Bitmap? = null
 
         @Volatile
@@ -288,6 +291,7 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
         fun clearMemoryCaches() {
             synchronized(artCacheLock) {
                 cachedArtKey = null
+                cachedFailedArtKey = null
                 cachedArtBitmap = null
                 cachedFallbackArtBitmap = null
                 cachedPaletteKey = null
@@ -1226,6 +1230,7 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
         internal fun loadRoundedArtwork(context: Context, artworkKey: String): Bitmap? {
             if (artworkKey.isBlank()) return null
             synchronized(artCacheLock) {
+                if (cachedFailedArtKey == artworkKey) return null
                 val existing = cachedArtBitmap
                 if (cachedArtKey == artworkKey && existing != null && !existing.isRecycled) {
                     return existing
@@ -1257,7 +1262,10 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
                 null
             } catch (_: Exception) {
                 null
-            } ?: return null
+            } ?: run {
+                synchronized(artCacheLock) { cachedFailedArtKey = artworkKey }
+                return null
+            }
 
             val rounded = cropAndRoundBitmap(decoded, maxSide, cornerRadius)
             if (decoded !== rounded && !decoded.isRecycled) {
@@ -1265,11 +1273,13 @@ class VelvetPlayerWidgetProvider : AppWidgetProvider() {
             }
             if (rounded != null && !rounded.isRecycled) {
                 synchronized(artCacheLock) {
+                    cachedFailedArtKey = null
                     cachedArtKey = artworkKey
                     cachedArtBitmap = rounded
                 }
                 return rounded
             }
+            synchronized(artCacheLock) { cachedFailedArtKey = artworkKey }
             return null
         }
 

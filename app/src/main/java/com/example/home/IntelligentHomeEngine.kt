@@ -45,15 +45,27 @@ object IntelligentHomeEngine {
             )
         }
 
-        val playableTracks = tracks.filterNot { it.id in unavailableTrackIds }
         val playEvents = if (settings.statsTrackingEnabled) {
             events.filter { it.eventType == "PLAY" || it.eventType == "COMPLETE" }
         } else {
             emptyList()
         }
-        val tracksWithPlays = tracks.filter { it.playCount > 0 }
-        val distinctPlayedIds = (tracksWithPlays.map { it.id } + playEvents.map { it.trackId }).toSet()
-        val totalPlayCount = maxOf(tracks.sumOf { it.playCount }, playEvents.size)
+        val playableTracks = ArrayList<TrackEntity>(tracks.size)
+        val distinctPlayedIds = HashSet<String>(minOf(tracks.size, 64))
+        var tracksPlaySum = 0
+        for (track in tracks) {
+            if (track.id !in unavailableTrackIds) {
+                playableTracks.add(track)
+            }
+            if (track.playCount > 0) {
+                distinctPlayedIds.add(track.id)
+                tracksPlaySum += track.playCount
+            }
+        }
+        for (event in playEvents) {
+            distinctPlayedIds.add(event.trackId)
+        }
+        val totalPlayCount = maxOf(tracksPlaySum, playEvents.size)
 
         val stage = determineStage(
             trackCount = tracks.size,

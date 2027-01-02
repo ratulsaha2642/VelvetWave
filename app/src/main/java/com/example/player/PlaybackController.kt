@@ -1553,11 +1553,11 @@ class PlaybackController(
                     }
                     val persistIntervalMs = if (performanceProfile.isLowEnd) 20_000L else 10_000L
                     if (lastPositionPersistWallMs == 0L || nowWall - lastPositionPersistWallMs >= persistIntervalMs) {
-                        persistCurrentPosition(nowWall)
+                        persistCurrentPosition(nowWall, pos)
                     }
                     val deltaMs = if (lastTickWallMs > 0L) (nowWall - lastTickWallMs).coerceIn(0L, 4_000L) else 0L
                     lastTickWallMs = nowWall
-                    val current = _state.value.currentTrack
+                    val current = curState.currentTrack
                     if (current != null) {
                         if (activePlayTrackId != current.id) {
                             activePlayTrackId = current.id
@@ -1581,6 +1581,7 @@ class PlaybackController(
                 val intervalMs = when {
                     !uiVisible && VelvetPlayerWidgetProvider.mightHaveWidgets() ->
                         if (ecoModeEnabled || performanceProfile.isExtremeLow) 2_000L else 1_000L
+                    !uiVisible && _state.value.abLoopStartMs == null -> 2_000L
                     ecoModeEnabled -> performanceProfile.ecoPositionTickerIntervalMs
                     else -> performanceProfile.positionTickerIntervalMs
                 }
@@ -1589,13 +1590,15 @@ class PlaybackController(
         }
     }
 
-    private fun persistCurrentPosition(nowWallMs: Long = System.currentTimeMillis()) {
+    private fun persistCurrentPosition(
+        nowWallMs: Long = System.currentTimeMillis(),
+        livePosMs: Long = _progress.value.positionMs
+    ) {
         if (!rememberPlaybackPosition) return
         val track = _state.value.currentTrack ?: return
-        val pos = _progress.value.positionMs
         lastPositionPersistWallMs = nowWallMs
         scope.launch {
-            preferences.saveLastPlayback(track.id, pos)
+            preferences.saveLastPlayback(track.id, livePosMs)
         }
     }
 

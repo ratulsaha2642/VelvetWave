@@ -107,7 +107,8 @@ fun AppUpdateSection(
                         context = context.applicationContext,
                         manifestUrl = AppUpdateChecker.MANIFEST_URL,
                         currentVersionName = BuildConfig.VERSION_NAME,
-                        currentVersionCode = AppUpdateChecker.getInstalledVersionCode(context.applicationContext)
+                        currentVersionCode = AppUpdateChecker.getInstalledVersionCode(context.applicationContext),
+                        forceRefresh = true
                     )
                     lastResult = result
                     isChecking = false

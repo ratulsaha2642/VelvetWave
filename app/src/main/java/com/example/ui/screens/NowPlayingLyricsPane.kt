@@ -788,20 +788,17 @@ private fun LyricLineItem(
         line.words.isNotEmpty()
     ) {
         remember(line.words, activeWordIndex, primaryColor, inactiveWordColor) {
+            val activeSpan = SpanStyle(
+                color = primaryColor,
+                fontWeight = FontWeight.ExtraBold
+            )
+            val inactiveSpan = SpanStyle(
+                color = inactiveWordColor,
+                fontWeight = FontWeight.SemiBold
+            )
             buildAnnotatedString {
                 line.words.forEachIndexed { wIdx, word ->
-                    val style = if (wIdx <= activeWordIndex) {
-                        SpanStyle(
-                            color = primaryColor,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    } else {
-                        SpanStyle(
-                            color = inactiveWordColor,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                    pushStyle(style)
+                    pushStyle(if (wIdx <= activeWordIndex) activeSpan else inactiveSpan)
                     append(word.text)
                     pop()
                 }
