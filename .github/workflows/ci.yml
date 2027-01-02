@@ -179,7 +179,7 @@ jobs:
           "${SDK_CMD[@]}" "build-tools;36.0.0"
 
       - name: Set up Gradle & build cache
-        uses: gradle/actions/setup-gradle@017a9effdb900e5b5b2fddfb590a105619dca3c3 # v4.4.2
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
         with:
           cache-read-only: ${{ github.event_name == 'pull_request' }}
           dependency-graph: disabled
@@ -284,7 +284,7 @@ jobs:
           "${SDK_CMD[@]}" "build-tools;36.0.0"
 
       - name: Set up Gradle & build cache
-        uses: gradle/actions/setup-gradle@017a9effdb900e5b5b2fddfb590a105619dca3c3 # v4.4.2
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
         with:
           cache-read-only: ${{ github.event_name == 'pull_request' }}
           dependency-graph: disabled
@@ -389,7 +389,7 @@ jobs:
           "${SDK_CMD[@]}" "build-tools;36.0.0"
 
       - name: Set up Gradle & build cache
-        uses: gradle/actions/setup-gradle@017a9effdb900e5b5b2fddfb590a105619dca3c3 # v4.4.2
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
         with:
           cache-read-only: ${{ github.event_name == 'pull_request' }}
           dependency-graph: disabled
