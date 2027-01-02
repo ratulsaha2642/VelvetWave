@@ -17,6 +17,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -169,13 +170,11 @@ internal fun StagePlaybackPane(
         }
     }
 
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Top,
-        modifier = modifier
-            .widthIn(max = 460.dp)
-            .padding(top = 2.dp, bottom = bottomPadding)
+    BoxWithConstraints(
+        contentAlignment = Alignment.TopCenter,
+        modifier = modifier.widthIn(max = 460.dp)
     ) {
+        val isCompactHeight = maxHeight < 460.dp
         val swipeModifier = if (swipeTrackNavigation) {
             Modifier.pointerInput(track.id) {
                 detectHorizontalDragGestures(
@@ -196,232 +195,290 @@ internal fun StagePlaybackPane(
             Modifier
         }
 
-        // All extra vertical space frames the artwork gracefully instead of spreading bottom controls apart
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(vertical = 4.dp)
-        ) {
-            Surface(
-                shape = heroShape,
-                tonalElevation = 0.dp,
-                shadowElevation = if (lightweightMotion) 0.dp else 10.dp,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier
-                    .fillMaxWidth(0.88f)
-                    .aspectRatio(1f, matchHeightConstraintsFirst = true)
-                    .graphicsLayer {
-                        val offset = animatedArtOffsetState.value
-                        val s = artScaleState.value
-                        translationX = offset
-                        scaleX = s
-                        scaleY = s
-                        rotationZ = if (lightweightMotion) 0f else offset * 0.02f
-                    }
-                    .clip(heroShape)
-                    .combinedClickable(
-                        onClick = onOpenFullscreenArtwork,
-                        onDoubleClick = if (doubleTapPlayPause) onTogglePlayPause else null
-                    )
-                    .then(swipeModifier)
+        val metadataAndActions: @Composable (Modifier) -> Unit = { rowMod ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = rowMod.fillMaxWidth()
             ) {
-                AlbumArtwork(
-                    artworkKey = track.artworkKey,
-                    contentDescription = "${track.title} album art",
-                    modifier = Modifier.fillMaxSize(),
-                    shape = heroShape,
-                    targetSizePx = 640,
-                    animateTransition = !motion.isReduced && !motion.isLowEndDevice
-                )
-            }
-        }
-
-        if (visualizerEnabled && !ecoMode && !motion.isLowEndDevice) {
-            Spacer(Modifier.height(6.dp))
-            StageSpectrumLeaf(
-                isPlaying = playbackState.isPlaying,
-                bpm = track.bpm,
-                progressFlow = progressFlow,
-                fallbackPositionMs = playbackState.positionMs,
-                accentColor = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .fillMaxWidth(0.72f)
-                    .height(16.dp)
-            )
-            Spacer(Modifier.height(10.dp))
-        } else {
-            Spacer(Modifier.height(8.dp))
-        }
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                if (lightweightMotion) {
-                    Text(
-                        text = track.title,
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = if (track.album.isNotBlank()) "${track.artist} • ${track.album}" else track.artist,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                } else {
-                    AnimatedContent(
-                        targetState = Triple(track.id, track.title, if (track.album.isNotBlank()) "${track.artist} • ${track.album}" else track.artist),
-                        transitionSpec = {
-                            (fadeIn(motion.fastTween(200)) + slideInVertically { it / 5 }) togetherWith
-                                (fadeOut(motion.fastTween(140)) + slideOutVertically { -it / 5 })
-                        },
-                        label = "stageTrackMeta"
-                    ) { (_, titleText, subtitleText) ->
-                        Column {
-                            Text(
-                                text = titleText,
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onBackground,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = subtitleText,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                Column(modifier = Modifier.weight(1f)) {
+                    val titleStyle = if (isCompactHeight) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium
+                    if (lightweightMotion) {
+                        Text(
+                            text = track.title,
+                            style = titleStyle,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = if (track.album.isNotBlank()) "${track.artist} • ${track.album}" else track.artist,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    } else {
+                        AnimatedContent(
+                            targetState = Triple(track.id, track.title, if (track.album.isNotBlank()) "${track.artist} • ${track.album}" else track.artist),
+                            transitionSpec = {
+                                (fadeIn(motion.fastTween(200)) + slideInVertically { it / 5 }) togetherWith
+                                    (fadeOut(motion.fastTween(140)) + slideOutVertically { -it / 5 })
+                            },
+                            label = "stageTrackMeta"
+                        ) { (_, titleText, subtitleText) ->
+                            Column {
+                                Text(
+                                    text = titleText,
+                                    style = titleStyle,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = subtitleText,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
-                }
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.86f),
-                        onClick = onShowSignalPath,
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .minimumInteractiveComponentSize()
-                            .testTag("signal_path_badge")
+                    Spacer(Modifier.height(if (isCompactHeight) 0.dp else 6.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(start = 6.dp, end = 12.dp, top = 5.dp, bottom = 5.dp)
-                        ) {
-                            FormatBadgePill(
-                                codec = signalPath?.codec ?: track.codec,
-                                sampleRateHz = signalPath?.sampleRateHz ?: track.sampleRateHz,
-                                bitDepth = signalPath?.bitDepth ?: track.bitDepth,
-                                bitrateKbps = signalPath?.bitrateKbps ?: track.bitrateKbps,
-                                compact = true,
-                                showTierSuffix = true,
-                                isLive = signalPath?.isLiveFormatDetected == true
-                            )
-                            Icon(
-                                imageVector = routeIcon,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Text(
-                                text = playbackState.outputDeviceLabel,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-
-                    if (ecoMode && showEcoBadgeInPlayer) {
                         Surface(
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.tertiaryContainer,
-                            modifier = Modifier.testTag("np_single_eco_badge")
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.86f),
+                            onClick = onShowSignalPath,
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .minimumInteractiveComponentSize()
+                                .testTag("signal_path_badge")
                         ) {
-                            Text(
-                                text = "Eco",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(start = 6.dp, end = 12.dp, top = 5.dp, bottom = 5.dp)
+                            ) {
+                                FormatBadgePill(
+                                    codec = signalPath?.codec ?: track.codec,
+                                    sampleRateHz = signalPath?.sampleRateHz ?: track.sampleRateHz,
+                                    bitDepth = signalPath?.bitDepth ?: track.bitDepth,
+                                    bitrateKbps = signalPath?.bitrateKbps ?: track.bitrateKbps,
+                                    compact = true,
+                                    showTierSuffix = true,
+                                    isLive = signalPath?.isLiveFormatDetected == true
+                                )
+                                Icon(
+                                    imageVector = routeIcon,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = playbackState.outputDeviceLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        if (ecoMode && showEcoBadgeInPlayer) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.tertiaryContainer,
+                                modifier = Modifier.testTag("np_single_eco_badge")
+                            ) {
+                                Text(
+                                    text = "Eco",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
                         }
                     }
                 }
-            }
 
-            IconButton(
-                onClick = onOpenLyricCardStudio,
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("np_share_card_button")
-            ) {
-                Icon(
-                    Icons.Filled.Share,
-                    contentDescription = "Share Lyric Card",
-                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
-                    modifier = Modifier.size(21.dp)
-                )
-            }
-
-            IconButton(
-                onClick = {
-                    onHapticTick()
-                    onToggleFavorite()
-                },
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("np_favorite_button")
-            ) {
-                val targetFavTint = if (track.isFavorite) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f)
+                if (!isCompactHeight) {
+                    IconButton(
+                        onClick = onOpenLyricCardStudio,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("np_share_card_button")
+                    ) {
+                        Icon(
+                            Icons.Filled.Share,
+                            contentDescription = "Share Lyric Card",
+                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
                 }
-                val favTint = if (lightweightMotion) targetFavTint else animateColorAsState(targetFavTint, label = "npFavTint").value
-                Icon(
-                    imageVector = if (track.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                    contentDescription = "Favorite",
-                    tint = favTint,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
 
-            IconButton(
-                onClick = onOpenTrackMenu,
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("np_track_menu_button")
-            ) {
-                Icon(
-                    Icons.Filled.MoreVert,
-                    contentDescription = "Track menu and rating",
-                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
-                    modifier = Modifier.size(22.dp)
-                )
+                IconButton(
+                    onClick = {
+                        onHapticTick()
+                        onToggleFavorite()
+                    },
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("np_favorite_button")
+                ) {
+                    val targetFavTint = if (track.isFavorite) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f)
+                    }
+                    val favTint = if (lightweightMotion) targetFavTint else animateColorAsState(targetFavTint, label = "npFavTint").value
+                    Icon(
+                        imageVector = if (track.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        contentDescription = "Favorite",
+                        tint = favTint,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+
+                IconButton(
+                    onClick = onOpenTrackMenu,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("np_track_menu_button")
+                ) {
+                    Icon(
+                        Icons.Filled.MoreVert,
+                        contentDescription = "Track menu and rating",
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
             }
         }
 
-        Spacer(Modifier.height(10.dp))
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = if (isCompactHeight) Arrangement.SpaceBetween else Arrangement.Top,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = 2.dp, bottom = if (isCompactHeight) 4.dp else bottomPadding)
+        ) {
+            if (isCompactHeight) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .padding(vertical = 2.dp)
+                ) {
+                    Surface(
+                        shape = heroShape,
+                        tonalElevation = 0.dp,
+                        shadowElevation = if (lightweightMotion) 0.dp else 6.dp,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier
+                            .size(if (isCompactHeight) 72.dp else 84.dp)
+                            .graphicsLayer {
+                                val offset = animatedArtOffsetState.value
+                                val s = artScaleState.value
+                                translationX = offset
+                                scaleX = s
+                                scaleY = s
+                            }
+                            .clip(heroShape)
+                            .combinedClickable(
+                                onClick = onOpenFullscreenArtwork,
+                                onDoubleClick = if (doubleTapPlayPause) onTogglePlayPause else null
+                            )
+                            .then(swipeModifier)
+                    ) {
+                        AlbumArtwork(
+                            artworkKey = track.artworkKey,
+                            contentDescription = "${track.title} album art",
+                            modifier = Modifier.fillMaxSize(),
+                            shape = heroShape,
+                            targetSizePx = 280,
+                            animateTransition = !motion.isReduced && !motion.isLowEndDevice
+                        )
+                    }
+                    metadataAndActions(Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(4.dp))
+            } else {
+                // All extra vertical space frames the artwork gracefully instead of spreading bottom controls apart
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                ) {
+                    Surface(
+                        shape = heroShape,
+                        tonalElevation = 0.dp,
+                        shadowElevation = if (lightweightMotion) 0.dp else 10.dp,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier
+                            .fillMaxWidth(0.88f)
+                            .aspectRatio(1f, matchHeightConstraintsFirst = true)
+                            .graphicsLayer {
+                                val offset = animatedArtOffsetState.value
+                                val s = artScaleState.value
+                                translationX = offset
+                                scaleX = s
+                                scaleY = s
+                                rotationZ = if (lightweightMotion) 0f else offset * 0.02f
+                            }
+                            .clip(heroShape)
+                            .combinedClickable(
+                                onClick = onOpenFullscreenArtwork,
+                                onDoubleClick = if (doubleTapPlayPause) onTogglePlayPause else null
+                            )
+                            .then(swipeModifier)
+                    ) {
+                        AlbumArtwork(
+                            artworkKey = track.artworkKey,
+                            contentDescription = "${track.title} album art",
+                            modifier = Modifier.fillMaxSize(),
+                            shape = heroShape,
+                            targetSizePx = 640,
+                            animateTransition = !motion.isReduced && !motion.isLowEndDevice
+                        )
+                    }
+                }
+
+                if (visualizerEnabled && !ecoMode && !motion.isLowEndDevice) {
+                    Spacer(Modifier.height(6.dp))
+                    StageSpectrumLeaf(
+                        isPlaying = playbackState.isPlaying,
+                        bpm = track.bpm,
+                        progressFlow = progressFlow,
+                        fallbackPositionMs = playbackState.positionMs,
+                        accentColor = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .fillMaxWidth(0.72f)
+                            .height(16.dp)
+                    )
+                    Spacer(Modifier.height(10.dp))
+                } else {
+                    Spacer(Modifier.height(8.dp))
+                }
+
+                metadataAndActions(Modifier)
+
+                Spacer(Modifier.height(10.dp))
+            }
 
         // Expressive 3-pill control strip: EQ, Speed, and Sleep
         Row(
@@ -468,29 +525,31 @@ internal fun StagePlaybackPane(
         }
 
         if (showPlaybackBar) {
-            Spacer(Modifier.height(4.dp))
+            if (!isCompactHeight) Spacer(Modifier.height(4.dp))
             SeekBarLeaf(
                 progressFlow = progressFlow,
                 fallbackPositionMs = playbackState.positionMs,
                 fallbackDurationMs = playbackState.durationMs,
                 onSeekTo = onSeekTo,
-                onHapticTick = onHapticTick
+                onHapticTick = onHapticTick,
+                inlineTimestamps = isCompactHeight
             )
-            Spacer(Modifier.height(2.dp))
+            if (!isCompactHeight) Spacer(Modifier.height(2.dp))
         } else {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(if (isCompactHeight) 4.dp else 12.dp))
         }
 
-        PlaybackControls(
-            isPlaying = playbackState.isPlaying,
-            shuffleEnabled = playbackState.shuffleEnabled,
-            repeatMode = playbackState.repeatMode,
-            onToggleShuffle = onToggleShuffle,
-            onSkipPrevious = onSkipPrevious,
-            onTogglePlayPause = onTogglePlayPause,
-            onSkipNext = onSkipNext,
-            onCycleRepeat = onCycleRepeat
-        )
+            PlaybackControls(
+                isPlaying = playbackState.isPlaying,
+                shuffleEnabled = playbackState.shuffleEnabled,
+                repeatMode = playbackState.repeatMode,
+                onToggleShuffle = onToggleShuffle,
+                onSkipPrevious = onSkipPrevious,
+                onTogglePlayPause = onTogglePlayPause,
+                onSkipNext = onSkipNext,
+                onCycleRepeat = onCycleRepeat
+            )
+        }
     }
 }
 
@@ -612,7 +671,8 @@ private fun SeekBarLeaf(
     fallbackPositionMs: Long,
     fallbackDurationMs: Long,
     onSeekTo: (Long, Boolean) -> Unit,
-    onHapticTick: () -> Unit
+    onHapticTick: () -> Unit,
+    inlineTimestamps: Boolean = false
 ) {
     val live = progressFlow?.collectAsStateWithLifecycle()?.value
     val sliderInteraction = remember { MutableInteractionSource() }
@@ -627,7 +687,7 @@ private fun SeekBarLeaf(
     val sliderColors = velvetSliderColors()
     val timestampColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f)
 
-    Column(modifier = Modifier.fillMaxWidth()) {
+    val sliderComposable: @Composable (Modifier) -> Unit = { sliderMod ->
         Slider(
             value = displayPosMs.toFloat().coerceIn(0f, duration.toFloat()),
             onValueChange = { newVal ->
@@ -667,32 +727,30 @@ private fun SeekBarLeaf(
                     modifier = Modifier.height(if (isThumbDragged || draggingPosition >= 0f) 14.dp else 12.dp)
                 )
             },
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("np_seek_slider")
+            modifier = sliderMod.testTag("np_seek_slider")
         )
+    }
 
+    if (inlineTimestamps) {
         Row(
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp)
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth()
         ) {
             Text(
                 text = formatDuration(displayPosMs),
                 style = MaterialTheme.typography.labelMedium.withTabularNumerals(),
                 fontWeight = FontWeight.Medium,
-                color = timestampColor,
-                modifier = Modifier.padding(top = 2.dp)
+                color = timestampColor
             )
+            sliderComposable(Modifier.weight(1f))
             Box(
-                contentAlignment = Alignment.TopEnd,
+                contentAlignment = Alignment.CenterEnd,
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .clip(VelvetShapes.badge)
                     .clickable { showRemaining = !showRemaining }
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                    .padding(horizontal = 4.dp, vertical = 2.dp)
                     .testTag("np_duration_toggle")
             ) {
                 Text(
@@ -701,6 +759,42 @@ private fun SeekBarLeaf(
                     fontWeight = FontWeight.Medium,
                     color = timestampColor
                 )
+            }
+        }
+    } else {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            sliderComposable(Modifier.fillMaxWidth())
+
+            Row(
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp)
+            ) {
+                Text(
+                    text = formatDuration(displayPosMs),
+                    style = MaterialTheme.typography.labelMedium.withTabularNumerals(),
+                    fontWeight = FontWeight.Medium,
+                    color = timestampColor,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+                Box(
+                    contentAlignment = Alignment.TopEnd,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(VelvetShapes.badge)
+                        .clickable { showRemaining = !showRemaining }
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .testTag("np_duration_toggle")
+                ) {
+                    Text(
+                        text = if (showRemaining) "-${formatDuration(remainingMs)}" else formatDuration(duration),
+                        style = MaterialTheme.typography.labelMedium.withTabularNumerals(),
+                        fontWeight = FontWeight.Medium,
+                        color = timestampColor
+                    )
+                }
             }
         }
     }

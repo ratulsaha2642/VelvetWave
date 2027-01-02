@@ -265,6 +265,14 @@ fun NowPlayingSheet(
             )
         }
         val baseBackground = MaterialTheme.colorScheme.background
+        val backdropBrushCache = remember {
+            object {
+                var lastTop: Color = Color.Unspecified
+                var lastBase: Color = Color.Unspecified
+                var lastHeight: Float = -1f
+                var brush: Brush? = null
+            }
+        }
 
         var collapseDragY by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
         val animatedDragYState = if (lightweightMotion) {
@@ -299,21 +307,39 @@ fun NowPlayingSheet(
                     .fillMaxSize()
                     .drawBehind {
                         val top = topBackdropState.value
-                        val mid = lerp(top, baseBackground, 0.52f)
-                        drawRect(
-                            brush = Brush.verticalGradient(
+                        val h = size.height
+                        val cached = backdropBrushCache.brush
+                        val brush = if (
+                            cached != null &&
+                            backdropBrushCache.lastTop == top &&
+                            backdropBrushCache.lastBase == baseBackground &&
+                            backdropBrushCache.lastHeight == h
+                        ) {
+                            cached
+                        } else {
+                            val mid = lerp(top, baseBackground, 0.52f)
+                            Brush.verticalGradient(
                                 0.0f to top,
                                 0.42f to mid,
                                 0.78f to baseBackground,
-                                1.0f to baseBackground
-                            )
-                        )
+                                1.0f to baseBackground,
+                                startY = 0f,
+                                endY = h.coerceAtLeast(1f)
+                            ).also {
+                                backdropBrushCache.lastTop = top
+                                backdropBrushCache.lastBase = baseBackground
+                                backdropBrushCache.lastHeight = h
+                                backdropBrushCache.brush = it
+                            }
+                        }
+                        drawRect(brush = brush)
                     }
                     .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout))
                     .windowInsetsPadding(WindowInsets.navigationBars)
             ) {
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     val isWide = maxWidth >= 720.dp
+                    val isCompactHeight = maxHeight < 520.dp
 
                     Column(
                         modifier = Modifier
@@ -344,7 +370,7 @@ fun NowPlayingSheet(
                             if (!isWide) {
                                 Box(
                                     modifier = Modifier
-                                        .padding(top = 8.dp, bottom = 2.dp)
+                                        .padding(top = if (isCompactHeight) 4.dp else 8.dp, bottom = 2.dp)
                                         .width(36.dp)
                                         .height(4.dp)
                                         .clip(CircleShape)
@@ -356,7 +382,7 @@ fun NowPlayingSheet(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 6.dp)
+                                    .padding(vertical = if (isCompactHeight) 2.dp else 6.dp)
                             ) {
                                 IconButton(
                                     onClick = onDismiss,
@@ -407,11 +433,11 @@ fun NowPlayingSheet(
 
                     if (isWide && !showFullscreenLyrics) {
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(28.dp),
+                            horizontalArrangement = Arrangement.spacedBy(if (isCompactHeight) 20.dp else 28.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
-                                .padding(top = 4.dp, bottom = 16.dp)
+                                .padding(top = if (isCompactHeight) 0.dp else 4.dp, bottom = if (isCompactHeight) 6.dp else 16.dp)
                                 .testTag("np_stage_split_pane")
                         ) {
                             StagePlaybackPane(

@@ -469,17 +469,24 @@ fun LibraryCategoryRail(
             .fillMaxHeight()
             .testTag("library_category_rail")
     ) {
-        Spacer(Modifier.height(12.dp))
-        LibraryFilterTab.entries.forEach { tab ->
-            val icon = categoryIcon(tab)
-            NavigationRailItem(
-                selected = activeTab == tab,
-                onClick = { onSelectTab(tab) },
-                colors = velvetNavigationRailItemColors(),
-                icon = { Icon(icon, contentDescription = tab.label) },
-                label = { Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                modifier = Modifier.testTag("library_tab_${tab.name.lowercase()}")
-            )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .fillMaxHeight()
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = 8.dp)
+        ) {
+            LibraryFilterTab.entries.forEach { tab ->
+                val icon = categoryIcon(tab)
+                NavigationRailItem(
+                    selected = activeTab == tab,
+                    onClick = { onSelectTab(tab) },
+                    colors = velvetNavigationRailItemColors(),
+                    icon = { Icon(icon, contentDescription = tab.label) },
+                    label = { Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    modifier = Modifier.testTag("library_tab_${tab.name.lowercase()}")
+                )
+            }
         }
     }
 }

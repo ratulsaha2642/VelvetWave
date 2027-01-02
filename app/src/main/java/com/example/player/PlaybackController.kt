@@ -142,6 +142,8 @@ class PlaybackController(
     private var appliedPitch: Float = Float.NaN
     private var appliedVolume: Float = Float.NaN
     private var uiVisible: Boolean = true
+    @Volatile
+    private var isNowPlayingExpanded: Boolean = false
     private var lastRecordedPlayId: String? = null
     private var activePlayTrackId: String? = null
     private var activePlayAccumulatedMs: Long = 0L
@@ -459,6 +461,10 @@ class PlaybackController(
             },
             ContextCompat.getMainExecutor(context)
         )
+    }
+
+    fun setNowPlayingExpanded(expanded: Boolean) {
+        isNowPlayingExpanded = expanded
     }
 
     fun setUiVisibility(visible: Boolean) {
@@ -1583,6 +1589,8 @@ class PlaybackController(
                         if (ecoModeEnabled || performanceProfile.isExtremeLow) 2_000L else 1_000L
                     !uiVisible && _state.value.abLoopStartMs == null -> 2_000L
                     ecoModeEnabled -> performanceProfile.ecoPositionTickerIntervalMs
+                    !isNowPlayingExpanded && _state.value.abLoopStartMs == null ->
+                        maxOf(performanceProfile.positionTickerIntervalMs, 400L)
                     else -> performanceProfile.positionTickerIntervalMs
                 }
                 delay(intervalMs)

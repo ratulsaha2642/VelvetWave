@@ -19,17 +19,11 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
@@ -43,12 +37,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -58,6 +54,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.GraphicEq
@@ -99,7 +97,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -254,7 +251,6 @@ internal fun VelvetWaveRoot(
     val tracksLoaded by vm.tracksLoaded.collectAsStateWithLifecycle()
     val startupQueueRestored by vm.startupQueueRestored.collectAsStateWithLifecycle()
     val albumPalette by vm.albumPalette.collectAsStateWithLifecycle()
-    val tracks by vm.sortedTracks.collectAsStateWithLifecycle()
     val playbackState by vm.playbackState.collectAsStateWithLifecycle()
     val lyricCardDraft by vm.lyricCardDraft.collectAsStateWithLifecycle()
     val editingTrackTags by vm.editingTrackTags.collectAsStateWithLifecycle()
@@ -461,17 +457,11 @@ internal fun VelvetWaveRoot(
 
             val motion = LocalVelvetMotion.current
             val nowPlayingExpanded = showNowPlaying && playbackState.currentTrack != null
-            val backdropDepthScale = if (motion.disableAnimations || motion.isExtremeLowEnd || motion.isReduced) {
-                1f
-            } else {
-                animateFloatAsState(
-                    targetValue = if (nowPlayingExpanded) 0.955f else 1f,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow
-                    ),
-                    label = "rootDepthScale"
-                ).value
+            DisposableEffect(nowPlayingExpanded) {
+                vm.setNowPlayingExpanded(nowPlayingExpanded)
+                onDispose {
+                    if (nowPlayingExpanded) vm.setNowPlayingExpanded(false)
+                }
             }
             VelvetWaveNavChromeScaffold(
                 navItems = navItems,
@@ -490,23 +480,21 @@ internal fun VelvetWaveRoot(
                 onSeekTo = { posMs -> vm.seekTo(posMs, true, view) },
                 onToggleQueuePane = { showSupportingQueuePane = !showSupportingQueuePane },
                 onJumpToQueueIndex = { idx -> vm.playQueue(playbackState.queue, idx, view) },
-                miniPlayerSwipeSkip = settings.miniPlayerSwipeSkip,
-                modifier = Modifier.graphicsLayer {
-                    scaleX = backdropDepthScale
-                    scaleY = backdropDepthScale
-                }
+                miniPlayerSwipeSkip = settings.miniPlayerSwipeSkip
             ) { widthBand, floatingBarPadding ->
-                val instantNav = motion.isReduced || motion.isLowEndDevice
+                val instantNav = motion.disableAnimations || motion.isExtremeLowEnd
+                val navFadeMs = if (motion.isReduced || motion.isLowEndDevice) 110 else 180
                 NavHost(
                     navController = navController,
                     startDestination = DiscoverRoute,
-                    enterTransition = { if (instantNav) EnterTransition.None else fadeIn(motion.fastTween(180)) },
-                    exitTransition = { if (instantNav) ExitTransition.None else fadeOut(motion.fastTween(140)) },
-                    popEnterTransition = { if (instantNav) EnterTransition.None else fadeIn(motion.fastTween(180)) },
-                    popExitTransition = { if (instantNav) ExitTransition.None else fadeOut(motion.fastTween(140)) },
+                    enterTransition = { if (instantNav) EnterTransition.None else fadeIn(tween(navFadeMs, easing = FastOutSlowInEasing)) },
+                    exitTransition = { if (instantNav) ExitTransition.None else fadeOut(tween((navFadeMs * 0.75f).toInt(), easing = FastOutLinearInEasing)) },
+                    popEnterTransition = { if (instantNav) EnterTransition.None else fadeIn(tween(navFadeMs, easing = FastOutSlowInEasing)) },
+                    popExitTransition = { if (instantNav) ExitTransition.None else fadeOut(tween((navFadeMs * 0.75f).toInt(), easing = FastOutLinearInEasing)) },
                     modifier = Modifier.fillMaxSize()
                 ) {
                     composable<DiscoverRoute> {
+                        val tracks by vm.sortedTracks.collectAsStateWithLifecycle()
                         val recentlyPlayed by vm.recentlyPlayedTracks.collectAsStateWithLifecycle()
                         val mixes by vm.personalizedMixes.collectAsStateWithLifecycle()
                         val homeState by vm.homeDashboardState.collectAsStateWithLifecycle()
@@ -590,6 +578,7 @@ internal fun VelvetWaveRoot(
                     }
 
                     composable<LibraryRoute> {
+                        val tracks by vm.sortedTracks.collectAsStateWithLifecycle()
                         val albums by vm.albums.collectAsStateWithLifecycle()
                         val artists by vm.artists.collectAsStateWithLifecycle()
                         val genres by vm.genres.collectAsStateWithLifecycle()
@@ -666,6 +655,7 @@ internal fun VelvetWaveRoot(
                     }
 
                     composable<SettingsRoute> {
+                        val tracks by vm.sortedTracks.collectAsStateWithLifecycle()
                         val folders by vm.folders.collectAsStateWithLifecycle()
                         val outputDevices by vm.outputDevices.collectAsStateWithLifecycle()
                         val eqState by vm.equalizerState.collectAsStateWithLifecycle()
@@ -755,37 +745,17 @@ internal fun VelvetWaveRoot(
                     motion.disableAnimations || motion.isExtremeLowEnd -> EnterTransition.None
                     motion.isReduced -> fadeIn(motion.fastTween(140))
                     else -> slideInVertically(
-                        animationSpec = spring(
-                            dampingRatio = 0.86f,
-                            stiffness = 380f
-                        ),
-                        initialOffsetY = { (it * 0.38f).toInt() }
-                    ) + scaleIn(
-                        animationSpec = spring(
-                            dampingRatio = 0.86f,
-                            stiffness = 380f
-                        ),
-                        initialScale = 0.88f,
-                        transformOrigin = TransformOrigin(0.5f, 1.0f)
-                    ) + fadeIn(tween(220, easing = FastOutSlowInEasing))
+                        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+                        initialOffsetY = { (it * 0.24f).toInt() }
+                    ) + fadeIn(tween(180, easing = FastOutSlowInEasing))
                 },
                 exit = when {
                     motion.disableAnimations || motion.isExtremeLowEnd -> ExitTransition.None
                     motion.isReduced -> fadeOut(motion.fastTween(110))
                     else -> slideOutVertically(
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = 440f
-                        ),
-                        targetOffsetY = { (it * 0.46f).toInt() }
-                    ) + scaleOut(
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = 440f
-                        ),
-                        targetScale = 0.88f,
-                        transformOrigin = TransformOrigin(0.5f, 1.0f)
-                    ) + fadeOut(tween(160, easing = FastOutLinearInEasing))
+                        animationSpec = tween(durationMillis = 190, easing = FastOutLinearInEasing),
+                        targetOffsetY = { (it * 0.28f).toInt() }
+                    ) + fadeOut(tween(150, easing = FastOutLinearInEasing))
                 }
             ) {
                 val eqState by vm.equalizerState.collectAsStateWithLifecycle()
@@ -1056,6 +1026,9 @@ internal fun VelvetWaveNavChromeScaffold(
                 HomeWidthBand.LARGE, HomeWidthBand.EXTRA_LARGE -> NavChromeMode.SIDEBAR
             }
         }
+        val isCompactHeight = maxHeight < 480.dp
+        val sidebarWidth = if (widthBand >= HomeWidthBand.EXTRA_LARGE) 228.dp else 196.dp
+        val queuePaneWidth = if (widthBand >= HomeWidthBand.EXTRA_LARGE) 300.dp else 264.dp
         val canShowQueuePane = widthBand >= HomeWidthBand.LARGE &&
             playbackState.queue.isNotEmpty() &&
             showSupportingQueuePane &&
@@ -1063,44 +1036,31 @@ internal fun VelvetWaveNavChromeScaffold(
 
         Scaffold(
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-            contentWindowInsets = WindowInsets.statusBars.union(WindowInsets.displayCutout),
+            contentWindowInsets = WindowInsets.statusBars,
             bottomBar = {
                 if (chromeMode == NavChromeMode.BOTTOM_BAR && !showNowPlaying) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                    ) {
                         AnimatedVisibility(
                             visible = playbackState.currentTrack != null && selectedRouteKey != "settings",
                             enter = when {
                                 motion.disableAnimations || motion.isExtremeLowEnd -> EnterTransition.None
                                 motion.isReduced -> fadeIn(motion.fastTween(120))
                                 else -> slideInVertically(
-                                    animationSpec = spring(
-                                        dampingRatio = 0.84f,
-                                        stiffness = 420f
-                                    ),
+                                    animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
                                     initialOffsetY = { it / 2 }
-                                ) + scaleIn(
-                                    animationSpec = spring(
-                                        dampingRatio = 0.84f,
-                                        stiffness = 420f
-                                    ),
-                                    initialScale = 0.92f
-                                ) + fadeIn(tween(200, easing = FastOutSlowInEasing))
+                                ) + fadeIn(tween(180, easing = FastOutSlowInEasing))
                             },
                             exit = when {
                                 motion.disableAnimations || motion.isExtremeLowEnd -> ExitTransition.None
                                 motion.isReduced -> fadeOut(motion.fastTween(90))
                                 else -> slideOutVertically(
-                                    animationSpec = spring(
-                                        dampingRatio = Spring.DampingRatioNoBouncy,
-                                        stiffness = 480f
-                                    ),
-                                    targetOffsetY = { it }
-                                ) + scaleOut(
-                                    animationSpec = spring(
-                                        dampingRatio = Spring.DampingRatioNoBouncy,
-                                        stiffness = 480f
-                                    ),
-                                    targetScale = 0.92f
+                                    animationSpec = tween(durationMillis = 150, easing = FastOutLinearInEasing),
+                                    targetOffsetY = { it / 2 }
                                 ) + fadeOut(tween(120, easing = FastOutLinearInEasing))
                             }
                         ) {
@@ -1110,7 +1070,9 @@ internal fun VelvetWaveNavChromeScaffold(
                                 onTogglePlayPause = onTogglePlayPause,
                                 onSkipNext = onSkipNext,
                                 onSkipPrevious = onSkipPrevious,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                                modifier = Modifier
+                                    .widthIn(max = 560.dp)
+                                    .padding(horizontal = 16.dp, vertical = if (isCompactHeight) 4.dp else 6.dp),
                                 progressFlow = progressFlow,
                                 swipeToSkipEnabled = miniPlayerSwipeSkip,
                                 onSeekTo = onSeekTo
@@ -1161,43 +1123,59 @@ internal fun VelvetWaveNavChromeScaffold(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                         modifier = Modifier
                             .fillMaxHeight()
-                            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.displayCutout))
+                            .windowInsetsPadding(
+                                WindowInsets.navigationBars.union(
+                                    WindowInsets.displayCutout.only(WindowInsetsSides.Start)
+                                )
+                            )
                             .testTag("primary_nav_rail")
                     ) {
-                        Spacer(Modifier.weight(1f))
-                        navItems.forEach { item ->
-                            val selected = selectedRouteKey == item.routeKey
-                            NavigationRailItem(
-                                selected = selected,
-                                onClick = { onSelectNavItem(item) },
-                                colors = velvetNavigationRailItemColors(),
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
-                                        contentDescription = stringResource(item.labelRes)
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = stringResource(item.labelRes),
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                },
-                                modifier = Modifier.testTag(item.tag)
-                            )
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = if (isCompactHeight) Arrangement.spacedBy(2.dp) else Arrangement.Center,
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .verticalScroll(rememberScrollState())
+                                .padding(vertical = if (isCompactHeight) 8.dp else 12.dp)
+                        ) {
+                            navItems.forEach { item ->
+                                val selected = selectedRouteKey == item.routeKey
+                                NavigationRailItem(
+                                    selected = selected,
+                                    onClick = { onSelectNavItem(item) },
+                                    colors = velvetNavigationRailItemColors(),
+                                    icon = {
+                                        Icon(
+                                            imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                                            contentDescription = stringResource(item.labelRes)
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = stringResource(item.labelRes),
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    modifier = Modifier.testTag(item.tag)
+                                )
+                            }
                         }
-                        Spacer(Modifier.weight(1f))
                     }
                 } else if (chromeMode == NavChromeMode.SIDEBAR && !showNowPlaying) {
                     Column(
                         modifier = Modifier
-                            .width(220.dp)
+                            .width(sidebarWidth)
                             .fillMaxHeight()
                             .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.displayCutout))
-                            .padding(horizontal = 12.dp, vertical = 16.dp)
+                            .windowInsetsPadding(
+                                WindowInsets.navigationBars.union(
+                                    WindowInsets.displayCutout.only(WindowInsetsSides.Start)
+                                )
+                            )
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 12.dp, vertical = if (isCompactHeight) 8.dp else 16.dp)
                             .testTag("primary_nav_sidebar")
                     ) {
                         Row(
@@ -1214,10 +1192,12 @@ internal fun VelvetWaveNavChromeScaffold(
                             Text(
                                 text = stringResource(R.string.app_name),
                                 style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(if (isCompactHeight) 4.dp else 12.dp))
                         navItems.forEach { item ->
                             val selected = selectedRouteKey == item.routeKey
                             NavigationDrawerItem(
@@ -1243,7 +1223,7 @@ internal fun VelvetWaveNavChromeScaffold(
                                     .testTag(item.tag)
                             )
                         }
-                        Spacer(Modifier.weight(1f))
+                        Spacer(Modifier.height(if (isCompactHeight) 8.dp else 24.dp))
                         if (widthBand >= HomeWidthBand.LARGE && playbackState.queue.isNotEmpty()) {
                             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                             NavigationDrawerItem(
@@ -1274,8 +1254,19 @@ internal fun VelvetWaveNavChromeScaffold(
                         !showNowPlaying &&
                         playbackState.currentTrack != null &&
                         selectedRouteKey != "settings"
-                    val floatingBarPadding = if (showFloatingMiniPlayer) 88.dp else 0.dp
-                    content(widthBand, floatingBarPadding)
+                    val floatingBarPadding = when {
+                        !showFloatingMiniPlayer -> 0.dp
+                        isCompactHeight -> 76.dp
+                        else -> 88.dp
+                    }
+                    val endCutoutInsets = if (canShowQueuePane) {
+                        Modifier
+                    } else {
+                        Modifier.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.End))
+                    }
+                    Box(modifier = Modifier.fillMaxSize().then(endCutoutInsets)) {
+                        content(widthBand, floatingBarPadding)
+                    }
 
                     androidx.compose.animation.AnimatedVisibility(
                         visible = showFloatingMiniPlayer,
@@ -1283,28 +1274,25 @@ internal fun VelvetWaveNavChromeScaffold(
                             motion.disableAnimations || motion.isExtremeLowEnd -> EnterTransition.None
                             motion.isReduced -> fadeIn(motion.fastTween(120))
                             else -> slideInVertically(
-                                animationSpec = spring(dampingRatio = 0.84f, stiffness = 420f),
+                                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
                                 initialOffsetY = { it / 2 }
-                            ) + scaleIn(
-                                animationSpec = spring(dampingRatio = 0.84f, stiffness = 420f),
-                                initialScale = 0.92f
-                            ) + fadeIn(tween(200, easing = FastOutSlowInEasing))
+                            ) + fadeIn(tween(180, easing = FastOutSlowInEasing))
                         },
                         exit = when {
                             motion.disableAnimations || motion.isExtremeLowEnd -> ExitTransition.None
                             motion.isReduced -> fadeOut(motion.fastTween(90))
                             else -> slideOutVertically(
-                                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 480f),
-                                targetOffsetY = { it }
-                            ) + scaleOut(
-                                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 480f),
-                                targetScale = 0.92f
+                                animationSpec = tween(durationMillis = 150, easing = FastOutLinearInEasing),
+                                targetOffsetY = { it / 2 }
                             ) + fadeOut(tween(120, easing = FastOutLinearInEasing))
                         },
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .widthIn(max = 560.dp)
-                            .padding(horizontal = 24.dp, vertical = 16.dp)
+                            .padding(
+                                horizontal = if (isCompactHeight) 16.dp else 24.dp,
+                                vertical = if (isCompactHeight) 8.dp else 16.dp
+                            )
                             .windowInsetsPadding(WindowInsets.navigationBars)
                     ) {
                         MiniPlayerBar(
@@ -1324,6 +1312,7 @@ internal fun VelvetWaveNavChromeScaffold(
                     VerticalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                     SupportingQueuePane(
                         playbackState = playbackState,
+                        paneWidth = queuePaneWidth,
                         onJumpToIndex = onJumpToQueueIndex,
                         onHide = onToggleQueuePane
                     )
@@ -1336,16 +1325,21 @@ internal fun VelvetWaveNavChromeScaffold(
 @Composable
 private fun SupportingQueuePane(
     playbackState: com.example.data.model.PlayerPlaybackState,
+    paneWidth: androidx.compose.ui.unit.Dp,
     onJumpToIndex: (Int) -> Unit,
     onHide: () -> Unit
 ) {
     val spacing = LocalVelvetSpacing.current
     Column(
         modifier = Modifier
-            .width(288.dp)
+            .width(paneWidth)
             .fillMaxHeight()
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.displayCutout))
+            .windowInsetsPadding(
+                WindowInsets.navigationBars.union(
+                    WindowInsets.displayCutout.only(WindowInsetsSides.End)
+                )
+            )
             .padding(spacing.md)
             .testTag("desktop_queue_pane")
     ) {

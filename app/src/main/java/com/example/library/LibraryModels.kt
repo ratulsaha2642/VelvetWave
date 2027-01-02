@@ -331,20 +331,35 @@ object LibraryGroupingEngine {
         ascending: Boolean = false,
         nowMs: Long = System.currentTimeMillis()
     ): List<TrackEntity> {
-        val recentCutoffMs = nowMs - (14L * 24L * 60L * 60L * 1000L)
-        val normalizedArtistFilter = filter.artistFilter?.takeIf { it.isNotBlank() }?.let(::normalizeArtistKey)
-        val filtered = tracks.filter { track ->
-            (!filter.favoritesOnly || track.isFavorite) &&
-                (!filter.recentlyAddedOnly || track.addedAt >= recentCutoffMs) &&
-                (!filter.losslessOnly || track.isLossless) &&
-                (!filter.offlineOnly || track.offlineReady) &&
-                (!filter.topRatedOnly || track.rating >= 4 || track.isFavorite) &&
-                (filter.qualityTierFilter == null || track.qualityTier == filter.qualityTierFilter) &&
-                (filter.codecFilter.isNullOrBlank() || track.codec.equals(filter.codecFilter, ignoreCase = true)) &&
-                (normalizedArtistFilter == null || normalizeArtistKey(track.artist) == normalizedArtistFilter) &&
-                (filter.albumFilter.isNullOrBlank() || track.album.equals(filter.albumFilter, ignoreCase = true)) &&
-                (filter.genreFilter.isNullOrBlank() || splitGenres(track.genre).any { it.equals(filter.genreFilter, ignoreCase = true) }) &&
-                (filter.folderFilter.isNullOrBlank() || track.folderPath.equals(filter.folderFilter, ignoreCase = true))
+        val hasFilters = filter.favoritesOnly ||
+            filter.recentlyAddedOnly ||
+            filter.losslessOnly ||
+            filter.offlineOnly ||
+            filter.topRatedOnly ||
+            filter.qualityTierFilter != null ||
+            !filter.codecFilter.isNullOrBlank() ||
+            !filter.artistFilter.isNullOrBlank() ||
+            !filter.albumFilter.isNullOrBlank() ||
+            !filter.genreFilter.isNullOrBlank() ||
+            !filter.folderFilter.isNullOrBlank()
+        val filtered = if (!hasFilters) {
+            tracks
+        } else {
+            val recentCutoffMs = nowMs - (14L * 24L * 60L * 60L * 1000L)
+            val normalizedArtistFilter = filter.artistFilter?.takeIf { it.isNotBlank() }?.let(::normalizeArtistKey)
+            tracks.filter { track ->
+                (!filter.favoritesOnly || track.isFavorite) &&
+                    (!filter.recentlyAddedOnly || track.addedAt >= recentCutoffMs) &&
+                    (!filter.losslessOnly || track.isLossless) &&
+                    (!filter.offlineOnly || track.offlineReady) &&
+                    (!filter.topRatedOnly || track.rating >= 4 || track.isFavorite) &&
+                    (filter.qualityTierFilter == null || track.qualityTier == filter.qualityTierFilter) &&
+                    (filter.codecFilter.isNullOrBlank() || track.codec.equals(filter.codecFilter, ignoreCase = true)) &&
+                    (normalizedArtistFilter == null || normalizeArtistKey(track.artist) == normalizedArtistFilter) &&
+                    (filter.albumFilter.isNullOrBlank() || track.album.equals(filter.albumFilter, ignoreCase = true)) &&
+                    (filter.genreFilter.isNullOrBlank() || splitGenres(track.genre).any { it.equals(filter.genreFilter, ignoreCase = true) }) &&
+                    (filter.folderFilter.isNullOrBlank() || track.folderPath.equals(filter.folderFilter, ignoreCase = true))
+            }
         }
         val comparator: Comparator<TrackEntity> = when (sortOption) {
             LibrarySortOption.ADDED_DESC -> compareBy<TrackEntity> { it.addedAt }

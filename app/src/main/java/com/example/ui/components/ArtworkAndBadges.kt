@@ -3,14 +3,13 @@ package com.example.ui.components
 import android.net.Uri
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -53,12 +52,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import kotlin.math.abs
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -500,8 +501,15 @@ fun MiniPlayerBar(
         interactionSource.collectIsHoveredAsState().value
     }
 
+    val currentOnExpand by rememberUpdatedState(onExpand)
+    val currentOnSkipNext by rememberUpdatedState(onSkipNext)
+    val currentOnSkipPrevious by rememberUpdatedState(onSkipPrevious)
+
     var dragOffsetX by remember { mutableFloatStateOf(0f) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(track.id) {
+        dragOffsetX = 0f
+    }
     val animatedOffsetXState = if (lightweightMotion) {
         rememberUpdatedState(dragOffsetX)
     } else {
@@ -522,19 +530,14 @@ fun MiniPlayerBar(
     }
 
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val accentTarget = if (albumPalette.vibrant != Color.Unspecified) {
-        lerp(MaterialTheme.colorScheme.primary, albumPalette.vibrant, 0.42f)
-    } else {
-        MaterialTheme.colorScheme.primary
-    }
-    val accentTint = if (lightweightMotion) {
-        accentTarget
-    } else {
-        animateColorAsState(
-            targetValue = accentTarget,
-            animationSpec = motion.fastTween(260),
-            label = "miniAccentTint"
-        ).value
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val primaryContainerColor = MaterialTheme.colorScheme.primaryContainer
+    val accentTint = remember(primaryColor, albumPalette.vibrant) {
+        if (albumPalette.vibrant != Color.Unspecified) {
+            lerp(primaryColor, albumPalette.vibrant, 0.42f)
+        } else {
+            primaryColor
+        }
     }
     val onAccentTint = remember(accentTint) {
         if (accentTint.luminance() > 0.42f) Color(0xFF16111F) else Color.White
@@ -545,23 +548,16 @@ fun MiniPlayerBar(
     } else {
         MaterialTheme.colorScheme.surfaceContainerHigh
     }
-    val surfaceTarget = if (albumPalette.deepBackdrop != Color.Unspecified) {
-        if (isDarkTheme) {
-            lerp(baseSurface, albumPalette.deepBackdrop, 0.34f)
+    val surfaceContainer = remember(baseSurface, albumPalette.deepBackdrop, isDarkTheme, primaryContainerColor) {
+        if (albumPalette.deepBackdrop != Color.Unspecified) {
+            if (isDarkTheme) {
+                lerp(baseSurface, albumPalette.deepBackdrop, 0.34f)
+            } else {
+                lerp(baseSurface, primaryContainerColor, 0.28f)
+            }
         } else {
-            lerp(baseSurface, MaterialTheme.colorScheme.primaryContainer, 0.28f)
+            baseSurface
         }
-    } else {
-        baseSurface
-    }
-    val surfaceContainer = if (lightweightMotion) {
-        surfaceTarget
-    } else {
-        animateColorAsState(
-            targetValue = surfaceTarget,
-            animationSpec = motion.fastTween(240),
-            label = "miniSurfaceTint"
-        ).value
     }
 
     // Harmonized M3 concentric shape radii: 20dp outer bar - 8dp padding = 12dp inner art & play button
@@ -595,8 +591,10 @@ fun MiniPlayerBar(
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer {
-                translationX = animatedOffsetXState.value
+                val dx = animatedOffsetXState.value
+                translationX = dx
                 translationY = animatedOffsetYState.value
+                alpha = (1f - (abs(dx) / 360f)).coerceIn(0.82f, 1f)
             }
             .then(if (motion.isLowEndDevice) Modifier else Modifier.hoverable(interactionSource = interactionSource))
             .draggable(
@@ -607,8 +605,8 @@ fun MiniPlayerBar(
                 },
                 onDragStopped = {
                     when {
-                        dragOffsetX < -90f -> onSkipNext()
-                        dragOffsetX > 90f -> onSkipPrevious()
+                        dragOffsetX < -90f -> currentOnSkipNext()
+                        dragOffsetX > 90f -> currentOnSkipPrevious()
                     }
                     dragOffsetX = 0f
                 }
@@ -622,7 +620,7 @@ fun MiniPlayerBar(
                 },
                 onDragStopped = { velocity ->
                     if (dragOffsetY < -40f || velocity < -600f) {
-                        onExpand()
+                        currentOnExpand()
                     }
                     dragOffsetY = 0f
                 }
@@ -632,7 +630,7 @@ fun MiniPlayerBar(
                 interactionSource = interactionSource,
                 indication = androidx.compose.material3.ripple(),
                 role = Role.Button,
-                onClick = onExpand
+                onClick = { currentOnExpand() }
             )
             .semantics {
                 contentDescription = "Now playing ${track.title} by ${track.artist}. Tap or swipe up to open player."
@@ -644,7 +642,7 @@ fun MiniPlayerBar(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 8.dp, end = 6.dp, top = 8.dp, bottom = 12.dp)
+                    .padding(start = 8.dp, end = 4.dp, top = 8.dp, bottom = 14.dp)
             ) {
                 AlbumArtwork(
                     artworkKey = track.artworkKey,
@@ -682,66 +680,65 @@ fun MiniPlayerBar(
                         )
                     } else {
                         AnimatedContent(
-                            targetState = track.title,
+                            targetState = Triple(track.id, track.title, track.artist),
+                            contentKey = { it.first },
                             transitionSpec = {
-                                (fadeIn(motion.fastTween(180)) + slideInVertically { it / 3 }) togetherWith
-                                    (fadeOut(motion.fastTween(120)) + slideOutVertically { -it / 3 })
+                                fadeIn(motion.fastTween(180)) togetherWith fadeOut(motion.fastTween(120))
                             },
-                            label = "miniTitle"
-                        ) { title ->
-                            Text(
-                                text = title,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        AnimatedContent(
-                            targetState = track.artist,
-                            transitionSpec = {
-                                (fadeIn(motion.fastTween(180)) + slideInVertically { it / 3 }) togetherWith
-                                    (fadeOut(motion.fastTween(120)) + slideOutVertically { -it / 3 })
-                            },
-                            label = "miniArtist"
-                        ) { artist ->
-                            Text(
-                                text = artist,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            label = "miniTrackMeta"
+                        ) { (_, title, artist) ->
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = artist,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.80f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
 
                 Spacer(Modifier.width(spacing.xs))
 
-                // M3 Expressive morphing Play/Pause hero pill
+                // M3 Expressive Play/Pause pill inside a full 48dp accessible hit target
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .size(44.dp)
-                        .clip(playShape)
-                        .background(accentTint)
+                        .size(48.dp)
+                        .clip(CircleShape)
                         .clickable(
                             role = Role.Button,
                             onClick = onTogglePlayPause
                         )
                         .testTag("mini_play_pause_button")
                 ) {
-                    Icon(
-                        imageVector = if (playbackState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                        contentDescription = if (playbackState.isPlaying) "Pause" else "Play",
-                        tint = onAccentTint,
-                        modifier = Modifier.size(24.dp)
-                    )
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(playShape)
+                            .background(accentTint)
+                    ) {
+                        Icon(
+                            imageVector = if (playbackState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                            contentDescription = if (playbackState.isPlaying) "Pause" else "Play",
+                            tint = onAccentTint,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
                 }
 
-                Spacer(Modifier.width(2.dp))
+                Spacer(Modifier.width(0.dp))
 
                 IconButton(
                     onClick = onSkipNext,
@@ -759,6 +756,7 @@ fun MiniPlayerBar(
             }
 
             MiniPlayerProgressBar(
+                trackId = track.id,
                 progressFlow = progressFlow,
                 fallbackPositionMs = playbackState.positionMs,
                 fallbackDurationMs = playbackState.durationMs,
@@ -773,6 +771,7 @@ fun MiniPlayerBar(
 
 @Composable
 private fun MiniPlayerProgressBar(
+    trackId: String,
     progressFlow: StateFlow<PlaybackProgress>?,
     fallbackPositionMs: Long,
     fallbackDurationMs: Long,
@@ -790,18 +789,25 @@ private fun MiniPlayerProgressBar(
         (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
     } else 0f
 
+    val currentOnSeekTo by rememberUpdatedState(onSeekTo)
     var isDragging by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(0f) }
 
-    val smoothedProgressState = animateFloatAsState(
-        targetValue = rawProgress,
-        animationSpec = if (lightweightMotion || !isPlaying || isDragging) {
-            tween(durationMillis = 0)
+    val progressAnim = remember { Animatable(rawProgress) }
+    var lastTrackId by remember { mutableStateOf(trackId) }
+    LaunchedEffect(trackId, rawProgress, isPlaying, isDragging, lightweightMotion) {
+        val trackChanged = lastTrackId != trackId
+        lastTrackId = trackId
+        val largeJump = abs(rawProgress - progressAnim.value) > 0.08f || rawProgress < progressAnim.value
+        if (isDragging || lightweightMotion || !isPlaying || trackChanged || largeJump) {
+            progressAnim.snapTo(rawProgress)
         } else {
-            tween(durationMillis = 480, easing = LinearEasing)
-        },
-        label = "miniSeekProgress"
-    )
+            progressAnim.animateTo(
+                targetValue = rawProgress,
+                animationSpec = tween(durationMillis = 480, easing = LinearEasing)
+            )
+        }
+    }
     val semanticsFraction = if (isDragging) dragFraction else rawProgress
 
     val trackHeightState = if (lightweightMotion) {
@@ -831,7 +837,7 @@ private fun MiniPlayerProgressBar(
         contentAlignment = Alignment.BottomCenter,
         modifier = modifier
             .fillMaxWidth()
-            .height(16.dp)
+            .height(22.dp)
             .semantics {
                 contentDescription = "Playback progress"
                 progressBarRangeInfo = ProgressBarRangeInfo(
@@ -841,19 +847,19 @@ private fun MiniPlayerProgressBar(
                 if (durationMs > 0L) {
                     setProgress { target ->
                         val clamped = target.coerceIn(0f, 1f)
-                        onSeekTo((clamped * durationMs).toLong())
+                        currentOnSeekTo((clamped * durationMs).toLong())
                         true
                     }
                 }
             }
-            .pointerInput(durationMs, onSeekTo) {
+            .pointerInput(durationMs, trackId) {
                 if (durationMs <= 0L) return@pointerInput
                 detectTapGestures { offset ->
                     val fraction = (offset.x / size.width.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
-                    onSeekTo((fraction * durationMs).toLong())
+                    currentOnSeekTo((fraction * durationMs).toLong())
                 }
             }
-            .pointerInput(durationMs, onSeekTo) {
+            .pointerInput(durationMs, trackId) {
                 if (durationMs <= 0L) return@pointerInput
                 detectHorizontalDragGestures(
                     onDragStart = { offset ->
@@ -865,7 +871,7 @@ private fun MiniPlayerProgressBar(
                         dragFraction = (change.position.x / size.width.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
                     },
                     onDragEnd = {
-                        onSeekTo((dragFraction * durationMs).toLong())
+                        currentOnSeekTo((dragFraction * durationMs).toLong())
                         isDragging = false
                     },
                     onDragCancel = {
@@ -882,7 +888,7 @@ private fun MiniPlayerProgressBar(
                 .height(10.dp)
         ) {
             if (size.width <= 0f || size.height <= 0f) return@Canvas
-            val displayFraction = if (isDragging) dragFraction else smoothedProgressState.value
+            val displayFraction = if (isDragging) dragFraction else progressAnim.value
             val barH = trackHeightState.value.toPx()
             val barTop = size.height - barH
             val barRadius = CornerRadius(barH / 2f, barH / 2f)

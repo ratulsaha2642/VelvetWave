@@ -134,6 +134,44 @@ class DeviceOptimizationTest {
         assertEquals(120, highEnd.maxInlineArtExtractsPerScan)
         assertEquals(0L, highEnd.deferStartupConnectMs)
         assertEquals(350L, highEnd.deferStartupScanMs)
+
+        // 2-core / 4-core devices with ample RAM and heap must not be falsely downgraded
+        val fourCore4Gb = DevicePerformanceManager.classify(
+            isLowRamDevice = false,
+            memoryClassMb = 256,
+            cpuCores = 4,
+            totalRamBytes = 4_294_967_296L // 4 GB
+        )
+        assertEquals(DevicePerformanceTier.BALANCED, fourCore4Gb.tier)
+        assertFalse(fourCore4Gb.isLowEnd)
+        assertFalse(fourCore4Gb.disableContinuousEffects)
+
+        val twoCore4Gb = DevicePerformanceManager.classify(
+            isLowRamDevice = false,
+            memoryClassMb = 256,
+            cpuCores = 2,
+            totalRamBytes = 4_294_967_296L // 4 GB
+        )
+        assertFalse(twoCore4Gb.isExtremeLow)
+    }
+
+    @Test
+    fun `preferences repository resets legacy eco mode until user explicitly opts in`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = PreferencesRepository(context)
+        // Simulate legacy persisted ecoHiFiMode = true without the opt-in migration marker via applyBackupSettings
+        prefs.applyBackupSettings(com.example.settings.UserSettings(ecoHiFiMode = true, showEcoBadgeInPlayer = true))
+        val migrated = prefs.settingsFlow.first()
+        assertFalse(migrated.ecoHiFiMode)
+        assertFalse(migrated.showEcoBadgeInPlayer)
+
+        // Once the user manually turns Eco Mode on, it must persist cleanly
+        prefs.setEcoHiFiMode(true)
+        assertTrue(prefs.settingsFlow.first().ecoHiFiMode)
+
+        // Restore clean default for subsequent tests sharing Application context
+        prefs.setEcoHiFiMode(false)
+        assertFalse(prefs.settingsFlow.first().ecoHiFiMode)
     }
 
     @Test

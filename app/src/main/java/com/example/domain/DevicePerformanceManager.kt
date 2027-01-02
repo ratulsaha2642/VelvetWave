@@ -95,11 +95,13 @@ object DevicePerformanceManager {
             isLowRamDevice ||
                 memoryClassMb <= 96 ||
                 (totalRamBytes in 1L..1_610_612_736L) || // <= 1.5 GB RAM
-                cpuCores <= 2 -> DevicePerformanceTier.EXTREME_LOW
+                (cpuCores <= 2 && (memoryClassMb <= 192 || totalRamBytes in 1L..2_684_354_560L)) ->
+                DevicePerformanceTier.EXTREME_LOW
 
             memoryClassMb <= 160 ||
                 (totalRamBytes in 1L..2_684_354_560L) || // <= 2.5 GB RAM
-                cpuCores <= 4 -> DevicePerformanceTier.LOW_END
+                (cpuCores <= 4 && (memoryClassMb <= 192 || totalRamBytes in 1L..3_221_225_472L)) ->
+                DevicePerformanceTier.LOW_END
 
             memoryClassMb <= 256 ||
                 (totalRamBytes in 1L..4_831_838_208L) || // <= 4.5 GB RAM

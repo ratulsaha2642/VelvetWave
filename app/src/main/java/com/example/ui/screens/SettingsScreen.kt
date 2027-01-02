@@ -345,8 +345,11 @@ fun SettingsScreen(
                         highlightedSettingId = highlightedSettingId,
                         onUpdate = { transform ->
                             val next = transform(settings)
-                            if (next.ecoHiFiMode != settings.ecoHiFiMode) onSetEcoHiFiMode(next.ecoHiFiMode)
-                            onUpdateSettings(transform)
+                            if (next.ecoHiFiMode != settings.ecoHiFiMode) {
+                                onSetEcoHiFiMode(next.ecoHiFiMode)
+                            } else {
+                                onUpdateSettings(transform)
+                            }
                         },
                         onOpenDiagnostics = { showAudioDiagnosticsDialog = true },
                         onRequestResetSection = { pendingResetSection = it }

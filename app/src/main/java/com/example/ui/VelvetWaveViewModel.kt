@@ -800,6 +800,10 @@ class VelvetWaveViewModel(application: Application) : AndroidViewModel(applicati
         return (existing + newlyDiscovered).distinct()
     }
 
+    fun setNowPlayingExpanded(expanded: Boolean) {
+        playback.setNowPlayingExpanded(expanded)
+    }
+
     fun onUiLifecycleChanged(visible: Boolean) {
         playback.setUiVisibility(visible)
         if (visible) {

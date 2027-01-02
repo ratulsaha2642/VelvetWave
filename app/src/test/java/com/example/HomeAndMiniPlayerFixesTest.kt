@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.data.local.LyricLineEntity
 import com.example.data.local.TrackEntity
 import com.example.data.model.AlbumSummary
 import com.example.data.model.PlayerPlaybackState
@@ -23,6 +24,7 @@ import com.example.ui.home.CollectionsPreviewSection
 import com.example.ui.home.MadeForYouSection
 import com.example.ui.home.RecentlyPlayedSection
 import com.example.ui.screens.DiscoverScreen
+import com.example.ui.screens.NowPlayingSheet
 import com.example.ui.theme.VelvetWaveTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -218,5 +220,77 @@ class HomeAndMiniPlayerFixesTest {
         }
 
         composeRule.onNodeWithTag("discover_hero_card").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp")
+    fun landscapePhone_usesCompactFloatingMiniPlayerPaddingAndDisplaysRail() {
+        val playback = PlayerPlaybackState(
+            currentTrack = sampleTrack(),
+            queue = listOf(sampleTrack()),
+            currentIndex = 0,
+            isPlaying = false
+        )
+        var observedPadding: Dp = (-1).dp
+
+        composeRule.setContent {
+            VelvetWaveTheme(themeMode = ThemeMode.LIGHT) {
+                VelvetWaveNavChromeScaffold(
+                    selectedRouteKey = "discover",
+                    playbackState = playback
+                ) { _, floatingPadding ->
+                    observedPadding = floatingPadding
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("primary_nav_rail").assertIsDisplayed()
+        composeRule.onNodeWithTag("mini_player_bar").assertIsDisplayed()
+        assertEquals(76.dp, observedPadding)
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp")
+    fun nowPlayingSheet_landscapeShortHeight_keepsQuickActionsAndPlayButtonVisible() {
+        val track = sampleTrack(id = "land_1", title = "Landscape Song")
+        val playback = PlayerPlaybackState(
+            currentTrack = track,
+            queue = listOf(track),
+            currentIndex = 0,
+            isPlaying = true,
+            durationMs = 200_000L,
+            positionMs = 45_000L
+        )
+
+        composeRule.setContent {
+            VelvetWaveTheme(themeMode = ThemeMode.DARK) {
+                NowPlayingSheet(
+                    playbackState = playback,
+                    lyrics = listOf(LyricLineEntity(trackId = track.id, timestampMs = 5_000L, text = "Line one")),
+                    signalPath = null,
+                    ecoMode = false,
+                    onDismiss = {},
+                    onTogglePlayPause = {},
+                    onSkipNext = {},
+                    onSkipPrevious = {},
+                    onSeekTo = { _, _ -> },
+                    onToggleShuffle = {},
+                    onCycleRepeat = {},
+                    onToggleFavorite = {},
+                    onPlayQueueItem = {},
+                    onOpenEqualizer = {},
+                    onOpenLyricCardStudio = { _, _ -> },
+                    onImportLrcUri = { _, _ -> },
+                    onHapticTick = {}
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("np_stage_split_pane").assertIsDisplayed()
+        composeRule.onNodeWithTag("signal_path_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("np_quick_actions_row").assertIsDisplayed()
+        composeRule.onNodeWithTag("np_play_pause_button").assertIsDisplayed()
     }
 }

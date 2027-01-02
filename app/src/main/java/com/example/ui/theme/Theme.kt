@@ -9,8 +9,6 @@ import android.content.res.Resources
 import android.os.Build
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -132,7 +130,6 @@ fun VelvetWaveTheme(
             isExtremeLowEnd = isExtremeLowEnd
         )
     }
-    val animDuration = motionState.colorTransitionDurationMs()
 
     val rawAccent = if (customAccentArgb != null) Color(customAccentArgb.toInt()) else albumPalette.dominant
     val darkSurfaceRef = if (highContrastAppearance) Color.Black else StudioDarkBackground
@@ -155,25 +152,9 @@ fun VelvetWaveTheme(
         }
     }
 
-    val useDynamicScheme = dynamicColorEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val animatedPrimary = if (animDuration == 0 || useDynamicScheme) {
-        safePrimaryTarget
-    } else {
-        animateColorAsState(
-            targetValue = safePrimaryTarget,
-            animationSpec = tween(durationMillis = animDuration),
-            label = "adaptivePrimary"
-        ).value
-    }
-    val animatedSecondary = if (animDuration == 0 || useDynamicScheme) {
-        safeSecondaryTarget
-    } else {
-        animateColorAsState(
-            targetValue = safeSecondaryTarget,
-            animationSpec = tween(durationMillis = animDuration),
-            label = "adaptiveSecondary"
-        ).value
-    }
+    // Update scheme colors directly so track switches recompose once instead of ~20 frames across the whole app tree.
+    val animatedPrimary = safePrimaryTarget
+    val animatedSecondary = safeSecondaryTarget
 
     val context = LocalContext.current
     val baseConfig = LocalConfiguration.current
@@ -469,7 +450,6 @@ fun VelvetWaveArtworkOverlayTheme(
 
     val useDarkTheme = baseScheme.background.luminance() < 0.5f
     val highContrast = LocalVelvetThemeBehavior.current.highContrast
-    val animDuration = LocalVelvetMotion.current.colorTransitionDurationMs()
     val minContrastRatio = if (highContrast) 6.5f else 4.5f
 
     val hasExtractedArtwork = albumPalette.dominant != AccentDefaultDark ||
@@ -517,24 +497,9 @@ fun VelvetWaveArtworkOverlayTheme(
         }
     }
 
-    val animatedPrimary = if (animDuration == 0) {
-        targetPrimary
-    } else {
-        animateColorAsState(
-            targetValue = targetPrimary,
-            animationSpec = tween(durationMillis = animDuration),
-            label = "npArtworkPrimary"
-        ).value
-    }
-    val animatedSecondary = if (animDuration == 0) {
-        targetSecondary
-    } else {
-        animateColorAsState(
-            targetValue = targetSecondary,
-            animationSpec = tween(durationMillis = animDuration),
-            label = "npArtworkSecondary"
-        ).value
-    }
+    // Backdrop gradient already animates smoothly in drawBehind; update overlay tokens directly to avoid recomposing the sheet per frame.
+    val animatedPrimary = targetPrimary
+    val animatedSecondary = targetSecondary
     val (primaryContainerColor, onPrimaryContainerColor) = remember(
         animatedPrimary,
         useDarkTheme,
@@ -559,15 +524,7 @@ fun VelvetWaveArtworkOverlayTheme(
             baseScheme.surfaceContainer
         }
     }
-    val tintedSurfaceContainer = if (animDuration == 0) {
-        targetSurfaceContainer
-    } else {
-        animateColorAsState(
-            targetValue = targetSurfaceContainer,
-            animationSpec = tween(durationMillis = animDuration),
-            label = "npSurfaceContainer"
-        ).value
-    }
+    val tintedSurfaceContainer = targetSurfaceContainer
 
     val overlayScheme = remember(
         baseScheme,

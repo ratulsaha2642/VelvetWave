@@ -79,7 +79,7 @@ class VelvetWaveApp : Application(), ImageLoaderFactory {
                     .build()
             }
             .allowRgb565(profile.preferRgb565)
-            .allowHardware(!profile.isLowEnd)
+            .allowHardware(android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O)
             .crossfade(!profile.disableArtworkCrossfade)
             .respectCacheHeaders(false)
             .build()

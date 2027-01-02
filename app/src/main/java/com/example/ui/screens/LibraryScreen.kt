@@ -63,6 +63,7 @@ import com.example.library.FolderSortOption
 import com.example.library.GenreSortOption
 import com.example.library.LibraryDetailTarget
 import com.example.library.LibraryGroupingEngine
+import com.example.library.LibrarySearchResults
 import com.example.library.LibraryWidthBand
 import com.example.library.PlaylistSortOption
 import com.example.library.SongFilterState
@@ -273,15 +274,19 @@ fun LibraryScreen(
         LibraryGroupingEngine.sortPlaylists(playlists, playlistSort, userSettings.playlistSortAscending).distinctBy { it.playlist.id }
     }
     val unifiedSearchResults = remember(debouncedQuery, tracks, albums, artists, sortedPlaylists, smartPlaylists, genres) {
-        LibraryGroupingEngine.searchUnified(
-            query = debouncedQuery,
-            tracks = tracks,
-            albums = albums,
-            artists = artists,
-            playlists = sortedPlaylists,
-            smartPlaylists = smartPlaylists,
-            genres = genres
-        )
+        if (debouncedQuery.isBlank()) {
+            LibrarySearchResults()
+        } else {
+            LibraryGroupingEngine.searchUnified(
+                query = debouncedQuery,
+                tracks = tracks,
+                albums = albums,
+                artists = artists,
+                playlists = sortedPlaylists,
+                smartPlaylists = smartPlaylists,
+                genres = genres
+            )
+        }
     }
 
     BackHandler(enabled = activeDetailTarget != null || selectionMode || rawSearchQuery.isNotEmpty()) {
@@ -343,9 +348,12 @@ fun LibraryScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
+        val spacing = LocalVelvetSpacing.current
         val widthBand = LibraryWidthBand.fromWidthDp(maxWidth.value.toInt())
+        val isCompactHeight = maxHeight < 480.dp
         val showRail = widthBand >= LibraryWidthBand.EXPANDED
-        val availableContentWidthDp = (maxWidth.value - (if (showRail) 80f else 0f) - 40f).coerceIn(152f, 920f)
+        val horizontalGutter = if (showRail) spacing.screenHorizontalExpanded else spacing.screenHorizontalCompact
+        val availableContentWidthDp = (maxWidth.value - (if (showRail) 80f else 0f) - (horizontalGutter.value * 2f)).coerceIn(152f, 920f)
         val albumGridColumns = ((availableContentWidthDp + 12f) / (152f + 12f)).toInt().coerceAtLeast(1)
         val genreGridColumns = ((availableContentWidthDp + 10f) / (152f + 10f)).toInt().coerceAtLeast(1)
         val albumRows = remember(albums, albumGridColumns) { albums.chunked(albumGridColumns) }
@@ -438,14 +446,12 @@ fun LibraryScreen(
                     "library_main_list"
                 }
 
-                val spacing = LocalVelvetSpacing.current
-                val horizontalGutter = if (showRail) spacing.screenHorizontalExpanded else spacing.screenHorizontalCompact
                 LazyColumn(
                     state = mainListState,
                     contentPadding = PaddingValues(
                         start = horizontalGutter,
                         end = horizontalGutter,
-                        top = spacing.lg,
+                        top = if (isCompactHeight) spacing.sm else spacing.lg,
                         bottom = spacing.xxl + extraBottomPadding
                     ),
                     modifier = Modifier

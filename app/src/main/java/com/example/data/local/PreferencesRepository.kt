@@ -53,6 +53,7 @@ class PreferencesRepository(private val context: Context) {
         val SETTINGS_JSON_V2 = stringPreferencesKey("settings_json_v2")
         val PRESERVED_UNKNOWN_JSON = stringPreferencesKey("settings_unknown_v2")
         val SCAN_HISTORY_JSON = stringPreferencesKey("scan_history_json_v1")
+        val ECO_OPT_IN_MIGRATED_V1 = booleanPreferencesKey("eco_opt_in_migrated_v1")
 
         // Legacy v1 keys for seamless migration
         val THEME_MODE = stringPreferencesKey("theme_mode")
@@ -107,17 +108,25 @@ class PreferencesRepository(private val context: Context) {
         .flowOn(Dispatchers.Default)
 
     private fun decodeSettings(prefs: Preferences): UserSettings {
+        val ecoMigrated = prefs[Keys.ECO_OPT_IN_MIGRATED_V1] == true
         val rawV2 = prefs[Keys.SETTINGS_JSON_V2]
         if (!rawV2.isNullOrBlank()) {
             val decoded = runCatching { json.decodeFromString<UserSettings>(rawV2) }.getOrNull()
             if (decoded != null) {
-                val migrated = if (!decoded.homeSectionsInitialized && decoded.hiddenHomeSections.isEmpty()) {
+                val withHome = if (!decoded.homeSectionsInitialized && decoded.hiddenHomeSections.isEmpty()) {
                     decoded.copy(
                         hiddenHomeSections = com.example.home.HomeSectionId.defaultHiddenSections(),
                         homeSectionsInitialized = true
                     )
                 } else {
                     decoded.copy(homeSectionsInitialized = true)
+                }
+                // One-time reset of any legacy persisted ecoHiFiMode = true from earlier builds.
+                // Once the user manually toggles Eco Mode, ECO_OPT_IN_MIGRATED_V1 is set to true.
+                val migrated = if (!ecoMigrated && withHome.ecoHiFiMode) {
+                    withHome.copy(ecoHiFiMode = false, showEcoBadgeInPlayer = false)
+                } else {
+                    withHome
                 }
                 val primTrackId = prefs[Keys.LAST_PLAYED_TRACK_ID]
                 val primPosMs = prefs[Keys.LAST_POSITION_MS]
@@ -144,7 +153,8 @@ class PreferencesRepository(private val context: Context) {
         return UserSettings(
             schemaVersion = 2,
             themeMode = themeMode,
-            ecoHiFiMode = prefs[Keys.ECO_HIFI_MODE] ?: false,
+            ecoHiFiMode = false,
+            showEcoBadgeInPlayer = false,
             hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true,
             hapticIntensity = prefs[Keys.HAPTIC_INTENSITY] ?: 0.85f,
             eqEnabled = prefs[Keys.EQ_ENABLED] ?: true,
@@ -459,7 +469,14 @@ class PreferencesRepository(private val context: Context) {
 
     // Backwards-compatible typed convenience mutators
     suspend fun setThemeMode(mode: ThemeMode) = update { it.copy(themeMode = mode) }
-    suspend fun setEcoHiFiMode(enabled: Boolean) = update { it.copy(ecoHiFiMode = enabled) }
+    suspend fun setEcoHiFiMode(enabled: Boolean) {
+        context.velvetDataStore.edit { prefs ->
+            val current = decodeSettings(prefs)
+            val updated = current.copy(ecoHiFiMode = enabled).sanitized()
+            prefs[Keys.ECO_OPT_IN_MIGRATED_V1] = true
+            prefs[Keys.SETTINGS_JSON_V2] = json.encodeToString(updated)
+        }
+    }
     suspend fun setHapticsEnabled(enabled: Boolean) = update { it.copy(hapticsEnabled = enabled) }
     suspend fun setHapticIntensity(intensity: Float) = update { it.copy(hapticIntensity = intensity) }
     suspend fun setEqEnabled(enabled: Boolean) = update { it.copy(eqEnabled = enabled) }
