@@ -12,7 +12,7 @@ This guide explains how to connect **VelvetWave** from Google AI Studio to GitHu
 | Application ID | `com.aistudio.velvetwave` |
 | Namespace | `com.example` |
 | SDK Versions | `minSdk 24` · `targetSdk 36` · `compileSdk 36.1` |
-| Version | `versionName = "1.0.0"` · `versionCode = 1` (in `app/build.gradle.kts`) |
+| Version | `versionName = "1.0.1"` · `versionCode = 2` (in `app/build.gradle.kts`) |
 | Build Variants | `debug`, `release` (no product flavors) |
 | Toolchain | Gradle `9.3.1` · AGP `9.1.1` · Kotlin `2.2.10` · JDK `21` (Temurin) |
 | Signing Alias (Release) | `upload` (configured via `KEYSTORE_PATH`, `STORE_PASSWORD`, `KEY_PASSWORD`) |
@@ -49,7 +49,7 @@ Google AI Studio does **not** automatically push every edit to GitHub in the bac
 After editing VelvetWave in Google AI Studio:
 1. Open the **GitHub** panel in AI Studio and push/sync your latest changes to `main` (or export the ZIP, copy changed files into your local clone, and push with `git push`).
 2. Before pushing, verify you did **not** accidentally overwrite or delete `.github/workflows/` (`ci.yml`, `release.yml`, `security.yml`) or `.gitignore`.
-3. Every non-doc push to `main` automatically triggers **CI** (`ci.yml`) and **Security** (`security.yml`) in GitHub Actions. Releases are only published by pushing a `v*` tag or running **Release** (`release.yml`) manually.
+3. Every push to `main` automatically triggers **CI** (`ci.yml`), **Security** (`security.yml`), and **Release** (`release.yml`). When `v<versionName>` does not already exist under **Releases**, `release.yml` automatically builds the signed APK and publishes the GitHub Release; otherwise it skips cleanly with a green checkmark.
 
 ---
 
@@ -60,7 +60,7 @@ The workflows live under `.github/workflows/` and run on `ubuntu-latest` with JD
 | Workflow | Trigger | Lint & Tests | Build Output | GitHub Release |
 | :--- | :--- | :---: | :---: | :---: |
 | **`ci.yml`** | Push / PR to `main` (docs-only ignored), `workflow_dispatch` | Yes (parallel) | Debug APK + unsigned Release check | No |
-| **`release.yml`** | Push Git tag `v*` (e.g., `v1.0.0`) or `workflow_dispatch` | Yes | **Signed APK required** + `SHA256SUMS.txt` + `version.json` | **Yes** (draft/prerelease supported) |
+| **`release.yml`** | Push to `main` (auto-release when new version), Git tag `v*`, or `workflow_dispatch` | Yes | **Signed APK required** + `SHA256SUMS.txt` + `version.json` | **Yes** (draft/prerelease supported) |
 | **`security.yml`** | Push / PR to `main`, weekly schedule (`Mon 06:00 UTC`), `workflow_dispatch` | Static audit & wrapper check | PR dependency review / Dependency Graph | No |
 
 ### Keeping AI Studio & GitHub Compatible
@@ -124,16 +124,11 @@ Delete `keystore.b64` from your computer afterward and **never** commit `my-uplo
 
 ## 6. Create a GitHub Release
 
-1. Bump `versionCode` (integer) and `versionName` (string) in `app/build.gradle.kts`.
+1. Bump `versionCode` (integer) and `versionName` (string) in `app/build.gradle.kts` (and optionally add matching notes under `## [<versionName>]` in `CHANGELOG.md`).
 2. Commit and push to `main`.
-3. Create and push a matching Git tag:
-   ```bash
-   git tag v1.1.0
-   git push origin v1.1.0
-   ```
-4. GitHub Actions will run unit tests, build the **signed** release APK, verify it exists, and publish a GitHub Release under **Releases** with auto-generated release notes and the downloadable APK attached.
+3. `release.yml` runs automatically on push to `main`, sees that `v<versionName>` does not exist yet, runs lint & unit tests, builds and verifies the **signed** release APK, creates tag `v<versionName>`, and publishes the GitHub Release with `SHA256SUMS.txt` and `version.json` attached.
 
-Alternatively, run the workflow manually from **Actions → Release → Run workflow**, optionally specify a `version_tag`, and choose whether to mark it as a draft or pre-release.
+You can also push a matching Git tag manually (`git tag v1.1.0 && git push origin v1.1.0`) or run the workflow manually from **Actions → Release → Run workflow** (with optional draft/pre-release flags).
 
 ---
 
