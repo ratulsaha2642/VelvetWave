@@ -29,14 +29,15 @@ Thank you for your interest in contributing to **VelvetWave**! This guide covers
 
 ## Development Guidelines
 
-- **Language & UI:** Kotlin and Jetpack Compose with Material 3 (`MaterialTheme.colorScheme`). Avoid XML layouts except for home-screen widgets.
-- **Architecture:** Follow the existing MVVM + Clean separation (`data/`, `domain/`, `home/`, `library/`, `player/`, `settings/`, `social/`, `ui/`, `widget/`).
+- **Language & UI:** Kotlin and Jetpack Compose with Material 3 Expressive (`MaterialTheme.colorScheme`). Avoid XML layouts except for home-screen widgets.
+- **Architecture:** Follow the existing MVVM + Clean separation (`data/`, `domain/`, `home/`, `library/`, `lyrics/`, `player/`, `settings/`, `social/`, `ui/`, `widget/`). See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for details.
 - **State & Async:** Use `ViewModel`, `MutableStateFlow` / `collectAsStateWithLifecycle`, and Kotlin Coroutines/Flow. Keep I/O and decoding off the main thread.
-- **Performance:** VelvetWave prioritizes smooth performance on low-RAM and older Android devices. Use `DevicePerformanceManager` for adaptive visual/memory budgets, avoid heavy allocations in composables, and keep dependencies minimal.
+- **Performance:** VelvetWave prioritizes smooth performance on both flagship and low-RAM Android devices. Use `DevicePerformanceManager` for adaptive visual/memory budgets, avoid per-frame theme/root recompositions, keep Eco Battery Mode strictly opt-in, and minimize allocations in composables.
+- **Adaptiveness & Insets:** Design with `BoxWithConstraints` for compact phones, landscape viewports (`height < 480dp`), foldables, and tablets. Apply `WindowInsets.displayCutout` once on outer edges and keep navigation rails vertically scrollable.
 - **Dependencies:** Centralize versions in `gradle/libs.versions.toml` and comment out or remove unused dependencies.
 - **Accessibility & Localization:** Provide `contentDescription` on interactive icons/images, keep minimum `48.dp` touch targets, and add user-facing strings to both `values/strings.xml` and `values-bn/strings.xml` when possible.
 - **Build & Signing Safety:** Do not modify `signingConfigs` in `app/build.gradle.kts`, product flavors, or pinned SDK/AGP versions unless explicitly required.
-- **Tests:** Keep unit/Robolectric tests passing with `@Config(sdk = [36])` where Robolectric is used.
+- **Tests:** Keep unit/Robolectric tests passing (`22` suites, `180` tests) with `@Config(sdk = [36])` where Robolectric is used.
 
 ---
 
@@ -66,6 +67,6 @@ When opening a PR, complete the checklist in `.github/pull_request_template.md` 
 
 ---
 
-## Community Standards
+## Community Standards & Docs
 
-Please review and follow our [Code of Conduct](CODE_OF_CONDUCT.md) when participating in issues, discussions, and pull requests.
+Please review and follow our [Code of Conduct](CODE_OF_CONDUCT.md) when participating in issues, discussions, and pull requests. For the full documentation index, see [docs/README.md](docs/README.md).

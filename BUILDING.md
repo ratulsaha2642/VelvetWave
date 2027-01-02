@@ -124,6 +124,8 @@ Delete `keystore.b64` from your computer afterward and **never** commit `my-uplo
 
 ## 6. Create a GitHub Release
 
+Before your first automated release, enable **Read and write permissions** under **Settings → Actions → General → Workflow permissions** (otherwise the **Publish GitHub Release** step fails with HTTP 403 / `Resource not accessible by integration`).
+
 1. Bump `versionCode` (integer) and `versionName` (string) in `app/build.gradle.kts` (and optionally add matching notes under `## [<versionName>]` in `CHANGELOG.md`).
 2. Commit and push to `main`.
 3. `release.yml` runs automatically on push to `main`, sees that `v<versionName>` does not exist yet, runs lint & unit tests, builds and verifies the **signed** release APK, creates tag `v<versionName>`, and publishes the GitHub Release with `SHA256SUMS.txt` and `version.json` attached.
@@ -134,6 +136,7 @@ You can also push a matching Git tag manually (`git tag v1.1.0 && git push origi
 
 ## 7. Troubleshooting Common Build Failures
 
+- **HTTP 403 / `Resource not accessible by integration` during `Publish GitHub Release`:** Go to **Settings → Actions → General → Workflow permissions**, select **Read and write permissions**, save, and re-run the workflow.
 - **`Keystore file not found` / signing secret error:** Ensure all three secrets (`RELEASE_KEYSTORE_BASE64`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_PASSWORD`) are set and the keystore alias is exactly `upload`.
 - **`Decoded release keystore is empty`:** Re-encode `my-upload-key.jks` without line breaks or extra spaces and update `RELEASE_KEYSTORE_BASE64`.
 - **Android SDK / `android-36.1` not found:** Open the failed step log; the workflow checks the runner's `ANDROID_HOME`/`ANDROID_SDK_ROOT`, accepts licenses, and falls back to `android-36` if `android-36.1` is unavailable via `sdkmanager`.
@@ -147,6 +150,8 @@ You can also push a matching Git tag manually (`git tag v1.1.0 && git push origi
 
 ## See Also
 
+- [docs/README.md](docs/README.md) — Documentation index
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Module map, adaptive layout breakpoints & performance architecture
 - [README.md](README.md) — Project overview, features, tech stack & local setup
 - [CONTRIBUTING.md](CONTRIBUTING.md) — Contribution workflow & coding guidelines
 - [SECURITY.md](SECURITY.md) — Security posture & vulnerability reporting

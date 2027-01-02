@@ -4,7 +4,9 @@
 
 VelvetWave is designed as an **offline-first local Android audio player**:
 
-- **`INTERNET` permission** is used solely for optional, user-initiated update checks against `https://api.github.com/repos/<owner>/<repo>/releases/latest` (no analytics, ads, telemetry, redirects, or `REQUEST_INSTALL_PACKAGES`). Download and checksum links are validated strictly against `https://github.com/` and opened in the user's browser.
+- **`INTERNET` permission** is HTTPS-only (`android:usesCleartextTraffic="false"` and `res/xml/network_security_config.xml`) with **no analytics, ads, telemetry, or `REQUEST_INSTALL_PACKAGES`**:
+  - **Optional update checks (`AppUpdateChecker`):** User-initiated HTTPS checks against `https://github.com/<owner>/<repo>/releases/latest/download/version.json` with a 256 KB response cap and strict `https://github.com/` validation before opening download or checksum links in the browser.
+  - **Optional online lyrics lookup (`LyricsProviders`):** HTTPS requests restricted to allowlisted hosts (`lrclib.net`, `api.lyrics.ovh`) with bounded stream reads, rate limiting, and host-allowlisted redirects (max 3).
 - **No hardcoded API keys, tokens, or release signing credentials** are stored in source control.
 - Release signing keys and passwords are supplied exclusively via environment variables (`KEYSTORE_PATH`, `STORE_PASSWORD`, `KEY_PASSWORD`) or GitHub Actions Secrets (`RELEASE_KEYSTORE_BASE64`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_PASSWORD`).
 - Local database access uses parameterized Room queries (`@Query`), and shared lyric cards/mixtapes are scoped strictly to `cacheDir/shared/` via a non-exported `FileProvider`.
@@ -16,7 +18,7 @@ VelvetWave is designed as an **offline-first local Android audio player**:
 
 | Version | Supported |
 | :--- | :---: |
-| `1.0` (`main` branch) | Yes |
+| `1.0.x` (`main` branch) | Yes |
 
 ---
 

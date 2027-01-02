@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+- **Eco Battery Mode** is now strictly opt-in: added `ECO_OPT_IN_MIGRATED_V1` migration in `PreferencesRepository` so legacy installs no longer auto-enable Eco Mode, defaulted migrations to `false`, and removed duplicate DataStore writes when toggling Eco Mode in Settings.
+- Fixed false low-end throttling in `DevicePerformanceManager` so 2-core/4-core devices with 4 GB+ RAM or 256 MB+ heap are no longer downgraded unnecessarily; enabled hardware bitmaps on Android 8+.
+- Fixed **Mini Player** gesture conflicts, stale swipe/tap callbacks, clipped descenders/glyphs during skips, and backward-sliding progress animations by using `rememberUpdatedState`, a unified title/artist crossfade, a `22dp` scrubber touch zone with `Animatable` snapping on seeks/track changes, horizontal drag alpha feedback, and a full `48dp` Play/Pause touch target.
+- Fixed double `displayCutout` insets and short-viewport clipping in navigation rails, sidebars, `LibraryCategoryRail`, and landscape `NowPlayingSheet`.
+- Fixed GitHub Actions `security.yml` invalid `continue-on-failure` key (replaced with `continue-on-error`) and hardened `release.yml` automatic push-to-`main` release publishing.
+
+### Performance & Adaptiveness
+- Eliminated per-frame full-tree theme color recompositions in `VelvetWaveTheme`, `VelvetWaveArtworkOverlayTheme`, and `MiniPlayerBar`.
+- Replaced bouncy double-spring show/hide transitions on `MiniPlayerBar` and `NowPlayingSheet` with smooth tweens, cached the Now Playing backdrop `Brush.verticalGradient` inside `drawBehind`, throttled playback position ticks while collapsed, and scoped `sortedTracks` collection per route.
+- Short-circuited unfiltered `filterAndSortSongs` passes and blank `searchUnified` queries in Library.
+- Centered bottom `MiniPlayerBar` (`maxWidth = 560dp`), added responsive sidebar (`196dp`/`228dp`) and supporting queue pane (`264dp`/`300dp`) widths, computed Library grid columns from real horizontal gutters, and added a compact landscape `StagePlaybackPane` with side-by-side artwork/metadata and inline seek timestamps.
+- Upgraded `gradle/actions/setup-gradle` across all workflows to Node 24-compatible `v5.0.2` (`0723195856401067f7a2779048b490ace7a47d7c`).
+- Added `docs/README.md` and `docs/ARCHITECTURE.md`, and refreshed `README.md`, `BUILDING.md`, `CONTRIBUTING.md`, and `SECURITY.md` to match the codebase (`22` test suites, `180` passing tests).
+
 ## [1.0.1] — Performance & In-App Update Verification (`versionCode = 2`)
 
 ### Improved
@@ -43,5 +58,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Adaptive hardware profiling (`DevicePerformanceManager`) for low-RAM and older devices, including Eco Battery Mode.
 - Low-memory bitmap decoding (`RGB_565` / bounded dimensions) for Coil artwork, album palette extraction (`maxTargetPx = 64`), and widget artwork with `OutOfMemoryError` guards.
 - `ComponentCallbacks2.onTrimMemory` cache trimming, Room WAL journaling mode, `EXISTS` query optimization, skipping unchanged track rows on rescan, and pausing playback progress ticker loops when paused.
-- Upgraded GitHub Actions steps to Node 24-compatible versions (`actions/checkout@v6`, `actions/setup-java@v5`, `gradle/actions/setup-gradle@v6`) with guarded Android SDK setup.
+- Upgraded GitHub Actions steps to Node 24-compatible versions (`actions/checkout@v6`, `actions/setup-java@v5`, `gradle/actions/setup-gradle@v5.0.2`) with guarded Android SDK setup.
 - Aligned `AudioIntentAndWidgetCompatTest` Robolectric SDK target to API `36`.
